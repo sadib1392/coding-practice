@@ -1,8 +1,8 @@
 // One command for the whole battery: node tests/run_all.mjs [--fast]
 // Runs every suite from the repo root and prints one pass / fail / skip
 // table. Exits 1 if anything failed.
-//   --fast  skips the WebR suites (rch*, rpractice), which download R
-//           packages and take minutes.
+//   --fast  skips the WebR suites (rch*, rpractice) and pyodide_check,
+//           which download runtimes and take minutes.
 // Needs jsdom (npm install jsdom) and Python 3.12, the version Pyodide
 // 0.26.4 ships: older Pythons word some errors differently, and ch4 and ch21
 // fail on that wording alone. Set PYTHON=/path/to/python3.12 to choose one.
@@ -44,6 +44,9 @@ if (!fast) {
       .map((f) => ({ name: f.replace('_verify.mjs', ''), cmd: 'node', args: ['tests/' + f] })));
     if (T.includes('rpractice_verify.mjs')) suites.push({ name: 'rpractice', cmd: 'node', args: ['tests/rpractice_verify.mjs'] });
   }
+  // Real Pyodide in a real browser: needs playwright-core and Chrome.
+  if (!has('playwright-core')) suites.push({ name: 'pyodide_check', skip: 'playwright-core missing (npm install playwright-core)' });
+  else suites.push({ name: 'pyodide_check', cmd: 'node', args: ['tests/pyodide_check.mjs'] });
 }
 
 const rows = [];
