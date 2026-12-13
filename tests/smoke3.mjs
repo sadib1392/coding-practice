@@ -312,6 +312,22 @@ setTimeout(async () => {
   await wait(200);
   const st7 = JSON.parse(w3.localStorage.getItem(KEY));
   check(st7.book.ex.ch02 && st7.book.ex.ch02.includes('Three questions, three answers'), 'drained pass credits the ch02 exercise');
+  // --- search both books, and re-ask a missed question in the ledger ---
+  {
+    const ds = makeDom(null); await wait(80);
+    const w = ds.window, d = w.document;
+    const hits = w.eval('searchBooks("enumerate")');
+    check(hits.length > 0 && hits.every(h => /enumerate/i.test(h.text)), 'search finds "enumerate" in the Python book');
+    check(w.eval('searchBooks("tibble")').some(h => h.lang === 'r'), 'search reaches the R book too');
+    check(w.eval('searchBooks("e")').length === 0, 'one letter returns nothing');
+    w.eval('markQuiz("ch03",0,false); view="ledger"; render();');
+    const rv = [...d.querySelectorAll('.card')].find(c => /Questions to revisit/.test(c.textContent));
+    const got = [...rv.querySelectorAll('button')].find(b => b.textContent === 'I have it now');
+    check(!!got, 'a missed question can be answered from the ledger');
+    got.click();
+    check(w.eval('quizState("ch03",0)') === true, '"I have it now" clears it');
+  }
+
 
   console.log(fails === 0 ? '\nSMOKE3: ALL PASS' : `\nSMOKE3: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
