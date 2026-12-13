@@ -318,6 +318,38 @@ setTimeout(async () => {
     check(!/vector/.test(notes('r', 'for (i in 1:3) print(i)')), 'a plain R for loop is not flagged');
     check(/vector/.test(notes('r', 'out <- c()\nfor (i in 1:3) out <- c(out, i)')), 'an R loop that grows a vector with c() is flagged');
   }
+
+  // --- restore, kept solutions, today's clock, lesson read ---
+  {
+    const d11 = makeDom(null); await wait(60);
+    const w = d11.window, d = w.document;
+    const T = w.eval('today()');
+    w.eval(`S.sessions=[{date:"${T}",lang:"python",mins:7,topic:"loops",score:5,verdict:"x"},{date:"2000-01-01",lang:"python",mins:50,topic:"loops",score:5,verdict:"x"}]; secs=0; loggedSecs=0;`);
+    check(w.eval('todaySecs()') === 420, "today's clock counts only today's logged minutes (7)");
+    // Lesson read pays once.
+    w.eval('S.lang="python"; lesson=LADDER.python[0]; task=null; view="practice"; render();');
+    const xp0 = w.eval('S.game.xp');
+    const lb = () => [...d.querySelectorAll('#lessoncard button')].find(b => /lesson as read|Lesson read/.test(b.textContent));
+    lb().click(); lb().click();
+    check(w.eval('S.game.xp') - xp0 === 6 && w.eval('Object.keys(S.lessonsRead).length') === 1, 'marking a lesson read pays 6 XP once');
+    // A passing solution is kept and shown on the task card.
+    w.eval('S.lang="javascript"; Math.random=()=>0; newTask();');
+    d.querySelector('#code').value = "let a = 1, b = 2;\n[a, b] = [b, a];\nconsole.log(a, b);";
+    await w.eval('submit()'); await wait(900);
+    w.eval('render()');
+    check(/\[a, b\] = \[b, a\]/.test(w.eval('Object.values(S.solutions).join("")')) && /Your passing solution/.test(d.querySelector('#taskcard').textContent), 'the passing code is kept and shown');
+    // Restore: a valid export replaces progress after confirming; junk does not.
+    w.confirm = () => true;
+    const good = JSON.stringify({ sessions: [{ date: '2001-01-01', lang: 'python', mins: 3, topic: 't', score: 5, verdict: 'v' }], streak: { count: 2, last: '2001-01-01' }, game: { xp: 777 } });
+    w.eval(`importData(new File([${JSON.stringify(good)}], "p.json"))`); await wait(150);
+    check(w.eval('S.game.xp') === 777 && w.eval('S.sessions.length') === 1 && w.eval('Array.isArray(S.queue)'), 'a valid export restores and backfills missing fields');
+    check(JSON.parse(w.localStorage.getItem(KEY)).game.xp === 777, 'the restore is saved');
+    w.eval('importData(new File(["{not json"], "bad.json"))'); await wait(150);
+    check(w.eval('S.game.xp') === 777 && /not a Practice Log export/.test(d.querySelector('#app').textContent), 'a bad file changes nothing and says so');
+    w.confirm = () => false;
+    w.eval(`importData(new File([${JSON.stringify(good.replace('777', '5'))}], "p.json"))`); await wait(150);
+    check(w.eval('S.game.xp') === 777, 'declining the confirm changes nothing');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
