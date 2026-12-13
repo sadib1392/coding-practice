@@ -1706,15 +1706,49 @@ function runnerEl(lang,opts){
 }
 
 /* ============ static checks ============ */
+// True when a "for i in range(len(x))" loop uses i only to read x[i]. A loop
+// that needs the number itself (printing it, x[i+1], a second list) is fine.
+function rangeLenOnlyIndexes(code){
+  const lines=code.split("\n");
+  for(let li=0;li<lines.length;li++){
+    const m=lines[li].match(/^(\s*)for\s+(\w+)\s+in\s+range\(\s*len\(\s*(\w+)\s*\)\s*\)\s*:/);
+    if(!m) continue;
+    const ind=m[1].length, iv=m[2], seq=m[3], body=[];
+    for(let j=li+1;j<lines.length;j++){
+      const l=lines[j]; if(!l.trim()) continue;
+      if(l.match(/^\s*/)[0].length<=ind) break;
+      body.push(l);
+    }
+    const text=body.join("\n");
+    const uses=(text.match(new RegExp("\\b"+iv+"\\b","g"))||[]).length;
+    const plain=(text.match(new RegExp("\\b"+seq+"\\[\\s*"+iv+"\\s*\\]","g"))||[]).length;
+    if(uses>0&&uses===plain) return true;
+  }
+  return false;
+}
+// True when a line starts with "name = value" outside any brackets: an
+// assignment, not a named argument or a comparison.
+function rTopLevelEquals(code){
+  let depth=0;
+  for(const line of code.split("\n")){
+    if(depth===0&&/^\s*[A-Za-z.][\w.]*\s*=(?!=)/.test(line)) return true;
+    for(const ch of line.replace(/"[^"]*"|'[^']*'/g,"").replace(/#.*/,"")){ if("([{".includes(ch)) depth++; else if(")]}".includes(ch)) depth=Math.max(0,depth-1); }
+  }
+  return false;
+}
 function lint(lang,code){
   const lines=code.split("\n"), f=[];
   const longest=Math.max(...lines.map(l=>l.length));
   if(longest>95) f.push({k:"readability",m:`A line runs ${longest} characters. Break it up.`});
-  const names=[...code.matchAll(/\b([a-zA-Z_]\w*)\s*=[^=]/g)].map(m=>m[1]);
-  const terse=names.filter(n=>n.length<=2&&!["i","j","k","n","x","y"].includes(n));
+  // Only assignments that start a line count, so a keyword argument such as
+  // round(x, n=1) is not read as a name. The short names the books use
+  // themselves (f for a file, wb for a workbook, df for a data frame) pass.
+  const names=[...code.matchAll(/^\s*([a-zA-Z_][\w.]*)\s*=[^=]/gm)].map(m=>m[1]);
+  const SHORT_OK=["i","j","k","n","x","y","f","e","fn","fh","wb","ws","df","mo","db","id","ok"];
+  const terse=names.filter(n=>n.length<=2&&!SHORT_OK.includes(n));
   if(terse.length) f.push({k:"readability",m:`Names like "${terse[0]}" say nothing. Spell them out.`});
   if(lang==="python"){
-    if(/range\(\s*len\(/.test(code)) f.push({k:"idiomatic",m:"range(len(x)) is a C loop wearing Python. Iterate the items, or use enumerate()."});
+    if(rangeLenOnlyIndexes(code)) f.push({k:"idiomatic",m:"This range(len(x)) loop only reads x[i]. Iterate the items directly, or use enumerate() if you need the number too."});
     if(/==\s*(True|False)\b/.test(code)) f.push({k:"idiomatic",m:"Test truthiness directly — `if flag:` not `if flag == True:`."});
     if(/\+=\s*["']/.test(code)&&/\bfor\b/.test(code)) f.push({k:"efficiency",m:"Building a string with += in a loop reallocates every pass. Collect into a list, then .join()."});
     if(lines.length>15&&!/\bdef\b/.test(code)) f.push({k:"readability",m:"Fifteen-plus lines with no function. Give the logic a name."});
@@ -1729,8 +1763,8 @@ function lint(lang,code){
     if(!/(-->|->>|---|-\.->|==>)/.test(code)) f.push({k:"correctness",m:"No edges found. A diagram with no connections is not a diagram."});
   }
   if(lang==="r"){
-    if(/=\s*(?!=)/.test(code)&&!/<-/.test(code)) f.push({k:"idiomatic",m:"R convention is <- for assignment, not =."});
-    if(/for\s*\(/.test(code)) f.push({k:"idiomatic",m:"Explicit for loops are rare in R. Reach for the apply family or a vectorised operation."});
+    if(rTopLevelEquals(code)&&!/<-/.test(code)) f.push({k:"idiomatic",m:"R convention is <- for assignment, not =."});
+    if(/for\s*\(/.test(code)&&/(\b[\w.]+)\s*<-\s*c\(\s*\1\s*,/.test(code)) f.push({k:"efficiency",m:"This loop grows a vector with c() on every pass, which copies it each time. Create it at full length first, or use a vectorised operation."});
   }
   return f;
 }
