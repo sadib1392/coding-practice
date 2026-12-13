@@ -179,6 +179,7 @@
   /* ---- quests, badges ---- */
   .quest{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--rule)}
   .quest:last-child{border-bottom:0}
+  .stat .slab{font-size:12px;color:var(--soft);margin-left:4px;font-weight:400}
   #bookcard .hint,#bookcard pre{font-size:calc(1em * var(--rs,1))}
   .picked{font-weight:600}
   .secmin{font-size:12px;color:var(--soft);font-weight:400;margin-left:8px;white-space:nowrap}
@@ -2342,14 +2343,18 @@ function render(){
 function renderStats(app){
   const g=S.game, li=levelInfo(g.xp);
   const bar=el("div",{class:"stats"});
-  bar.append(el("div",{class:"stat",title:"Day streak"},
-    el("span",{class:"flame"},"◆"), el("span",{class:"n"},String(liveStreak()))));
-  bar.append(el("div",{class:"stat",title:"Total XP"},
-    el("span",{class:"gem"},"✦"), el("span",{class:"n"},String(g.xp))));
-  const hearts=el("div",{class:"stat",title:g.opts.hearts?(heartsLeft()<HEART_MAX?("Next heart in "+heartETA()):"Hearts full"):"Hearts are off"});
+  const st=liveStreak();
+  bar.append(el("div",{class:"stat",title:"Day streak","aria-label":`${st}-day streak`},
+    el("span",{class:"flame","aria-hidden":"true"},"◆"), el("span",{class:"n"},String(st)), el("span",{class:"slab","aria-hidden":"true"},"day"+(st===1?"":"s"))));
+  bar.append(el("div",{class:"stat",title:"Total XP","aria-label":`${g.xp} XP`},
+    el("span",{class:"gem","aria-hidden":"true"},"✦"), el("span",{class:"n"},String(g.xp)), el("span",{class:"slab","aria-hidden":"true"},"XP")));
+  const hl=heartsLeft();
+  const hearts=el("div",{class:"stat",title:g.opts.hearts?(hl<HEART_MAX?("Next heart in "+heartETA()):"Hearts full"):"Hearts are off",
+    "aria-label":g.opts.hearts?`${hl} of ${HEART_MAX} hearts`+(hl<HEART_MAX&&heartETA()?`, next in ${heartETA()}`:""):"Hearts are off"});
   if(g.opts.hearts){
     for(let i=0;i<HEART_MAX;i++)
-      hearts.append(el("span",{class:i<heartsLeft()?"heart":"hollow"},i<heartsLeft()?"♥":"♡"));
+      hearts.append(el("span",{class:i<hl?"heart":"hollow","aria-hidden":"true"},i<hl?"♥":"♡"));
+    if(hl<HEART_MAX&&heartETA()) hearts.append(el("span",{class:"slab","aria-hidden":"true"},"next "+heartETA()));
   }else hearts.append(el("span",{class:"stat dim"},"∞ practice"));
   bar.append(hearts);
   const goalPct=Math.min(100,Math.round(g.todayXp/Math.max(1,g.goal)*100));
