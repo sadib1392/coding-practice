@@ -3374,13 +3374,14 @@ function renderLedger(app,solid,shaky){
   app.append(st);
 
   const lad=el("div",{class:"card"},el("span",{class:"lab"},LANGS[S.lang].label+" ladder"));
+  const due=staleConcepts(S.lang);
   LADDER[S.lang].forEach(c=>{
     const done=solid.includes(c),weak=shaky.includes(c);
     const hasLesson=!!(LESSONS[S.lang]&&LESSONS[S.lang][c]);
     const read=!!(S.lessonsRead&&S.lessonsRead[S.lang+"|"+c]);
     lad.append(el("div",{class:"lad"},
       el("span",{class:done?"teal":weak?"sig":"",style:"width:16px"},done?"✓":weak?"!":"·"),
-      el("span",{style:"flex:1;"+(done?"":"color:var(--soft)")},c+(read?" · lesson read":"")),
+      el("span",{style:"flex:1;"+(done?"":"color:var(--soft)")},c+(read?" · lesson read":"")+(due.includes(c)?" · due for review":"")),
       hasLesson?el("button",{class:"ghost",style:"padding:6px 12px","aria-label":`Open the ${c} lesson`,onclick:()=>{ view="practice"; task=task&&task._lang===S.lang?task:null; openLessonFor(c); }},"Lesson"):null));
   });
   app.append(lad);
