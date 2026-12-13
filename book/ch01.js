@@ -100,7 +100,7 @@ exercises: [
   o:"AliceBob\nspamspamspam\n8",
   h:["Each line is one operator or one function on strings.",
      "+ concatenates two strings, * replicates one, len() counts characters.",
-     "print('Alice' + 'Bob'), print('spam' * 3), print(len('automate'))"]},
+     "Three print calls: the two names joined with +, the word times an integer, then len() of the word."]},
 { c:"variables & types", t:"Name and age", book:"ch01", sec:5,
   fb:"The classic failure here is joining a number straight into text: + refuses that. Wrap the number in str() first.",
   b:"Store name = 'Ada' and age = 36 in variables. Print 'My name is Ada' by joining the variable into the sentence, then print 'Next year I will be 37' using age + 1.",
