@@ -340,7 +340,7 @@ python:[
  {c:"lists",t:"Running total",b:"Given nums = [3, 1, 4, 1, 5], print a list of the running totals.",o:"[3, 4, 8, 9, 14]",h:["Each entry depends on the one before it.","Keep a total outside the loop and append after each addition.","total = 0; out = []; for n in nums: total += n; out.append(total)"]},
  {c:"dicts",t:"Word count",b:"Given text = 'the cat the dog the bird', print a dict mapping each word to its number of occurrences.",o:"{'the': 3, 'cat': 1, 'dog': 1, 'bird': 1}",h:["The first sighting of a word needs different handling.","dict.get(key, 0) returns a default instead of raising.","counts[word] = counts.get(word, 0) + 1"]},
  {c:"dicts",t:"Flip it",b:"Given ages = {'ana': 31, 'bo': 27}, print a dict with the values as keys and keys as values.",o:"{31: 'ana', 27: 'bo'}",h:["You need both halves of each pair at once.","dict.items() yields key/value tuples you can unpack.","{v: k for k, v in ages.items()}"]},
- {c:"functions",t:"Celsius converter",b:"Write c_to_f(c) converting Celsius to Fahrenheit, then print the result for 37.",o:"98.6",h:["Formula: c * 9/5 + 32.","A function should return, not print, if the caller prints.","def c_to_f(c): return c * 9/5 + 32"]},
+ {c:"functions",t:"Celsius converter",b:"Write c_to_f(c) converting Celsius to Fahrenheit, then print the result for 37 rounded to one decimal place. Floats are inexact: 37 * 1.8 + 32 prints 98.60000000000001 unrounded.",o:"98.6",h:["Formula: c * 9/5 + 32.","A function should return, not print, if the caller prints. round(x, 1) keeps one decimal place.","def c_to_f(c): return <the formula>, then print the call for 37 wrapped in round(..., 1)"]},
  {c:"functions",t:"Prime check",b:"Write is_prime(n) returning True or False. Print is_prime(91).",o:"False",h:["You only need to test divisors up to a point.","Nothing above the square root can be a new factor.","for i in range(2, int(n ** 0.5) + 1): if n % i == 0: return False"]},
  {c:"list comprehensions",t:"Squares of evens",b:"From nums = [1,2,3,4,5,6], print a list of the squares of only the even numbers. One line.",o:"[4, 16, 36]",h:["A comprehension can carry a condition at the end.","[expression for item in list if condition]","[n**2 for n in nums if n % 2 == 0]"]},
  {c:"list comprehensions",t:"Flatten",b:"Given rows = [[1,2],[3,4],[5]], print a single flat list of all values. One line.",o:"[1, 2, 3, 4, 5]",h:["A comprehension can carry two for clauses.","The outer loop comes first, left to right.","[v for row in rows for v in row]"]},
@@ -1071,7 +1071,7 @@ const chapterById=(chId)=>{ const b=bookFor(bookLangOf(chId)); return b?b.chapte
 
 /* ============ storage ============ */
 const KEY="practicelog.offline.v1";
-const blank={lang:"python",theme:"light",sessions:[],streak:{count:0,last:null},solid:{},shaky:{},queue:[],highlights:{},book:{last:null,read:{},ex:{},ans:{},quiz:{}},
+const blank={lang:"python",theme:"light",sessions:[],streak:{count:0,last:null},solid:{},shaky:{},queue:[],draft:null,highlights:{},book:{last:null,read:{},ex:{},ans:{},quiz:{}},
   game:{xp:0,day:null,todayXp:0,goal:50,hearts:5,heartTs:null,freezes:2,combo:0,bestCombo:0,
         quests:{day:null,items:[]},badges:{},hist:{},goalDays:0,lastGoalDay:null,
         opts:{hearts:true,sound:true,motion:true}}};
@@ -1341,7 +1341,7 @@ const norm=(s)=>String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()).
 const online=()=>navigator.onLine;
 
 /* ============ session state ============ */
-let task=null, lesson=null, hintTier=0, secs=0, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
+let task=null, lesson=null, hintTier=0, secs=0, loggedSecs=0, passedCode=null, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
 
 function flash(msg){ banner=msg; render(); }
 function startTimer(){ if(timer)clearInterval(timer); running=true; timer=setInterval(()=>{secs++; const c=$("#clock"),b=$("#bar"); if(c){c.textContent=fmtClock(); c.className="clock "+(secs>=900?"teal":"");} if(b){b.style.width=Math.min(100,secs/900*100)+"%"; b.style.background=secs>=900?"var(--teal)":"var(--gold)";}},1000); }
@@ -1713,8 +1713,26 @@ function teach(){
   render();
   setTimeout(()=>{const n=$("#lessoncard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
+// One key per exercise, so the code box keeps a draft for the exercise it
+// was written for and starts empty on any other.
+const taskKey=(t)=>t?[S.lang,t.book||"",t.t].join("|"):"";
+function saveDraft(code){
+  if(!task) return;
+  S.draft={k:taskKey(task),lang:S.lang,book:task.book||null,t:task.t,code};
+  clearTimeout(saveDraft._t); saveDraft._t=setTimeout(persist,400);
+}
+function draftFor(t){ return S.draft&&S.draft.k===taskKey(t)?S.draft.code:""; }
+// After a reload, reopen the exercise the saved draft belongs to.
+function restoreDraftTask(){
+  const d=S.draft; if(task||!d||!d.code||d.lang!==S.lang) return;
+  let t=null;
+  if(d.book){ const ch=chapterById(d.book); const i=ch?ch.exercises.findIndex(x=>x.t===d.t):-1;
+    if(i>=0){ t=clone(ch.exercises[i]); t.book=d.book; if(ch.pkgs&&ch.pkgs.length) t.pkgs=clone(ch.pkgs); } }
+  else t=(BANK[d.lang]||[]).find(x=>x.t===d.t)||null;
+  if(t){ task=t; secs=0; loggedSecs=0; }
+}
 function newTask(){
-  task=pickTask(); lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0;
+  task=pickTask(); lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null;
   if(!task){ flash("No exercises left in this language. Add more to BANK."); return; }
   startTimer(); render();
   setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
@@ -1728,6 +1746,7 @@ async function submit(){
     banner=`Out of hearts. One comes back in ${heartETA()} — keep reading in the meantime, or switch hearts off in the ledger.`;
     sfx("wrong"); render(); return;
   }
+  saveDraft(code);
   stopTimer(); busy="Running your code…"; banner=null; render();
   const kind=LANGS[S.lang].runs;
   exec=null;
@@ -1756,17 +1775,36 @@ async function submit(){
   }
   if(exec) exec.code=code;
   grade=gradeIt(S.lang,code,exec,task);
-  logSession(grade);
+  const k=taskKey(task);
+  if(!exec&&(kind==="pyodide"||kind==="webr")){
+    // Queued: nothing ran, so nothing is graded yet. The day still counts
+    // toward the streak; the session, XP and any heart wait for the real run.
+    touchStreak(today()); loggedSecs=secs; persist();
+  }else if(passedCode&&passedCode.k===k&&passedCode.code===code){
+    // The same code that already passed: show the result again, pay nothing.
+    banner="Same code as your last pass, so no new XP. Change it, or move on to the next exercise.";
+  }else{
+    logSession(grade);
+    passedCode=grade.mastered&&grade.scores.correctness>=4?{k,code}:null;
+  }
   busy=null; render();
   setTimeout(()=>{const n=$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
-function logSession(g){
-  ensureGame();
-  const mins=Math.max(1,Math.round(secs/60)), d=today();
+function touchStreak(d){
   const gap=S.streak.last?dayGap(S.streak.last,d):null;
   const prevStreak=S.streak.count;
   S.streak={count:gap===0?S.streak.count:gap===1?S.streak.count+1:1,last:d};
   if(S.streak.count>prevStreak&&S.streak.count>1) toast("streak",`${S.streak.count}-day streak`);
+}
+function logSession(g){
+  ensureGame();
+  // Minutes since the previous run of this exercise, so retries are not
+  // counted again. The first run of an exercise logs at least one minute.
+  const delta=Math.max(0,secs-loggedSecs), d=today();
+  const mins=loggedSecs===0?Math.max(1,Math.round(delta/60)):Math.round(delta/60);
+  loggedSecs=secs;
+  touchStreak(d);
+  if(mins>0) bumpQuest("mins",mins);
   S.sessions.unshift({date:d,lang:S.lang,mins,topic:task.c,score:g.scores.correctness,verdict:g.verdict});
   const solid=S.solid[S.lang]||[], shaky=S.shaky[S.lang]||[];
   const pass=g.mastered&&g.scores.correctness>=4;
@@ -1786,7 +1824,7 @@ function logSession(g){
   if(pass){
     S.game.combo=(S.game.combo||0)+1;
     S.game.bestCombo=Math.max(S.game.bestCombo||0,S.game.combo);
-    bumpQuest("ex",1); bumpQuest("combo",S.game.combo); bumpQuest("mins",mins);
+    bumpQuest("ex",1); bumpQuest("combo",S.game.combo);
     const gained=task.book?(firstTime?XP.exercise:XP.repeat):XP.drill;
     const bonus=S.game.combo>=3?Math.min(10,S.game.combo):0;
     awardXP(gained+bonus,"exercise");
@@ -1801,7 +1839,9 @@ function logSession(g){
     }
   }else{
     S.game.combo=0;
-    loseHeart();
+    // A heart goes only when running the code proved it wrong. Mermaid never
+    // runs, so a Mermaid grade never costs one.
+    if(exec) loseHeart();
     sfx("wrong"); buzz([12,40,12]);
   }
   persist();
@@ -1824,9 +1864,14 @@ async function drainQueue(){
       if(q.book&&pass){
         ensureBook();
         const arr=S.book.ex[q.book]||[];
-        if(!arr.includes(q.title)) arr.push(q.title);
+        const first=!arr.includes(q.title);
+        if(first) arr.push(q.title);
         S.book.ex[q.book]=arr;
-        awardXP(XP.exercise,"Queued exercise");
+        bumpQuest("ex",1);
+        awardXP(first?XP.exercise:XP.repeat,"Queued exercise");
+      }else if(pass){
+        bumpQuest("ex",1);
+        awardXP(XP.drill,"Queued drill");
       }
     }catch(e){ still.push(q); }
   }
@@ -1903,7 +1948,7 @@ function startBookExercise(chId,i){
   task=clone(ch.exercises[i]); task.book=chId;
   // R exercises declare the packages WebR must install before grading.
   if(ch.pkgs&&ch.pkgs.length) task.pkgs=clone(ch.pkgs);
-  lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; view="practice";
+  lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null; view="practice";
   startTimer(); render();
   setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
@@ -2313,8 +2358,9 @@ function renderTask(app){
   if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;render();}},hintTier===0?"I'm stuck — nudge me":"Next hint"));
   c.append(hints);
   const ta=el("textarea",{id:"code",spellcheck:"false",autocapitalize:"off",autocorrect:"off",placeholder:`Write your ${LANGS[S.lang].label} here…`});
-  ta.value = window._draft || "";
-  ta.addEventListener("input",e=>{window._draft=e.target.value;});
+  ta.value = draftFor(task);
+  // Editing after a run restarts the clock, so time spent fixing code counts.
+  ta.addEventListener("input",e=>{ saveDraft(e.target.value); if(!running) startTimer(); });
   ta.addEventListener("focus",()=>{if(!running&&!grade)startTimer();});
   wireEditor(ta,S.lang,()=>{ if(!busy) submit(); });
   c.append(ta);
@@ -2772,6 +2818,7 @@ window.addEventListener("error",function(e){
       String(e.message||e)+'</div>';
   }
 });
+try{ restoreDraftTask(); }catch(e){}
 try{ render(); }
 catch(e){
   document.getElementById("app").innerHTML=
