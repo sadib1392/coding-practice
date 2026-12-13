@@ -302,6 +302,22 @@ setTimeout(async () => {
     check(r.output === 'undefined NaN [1,2]', 'JS runner prints undefined and NaN (got ' + r.output + ')');
     check(w9.eval('explainError("  File \\"<exec>\\", line 1\\nKeyError: \'x\'")[0]') === 'KeyError' && w9.eval('explainError("Boom")') === null, 'known errors get a sentence, unknown ones do not');
   }
+
+  // --- style notes agree with the books ---
+  {
+    const d10 = makeDom(null); await wait(60);
+    const w = d10.window;
+    const notes = (lang, code) => w.eval(`lint(${JSON.stringify(lang)}, ${JSON.stringify(code)})`).map(x => x.m).join(' | ');
+    check(!/say nothing/.test(notes('python', "f = open('a.txt')\nwb = 1\nprint(round(2.5, n=1))")), 'f, wb and keyword arguments are not called terse');
+    check(/say nothing/.test(notes('python', "qq = 3\nprint(qq)")), 'a meaningless two-letter name is still flagged');
+    check(/range\(len/.test(notes('python', "xs = [1, 2]\nfor i in range(len(xs)):\n    print(xs[i])")), 'range(len) used only for xs[i] is flagged');
+    check(!/range\(len/.test(notes('python', "xs = [1, 2]\nfor i in range(len(xs)):\n    print(i, xs[i])")), 'range(len) that uses the number is not flagged');
+    check(!/<- for assignment/.test(notes('r', 'x <- 1\nfilter(df, bed == "north")\nmean(x, na.rm = TRUE)')), 'R named arguments and == are not read as = assignment');
+    check(!/<- for assignment/.test(notes('r', 'mean(c(1, 2), na.rm = TRUE)\ntibble(\n  a = c(1, 2)\n)')), 'R named arguments on their own line inside a call are fine');
+    check(/<- for assignment/.test(notes('r', 'total = 5\nprint(total)')), 'R top-level = assignment is flagged');
+    check(!/vector/.test(notes('r', 'for (i in 1:3) print(i)')), 'a plain R for loop is not flagged');
+    check(/vector/.test(notes('r', 'out <- c()\nfor (i in 1:3) out <- c(out, i)')), 'an R loop that grows a vector with c() is flagged');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
