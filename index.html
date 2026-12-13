@@ -2747,9 +2747,15 @@ function renderTask(app){
   c.append(el("div",{style:"margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)"},
     el("span",{class:"lab"},task.o!=null?"Expected output · checked automatically":"Expected result · not auto-checkable"),
     el("pre",{},task.o??"(no fixed output)")));
+  // Hints draw in place, so revealing one leaves the code box, the
+  // Playground and everything else on the page as it was.
   const hints=el("div",{style:"margin-top:14px"});
-  task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"TIER "+(i+1)),el("br"),h)));
-  if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;render();}},hintTier===0?"I'm stuck: nudge me":"Next hint"));
+  const drawHints=()=>{
+    hints.innerHTML="";
+    task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"TIER "+(i+1)),el("br"),h)));
+    if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;drawHints();}},hintTier===0?"I'm stuck: nudge me":"Next hint"));
+  };
+  drawHints();
   c.append(hints);
   const sol=S.solutions&&S.solutions[taskKey(task)];
   if(sol){
