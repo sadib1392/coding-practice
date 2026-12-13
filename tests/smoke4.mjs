@@ -309,6 +309,7 @@ setTimeout(async () => {
     const w = d10.window;
     const notes = (lang, code) => w.eval(`lint(${JSON.stringify(lang)}, ${JSON.stringify(code)})`).map(x => x.m).join(' | ');
     check(!/say nothing/.test(notes('python', "f = open('a.txt')\nwb = 1\nprint(round(2.5, n=1))")), 'f, wb and keyword arguments are not called terse');
+    check(!/say nothing/.test(notes('python', "ss = 1\nim = 2\nprint(ss + im)")) && /say nothing/.test(notes('python', "qq = 1\nprint(qq)")), 'ss and im, which the books use, pass; other short names still get the note');
     check(/say nothing/.test(notes('python', "qq = 3\nprint(qq)")), 'a meaningless two-letter name is still flagged');
     check(/range\(len/.test(notes('python', "xs = [1, 2]\nfor i in range(len(xs)):\n    print(xs[i])")), 'range(len) used only for xs[i] is flagged');
     check(!/range\(len/.test(notes('python', "xs = [1, 2]\nfor i in range(len(xs)):\n    print(i, xs[i])")), 'range(len) that uses the number is not flagged');
