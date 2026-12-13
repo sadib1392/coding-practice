@@ -327,6 +327,21 @@ setTimeout(async () => {
     got.click();
     check(w.eval('quizState("ch03",0)') === true, '"I have it now" clears it');
   }
+  // --- one tap runs a book example in Try it ---
+  {
+    const dr = makeDom(null); await wait(80);
+    const w = dr.window, d = w.document;
+    w.eval('openBook("ch03",0)');
+    const runs = [...d.querySelectorAll('#bookcard button')].filter(b => /Run in Try it/.test(b.textContent));
+    check(runs.length > 0, 'chapter 3 code blocks have Run in Try it buttons');
+    const firstPre = runs[0].previousElementSibling.textContent;
+    w.eval('document.querySelector("#btry button").click = function(){}');
+    runs[0].click();
+    check(d.querySelector('#btry textarea.runbox').value === firstPre, 'the button loads that block into Try it');
+    w.eval('openBook("ch13",0)');
+    check(![...d.querySelectorAll('#bookcard button')].some(b => /Run in Try it/.test(b.textContent)), 'desktop-only chapter 13 has none');
+  }
+
 
 
   console.log(fails === 0 ? '\nSMOKE3: ALL PASS' : `\nSMOKE3: ${fails} FAILURE(S)`);
