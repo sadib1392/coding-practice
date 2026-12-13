@@ -443,6 +443,21 @@ setTimeout(async () => {
     [...d.querySelectorAll('#taskcard button')].find(b => /nudge/.test(b.textContent)).click();
     check(boxes()[boxes().length - 1].value === 'x = 41' && /TIER 1/.test(d.querySelector('#taskcard').textContent), 'a hint shows without emptying the Playground');
   }
+
+  // --- Playground and Try it keep their code through a full redraw ---
+  {
+    const d21 = makeDom(null); await wait(60);
+    const w = d21.window, d = w.document;
+    w.eval('S.lang="python"; view="practice"; render();');
+    const boxes = () => [...d.querySelectorAll('textarea.runbox')];
+    const play = boxes()[0]; play.value = 'y = 2'; play.dispatchEvent(new w.Event('input'));
+    w.eval('openLessonFor(LADDER.python[0])');
+    check(boxes()[0].value === 'y = 2', 'the Playground keeps its code when a lesson opens');
+    w.eval('openBook("ch02",0)');
+    const tb = d.querySelector('#btry textarea.runbox'); tb.value = 'z = 3'; tb.dispatchEvent(new w.Event('input'));
+    w.eval('render()');
+    check(d.querySelector('#btry textarea.runbox').value === 'z = 3', 'Try it keeps its code through a redraw');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
