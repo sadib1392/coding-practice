@@ -179,9 +179,9 @@
   /* ---- quests, badges ---- */
   .quest{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--rule)}
   .quest:last-child{border-bottom:0}
-  .qmark{flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:2px solid var(--soft);
+  .qring{flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:2px solid var(--soft);
     display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;box-sizing:border-box}
-  .qdone .qmark{background:var(--teal);border-color:var(--teal);color:var(--onAccent)}
+  .qdone .qring{background:var(--teal);border-color:var(--teal);color:var(--onAccent)}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .qbar{height:7px;background:var(--deep);border-radius:4px;overflow:hidden;flex:1}
   .qbar > i{display:block;height:100%;background:var(--gold);border-radius:4px;transition:width .5s ease}
@@ -2864,7 +2864,7 @@ function renderLedger(app,solid,shaky){
   (g.quests.items||[]).forEach(item=>{
     const pct=Math.min(100,Math.round(item.have/item.need*100));
     q.append(el("div",{class:"quest"+(item.done?" qdone":"")},
-      el("span",{class:"qmark","aria-hidden":"true"},item.done?"✓":""),
+      el("span",{class:"qring","aria-hidden":"true"},item.done?"✓":""),
       el("span",{class:"sr"},item.done?"Done: ":"Not done: "),
       el("span",{style:"flex:1;font-size:14px"},item.label),
       el("span",{class:"qbar",style:"max-width:74px"},el("i",{style:`width:${pct}%`})),
