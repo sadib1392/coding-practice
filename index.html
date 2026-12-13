@@ -1439,22 +1439,30 @@ async function runJS(code){
 /* R runs on WebR (R compiled to WASM). It needs no cross-origin isolation, so
    it works on GitHub Pages exactly as it does locally — verified, not assumed. */
 let webR=null, webRTried=false;
-const WEBR_BASE="https://webr.r-wasm.org/latest/";
+// Pinned, like Pyodide: the service worker keeps runtimes forever, so a
+// moving "latest" would leave a phone with an old webr.mjs fetching packages
+// built for a newer one. 0.6.0 is the version every R chapter was verified
+// on. (No second CDN: the npm build of webr.mjs imports Node's "module" and
+// fails in a browser, checked 2026-12-12.)
+const WEBR_BASES=["https://webr.r-wasm.org/v0.6.0/"];
+const WEBR_BASE=WEBR_BASES[0];
+const MERMAID_URL="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs";
 const rInstalled=new Set();
 // Set by whoever is waiting on R, to say which packages are downloading.
 let onRInstall=null;
 const pkgPhrase=(ps)=>`Installing ${ps.length>1?ps.slice(0,-1).join(", ")+" and "+ps[ps.length-1]:ps[0]}, first time only…`;
 async function bootR(){
   if(webR) return webR;
-  try{
-    const mod=await import(WEBR_BASE+"webr.mjs");
-    const w=new mod.WebR({interactive:false});
-    await w.init();
-    webR=w; return webR;
-  }catch(e){
-    webRTried=true;
-    throw new Error(online()?"R runtime unreachable":"no connection");
+  for(const base of WEBR_BASES){
+    try{
+      const mod=await import(base+"webr.mjs");
+      const w=new mod.WebR({interactive:false,baseUrl:base});
+      await w.init();
+      webR=w; return webR;
+    }catch(e){}
   }
+  webRTried=true;
+  throw new Error(online()?"R runtime unreachable":"no connection");
 }
 // Packages installed from their R-universe WebAssembly build instead of the
 // default WebR repo. repo.r-wasm.org's RSQLite stopped loading on WebR 0.6.0
@@ -1499,7 +1507,7 @@ async function runR(code,pkgs){
 // Rendering is display only — Mermaid grading stays static, as the footer says.
 let mermaidMod=null, mmdN=0;
 async function renderMermaid(code){
-  const mod=mermaidMod||(await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs")).default;
+  const mod=mermaidMod||(await import(MERMAID_URL)).default;
   mermaidMod=mod;
   mod.initialize({startOnLoad:false,securityLevel:"strict",
     theme:(typeof resolvedTheme==="function"&&resolvedTheme()==="dark")?"dark":"default"});
