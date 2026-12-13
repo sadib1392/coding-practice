@@ -422,6 +422,16 @@ setTimeout(async () => {
     w.eval('S.book.ex={}; S.solutions={"javascript||Swap":"x","javascript||Swap2":"y","python|ch01|Join":"z"}; S.game.badges={}; checkBadges();');
     check(w.eval('exercisesPassed()') === 2 && !!w.eval('S.game.badges.first'), 'passed drills count toward First blood, each once');
   }
+
+  // --- reading a section counts toward the minutes quest ---
+  {
+    const d19 = makeDom(null); await wait(60);
+    const w = d19.window, T = w.eval('today()');
+    w.eval(`S.game.quests={day:"${T}",items:[{id:"mins",label:"m",need:100,have:0,done:false}]}; markRead("ch03",0);`);
+    check(w.eval('S.game.quests.items[0].have') === w.eval('secMinutes(chapterById("ch03").sections[0])'), 'marking a section read adds its reading minutes to the quest');
+    w.eval('markRead("ch03",0)');
+    check(w.eval('S.game.quests.items[0].have') === w.eval('secMinutes(chapterById("ch03").sections[0])'), 'marking it again adds nothing');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
