@@ -1411,7 +1411,16 @@ async function runPython(code,opts){
   py.setStdout({batched:s=>out.push(s)}); py.setStderr({batched:s=>warn.push(s)});
   let g=null;
   if(opts&&opts.fresh){ try{ g=py.globals.get("dict")(); g.set("__name__","__main__"); }catch(e){ g=null; } }
-  const done=(r)=>{ if(warn.length) r.warnings=warn.join("\n"); if(g&&g.destroy){ try{g.destroy();}catch(e){} } return r; };
+  const done=(r)=>{ if(warn.length) r.warnings=warn.join("\n"); if(g&&g.destroy){ try{g.destroy();}catch(e){} } try{ py.setStdin({error:true}); }catch(e){} return r; };
+  // Some stdlib modules (sqlite3) are separate downloads in Pyodide. Load
+  // whatever the code imports; offline and uncached, the import error shows.
+  try{ await py.loadPackagesFromImports(code); }catch(e){}
+  // Lines for input(), from a free runner's "Input lines" box. One line per
+  // call; past the end, input() raises EOFError.
+  // Anything else gets no stdin: input() fails at once rather than opening
+  // a browser prompt that blocks the page.
+  if(opts&&Array.isArray(opts.stdin)){ const lines=opts.stdin.slice(); try{ py.setStdin({stdin:()=>lines.length?lines.shift():null,autoEOF:true}); }catch(e){} }
+  else{ try{ py.setStdin({error:true}); }catch(e){} }
   try{ await py.runPythonAsync(code,g?{globals:g}:undefined); return done({ok:true,output:out.join("\n")}); }
   // Show the learner's own frames: everything from the first File "<exec>"
   // line (capped at 6), else the last 3 lines. Pyodide's internal frames and
@@ -1459,6 +1468,12 @@ const WEBR_BASES=["https://webr.r-wasm.org/v0.6.0/"];
 const WEBR_BASE=WEBR_BASES[0];
 const MERMAID_URL="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs";
 const rInstalled=new Set();
+// After a package fault R's session is unusable. Drop it, so the next run
+// starts a fresh one instead of asking you to reload the app.
+function resetR(){
+  const old=webR; webR=null; rInstalled.clear();
+  try{ if(old&&old.close) old.close(); }catch(e){}
+}
 // Set by whoever is waiting on R, to say which packages are downloading.
 let onRInstall=null;
 const pkgPhrase=(ps)=>`Installing ${ps.length>1?ps.slice(0,-1).join(", ")+" and "+ps[ps.length-1]:ps[0]}, first time only…`;
@@ -1676,6 +1691,9 @@ function runnerEl(lang,opts){
   const ta=el("textarea",{class:"runbox",spellcheck:"false",autocapitalize:"off",autocorrect:"off",
     placeholder:lang==="mermaid"?"Type Mermaid source, then Render…":`Type ${LANGS[lang].label} here, then Run…`});
   const btn=el("button",{class:"ghost",style:"margin-top:10px"},lang==="mermaid"?"Render diagram":"Run code");
+  // Python code that calls input() reads its answers from here, one per line.
+  const stdinBox=lang==="python"?el("textarea",{class:"runbox",rows:"2",style:"min-height:0;margin-top:8px",spellcheck:"false",autocapitalize:"off",autocorrect:"off",
+    placeholder:"Input lines for input(), one per line (optional)","aria-label":"Input lines for input()"}):null;
   const outWrap=el("div",{style:"display:none;margin-top:10px"});
   const outLab=el("span",{class:"lab"},"Output");
   const outPre=el("pre",{style:"margin-top:6px"});
@@ -1695,7 +1713,12 @@ function runnerEl(lang,opts){
       }else{
         let res;
         if(lang==="javascript") res=await runJS(code);
-        else if(lang==="python"){ res=await runPython(code); if(res.warnings) res.output=[res.output,res.warnings].filter(Boolean).join("\n"); }
+        else if(lang==="python"){
+          const lines=stdinBox&&stdinBox.value?stdinBox.value.split("\n"):[];
+          res=await runPython(code,{stdin:lines});
+          if(res.warnings) res.output=[res.output,res.warnings].filter(Boolean).join("\n");
+          if(!res.ok&&/EOFError/.test(res.error||"")) res.error+=`\n\nThe code asked for more input than the Input lines box holds (${lines.length} line${lines.length===1?"":"s"}). Add one line per input() call.`;
+        }
         else if(lang==="r"){
           // library()/require() calls name the packages the code needs — install
           // them like a chapter's pkgs list so scratch code matches chapter code.
@@ -1705,7 +1728,7 @@ function runnerEl(lang,opts){
           finally{ onRInstall=null; }
         }else res={ok:false,output:"",error:"This language does not execute in the app."};
         outLab.textContent=res.ok?"Output":res.runtime?"Could not load a package":"Output · error";
-        if(res.runtime) res.error=(res.error||"")+"\n\nThat is a fault in the WebR runtime, not in your code. Reload the app before running more R.";
+        if(res.runtime){ resetR(); res.error=(res.error||"")+"\n\nThat is a fault in the WebR runtime, not in your code. R restarts on your next run."; }
         outPre.textContent=(res.output||"")+(res.ok?"":((res.output?"\n":"")+(res.error||"")))||"(nothing printed)";
         outWrap.style.display="block"; diagram.style.display="none";
       }
@@ -1717,7 +1740,9 @@ function runnerEl(lang,opts){
     btn.disabled=false; btn.textContent=orig;
   });
   wireEditor(ta,lang,()=>btn.click());
-  wrap.append(ta,btn,outWrap,diagram);
+  wrap.append(ta);
+  if(stdinBox) wrap.append(stdinBox);
+  wrap.append(btn,outWrap,diagram);
   return wrap;
 }
 
@@ -1906,7 +1931,8 @@ async function submitRun(){
   if(exec&&exec.runtime){
     // Not the learner's fault, so no grade, no session, no heart.
     const pkg=(String(exec.output).match(/library\/([A-Za-z0-9.]+)\/libs/)||[])[1];
-    banner=`R could not load ${pkg?"the "+pkg+" package":"a package"} this code needs. That is a fault in the WebR runtime, not in your code: nothing was graded and no heart was lost. Reload the app before running more R; if it keeps happening, this exercise cannot run in the app for now.`;
+    resetR();
+    banner=`R could not load ${pkg?"the "+pkg+" package":"a package"} this code needs. That is a fault in the WebR runtime, not in your code: nothing was graded and no heart was lost. R restarts on your next run; if it keeps happening, this exercise cannot run in the app for now.`;
     exec=null; grade=null; busy=null; render(); return;
   }
   if(task!==held){ exec=null; grade=null; busy=null; render(); return; }
@@ -2195,6 +2221,8 @@ async function cacheRuntime(){
   try{
     await bootPython();
     await runPython("print('ready')");
+    // Chapter 16 needs sqlite3, which Pyodide ships as its own package.
+    try{ await pyodide.loadPackage("sqlite3"); }catch(e){}
     banner="Python runtime cached. It will now work with no signal.";
   }catch(e){ banner="Could not cache the runtime: "+e.message; }
   busy=null; askRuntime(); render();
@@ -3194,9 +3222,12 @@ function renderLedger(app,solid,shaky){
   const lad=el("div",{class:"card"},el("span",{class:"lab"},LANGS[S.lang].label+" ladder"));
   LADDER[S.lang].forEach(c=>{
     const done=solid.includes(c),weak=shaky.includes(c);
+    const hasLesson=!!(LESSONS[S.lang]&&LESSONS[S.lang][c]);
+    const read=!!(S.lessonsRead&&S.lessonsRead[S.lang+"|"+c]);
     lad.append(el("div",{class:"lad"},
       el("span",{class:done?"teal":weak?"sig":"",style:"width:16px"},done?"✓":weak?"!":"·"),
-      el("span",{style:done?"":"color:var(--soft)"},c)));
+      el("span",{style:"flex:1;"+(done?"":"color:var(--soft)")},c+(read?" · lesson read":"")),
+      hasLesson?el("button",{class:"ghost",style:"padding:6px 12px","aria-label":`Open the ${c} lesson`,onclick:()=>{ view="practice"; task=task&&task._lang===S.lang?task:null; openLessonFor(c); }},"Lesson"):null));
   });
   app.append(lad);
   const ses=el("div",{class:"card"},el("span",{class:"lab"},"Sessions"));
