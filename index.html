@@ -1390,6 +1390,11 @@ const ymd=(t)=>{ const x=new Date(t); return x.getFullYear()+"-"+String(x.getMon
 const today=()=>ymd(Date.now());
 const dayGap=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
 const norm=(s)=>String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()).join("\n").replace(/\s+/g," ").trim();
+// Grading compares line by line: leading spaces and line breaks count,
+// trailing spaces and blank lines at either end do not. norm() is the
+// looser form, used only to tell "right text, wrong spacing" apart.
+const lines4grade=(s)=>{ const a=String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()); while(a.length&&!a[0]) a.shift(); while(a.length&&!a[a.length-1]) a.pop(); return a.join("\n"); };
+const sameOutput=(a,b)=>lines4grade(a)===lines4grade(b);
 const online=()=>navigator.onLine;
 
 /* ============ session state ============ */
@@ -1866,9 +1871,9 @@ function gradeIt(lang,code,ex,t){
   if(ex){
     if(!ex.ok){ correctness=1; note="It crashed: "+ex.error; }
     else if(t.o!=null){
-      const hit=norm(ex.output)===norm(t.o);
-      correctness=hit?5:2;
-      note=hit?"Output matches exactly.":`Ran clean, but printed "${(ex.output||"nothing").trim()}" instead of "${t.o}".`;
+      const hit=sameOutput(ex.output,t.o), spacing=!hit&&norm(ex.output)===norm(t.o);
+      correctness=hit?5:spacing?3:2;
+      note=hit?"Output matches exactly.":spacing?"Right text, but the spacing or line breaks differ from the expected output. See the first difference above.":`Ran clean, but printed "${(ex.output||"nothing").trim()}" instead of "${t.o}".`;
     } else { correctness=4; note="Ran cleanly. No exact-output check for this one."; }
   }
   const sub=(k,good)=>pick(k)?3:good;
@@ -2715,7 +2720,7 @@ function renderTask(app){
 }
 
 function renderRun(app){
-  const pass=exec.ok&&task.o!=null&&norm(exec.output)===norm(task.o);
+  const pass=exec.ok&&task.o!=null&&sameOutput(exec.output,task.o);
   const cls=pass?"teal":"sig";
   const c=el("div",{class:"card thick",style:`border-color:var(--${pass?"teal":"sig"})`});
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Execution"),
@@ -2791,14 +2796,18 @@ function scrollMode(){
   catch(e){ return "smooth"; }
 }
 // Names the first line where the output and the expected text part ways,
-// compared the way norm() grades: trailing spaces and blank lines ignored.
+// compared the way the grader does: trailing spaces and end blank lines ignored.
 // Returns an element (values in monospace, so 0 and o stay distinct) or null.
 function firstDiff(got,want){
-  const lines=t=>String(t??"").replace(/\r/g,"").split("\n").map(l=>l.replace(/\s+/g," ").trim()).filter(l=>l!=="");
-  const a=lines(got), b=lines(want), code=t=>el("code",{},t);
+  const lines=t=>{ const x=lines4grade(t); return x?x.split("\n"):[]; };
+  const a=lines(got), b=lines(want), code=t=>el("code",{style:"white-space:pre"},t);
   for(let i=0;i<Math.max(a.length,b.length);i++){
     if(a[i]===b[i]) continue;
     const p=el("p",{class:"note diffnote"});
+    if(a[i]!==undefined&&b[i]!==undefined&&a[i].replace(/\s+/g," ").trim()===b[i].replace(/\s+/g," ").trim()){
+      p.append(`Line ${i+1} has the right text with different spacing. You printed `,code(a[i]),` where the expected line is `,code(b[i]));
+      return p;
+    }
     if(a[i]===undefined) p.append(`Line ${i+1} is missing. Expected `,code(b[i]));
     else if(b[i]===undefined) p.append(`Line ${i+1} is extra: `,code(a[i]),` The expected output ends after line ${b.length}.`);
     else p.append(`First difference is line ${i+1}. You printed `,code(a[i]),` where the expected line is `,code(b[i]));
