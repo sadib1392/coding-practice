@@ -414,6 +414,14 @@ setTimeout(async () => {
     d.querySelector('#code').value = sol; await w.eval('submit()'); await wait(900);
     check(w.eval('grade.mastered') === true && w.eval('S.game.xp') === xp0 && w.eval('(S.solid.javascript||[]).length') === solid0, 'passing with the shown solution pays no XP and clears nothing');
   }
+
+  // --- drills count toward the exercise badges, once each ---
+  {
+    const d18 = makeDom(null); await wait(60);
+    const w = d18.window;
+    w.eval('S.book.ex={}; S.solutions={"javascript||Swap":"x","javascript||Swap2":"y","python|ch01|Join":"z"}; S.game.badges={}; checkBadges();');
+    check(w.eval('exercisesPassed()') === 2 && !!w.eval('S.game.badges.first'), 'passed drills count toward First blood, each once');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
