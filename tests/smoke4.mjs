@@ -396,6 +396,24 @@ setTimeout(async () => {
     w.eval('secs=0; startTimer(); tickAt=Date.now()-5000; tick(); stopTimer();');
     check(w.eval('secs') >= 5, 'the clock counts elapsed wall time, not ticks');
   }
+
+  // --- worked solution after two real failed runs ---
+  {
+    const d17 = makeDom(null); await wait(60);
+    const w = d17.window, d = w.document;
+    w.eval(fs.readFileSync(new URL('../drill_solutions.js', import.meta.url), 'utf8'));
+    w.eval('S.lang="javascript"; Math.random=()=>0; newTask();');
+    const solBtn = () => [...d.querySelectorAll('#gradecard button')].find(b => /worked solution/.test(b.textContent));
+    d.querySelector('#code').value = 'console.log(1)'; await w.eval('submit()'); await wait(900);
+    check(!solBtn(), 'no solution after one failed run');
+    d.querySelector('#code').value = 'console.log(2)'; await w.eval('submit()'); await wait(900);
+    check(!!solBtn(), 'a worked solution is offered after two real failed runs');
+    solBtn().click();
+    const sol = d.querySelector('#solbox pre').textContent;
+    const xp0 = w.eval('S.game.xp'), solid0 = w.eval('(S.solid.javascript||[]).length');
+    d.querySelector('#code').value = sol; await w.eval('submit()'); await wait(900);
+    check(w.eval('grade.mastered') === true && w.eval('S.game.xp') === xp0 && w.eval('(S.solid.javascript||[]).length') === solid0, 'passing with the shown solution pays no XP and clears nothing');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
