@@ -1326,7 +1326,10 @@ function bestStreak(){
   for(const d of days){ run=prev&&dayGap(prev,d)===1?run+1:1; best=Math.max(best,run); prev=d; }
   return Math.max(best,liveStreak());
 }
-const exercisesPassed=()=>Object.values((S.book&&S.book.ex)||{}).reduce((a,v)=>a+v.length,0);
+// Book exercises passed, plus ladder drills passed (each drill counted once,
+// from the kept solutions, whose keys are "lang||title" for drills).
+const exercisesPassed=()=>Object.values((S.book&&S.book.ex)||{}).reduce((a,v)=>a+v.length,0)
+  +Object.keys(S.solutions||{}).filter(k=>k.split("|")[1]==="").length;
 function badgeEarned(id){
   if(S.game.badges[id]) return;
   S.game.badges[id]=today();
@@ -2117,6 +2120,8 @@ async function drainQueue(){
         S.book.ex[q.book]=arr;
         bumpQuest("ex",1);
         awardXP(first?XP.exercise:XP.repeat,"Queued exercise");
+        // The same chapter credit a live pass gets.
+        if(first&&chapterDone(q.book)){ awardXP(XP.chapter,"chapter"); badgeEarned("chapter"); }
       }else if(pass){
         bumpQuest("ex",1);
         awardXP(XP.drill,"Queued drill");
