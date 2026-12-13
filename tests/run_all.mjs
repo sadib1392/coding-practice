@@ -31,7 +31,7 @@ if (!py) { console.log('Python 3.12 not found. Install it, or set PYTHON=/path/t
 const T = fs.readdirSync(path.join(root, 'tests'));
 const num = (f) => +(f.match(/\d+/) || [0])[0];
 const suites = [
-  ...['smoke', 'smoke2', 'smoke3', 'smoke4', 'contrast_check', 'shape_check', 'hint_check', 'sw_check', 'js_practice_verify']
+  ...['smoke', 'smoke2', 'smoke3', 'smoke4', 'contrast_check', 'shape_check', 'hint_check', 'sw_check', 'drill_verify', 'js_practice_verify']
     .filter((n) => T.includes(n + '.mjs')).map((n) => ({ name: n, cmd: 'node', args: ['tests/' + n + '.mjs'] })),
   { name: 'practice_verify', cmd: py, args: ['tests/practice_verify.py'] },
   ...T.filter((f) => /^ch\d+_verify\.py$/.test(f)).sort((a, b) => num(a) - num(b))
