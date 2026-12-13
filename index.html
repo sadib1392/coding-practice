@@ -3013,6 +3013,15 @@ function showBackTo(qi){
     const q=$("#bq"+qi); if(q&&q.scrollIntoView) q.scrollIntoView({behavior:scrollMode(),block:"center"});
   });
 }
+// Chapters whose libraries run only on desktop Python (disclosed in each).
+const DESKTOP_ONLY=["ch13","ch14","ch15","ch17","ch19","ch20","ch21","ch22","ch23","ch24","r22"];
+function runInTry(code){
+  const box=document.querySelector("#btry textarea.runbox"), btn=document.querySelector("#btry button");
+  if(!box||!btn) return;
+  box.value=code;
+  const t=document.getElementById("btry"); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:scrollMode(),block:"start"});
+  btn.click();
+}
 function renderChapter(app,chId,ch){
   const c=el("div",{class:"card",id:"bookcard"});
   c.append(el("button",{class:"ghost",style:"margin-bottom:16px",onclick:()=>{bookCh=null;render();}},"← All chapters"));
@@ -3037,7 +3046,15 @@ function renderChapter(app,chId,ch){
     sec.body.forEach((blk,bi)=>{
       const k=blk[0], v=blk[1];
       if(k==="p") s.append(hlElK("p","read","book|"+chId+"|s"+si+"|b"+bi,v));
-      else if(k==="code") s.append(el("pre",{style:"margin-bottom:13px"},v));
+      else if(k==="code"){
+        s.append(el("pre",{style:"margin-bottom:13px"},v));
+        // One tap runs an example in the Try it box below. Only on blocks
+        // that look like code: not right after another code block (that is
+        // its output), not a >>> transcript, not in desktop-only chapters.
+        const prev=sec.body[bi-1];
+        if(!(prev&&prev[0]==="code")&&!/^\s*>>>/.test(v)&&!DESKTOP_ONLY.includes(chId))
+          s.append(el("button",{class:"ghost",style:"margin:-6px 0 13px","aria-label":"Run this example in Try it",onclick:()=>runInTry(v)},"Run in Try it ▸"));
+      }
       else if(k==="note") s.append(hlElK("div","hint","book|"+chId+"|s"+si+"|b"+bi,v));
     });
     const isRead=!!r[si];
