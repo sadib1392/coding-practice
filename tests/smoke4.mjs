@@ -138,7 +138,8 @@ setTimeout(async () => {
   w.eval('S.game.xp=500; S.game.todayXp=120; S.game.day="2000-01-01"; persist(); ensureGame(); persist();');
   s = state(w);
   check(s.game.todayXp === 0 && s.game.xp === 500, 'new day resets todayXp and keeps total XP');
-  check(s.game.day === new Date().toISOString().slice(0, 10), 'day stamp updated');
+  { const n = new Date(); const local = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    check(s.game.day === local, 'day stamp is the local calendar date, not UTC'); }
 
   // --- chapter completion celebration ---
   const dom2 = makeDom(null);
@@ -208,6 +209,259 @@ setTimeout(async () => {
   await wait(60);
   check(dom4.window.document.documentElement.getAttribute('data-theme') === 'dark', 'dark theme restored on reload');
 
+
+  // --- local day boundary, streaks, XP path, hearts, repeat runs (2026-12-12) ---
+  {
+    const d5 = makeDom(null); await wait(60);
+    const w5 = d5.window, d = w5.document;
+    const T = w5.eval('today()');
+    const tomorrow = w5.eval('(()=>{const n=new Date();return ymd(new Date(n.getFullYear(),n.getMonth(),n.getDate()+1));})()');
+    // A UTC-era key one day ahead folds back into today, losing nothing.
+    w5.eval(`S.game.day="${tomorrow}"; S.game.todayXp=30; S.game.hist={"${tomorrow}":30,"${T}":5}; S.streak={count:4,last:"${tomorrow}"}; ensureGame();`);
+    let s5 = state(w5);
+    check(s5.game.todayXp === 30 && s5.game.hist[T] === 35 && !s5.game.hist[tomorrow], 'a future (UTC) day key folds into today without losing XP');
+    check(s5.streak.last === T && s5.streak.count === 4, 'the switch to local days keeps the streak');
+    // A lapsed streak reads 0; the best streak comes from session dates.
+    w5.eval(`S.streak={count:6,last:"2000-01-10"}; S.sessions=[{date:"2000-01-01"},{date:"2000-01-02"},{date:"2000-01-03"},{date:"2000-01-05"}];`);
+    check(w5.eval('liveStreak()') === 0, 'a streak with no practice yesterday or today shows 0');
+    check(w5.eval('bestStreak()') === 3, 'best streak is the longest run of session days (3)');
+    // Quest XP lands in the weekly chart.
+    w5.eval(`S.game.xp=0; S.game.todayXp=0; S.game.hist={}; S.game.goal=100; S.game.lastGoalDay=null; S.game.quests={day:"${T}",items:[{id:"ex",label:"Pass 1",need:1,have:0,done:false}]}; bumpQuest("ex",1);`);
+    s5 = state(w5);
+    check(s5.game.xp === 20 && s5.game.hist[T] === 20, 'quest XP is counted in the weekly chart');
+    // The daily-goal bonus that crosses a level boundary still toasts the level.
+    w5.eval(`fx=[]; S.game.xp=90; S.game.todayXp=0; S.game.goal=5; S.game.lastGoalDay=null; S.game.quests.items=[]; levelSeen=null; awardXP(5);`);
+    check(w5.eval('S.game.xp') === 110 && w5.eval('fx.some(t=>/Level 2/.test(t.text))'), 'a level reached through the goal bonus is announced');
+    // Mermaid never runs, so its grade never costs a heart.
+    w5.eval(`S.game.opts.hearts=true; S.game.hearts=5; S.lang="mermaid"; Math.random=()=>0; newTask();`);
+    d.querySelector('#code').value = 'flowchart TD\n  A --> B';
+    await w5.eval('submit()');
+    check(w5.eval('S.game.hearts') === 5, 'a Mermaid grade costs no heart');
+    // Re-running code that already passed pays nothing the second time.
+    w5.eval(`S.lang="javascript"; Math.random=()=>0; newTask();`);
+    const code = "let a = 1, b = 2;\n[a, b] = [b, a];\nconsole.log(a, b);";
+    d.querySelector('#code').value = code;
+    await w5.eval('submit()'); await wait(900);
+    const xp1 = w5.eval('S.game.xp'), n1 = w5.eval('S.sessions.length');
+    check(w5.eval('grade&&grade.mastered') === true, 'JS drill passes');
+    await w5.eval('submit()'); await wait(900);
+    check(w5.eval('S.game.xp') === xp1 && w5.eval('S.sessions.length') === n1, 'running the same passing code again pays no XP and logs no session');
+    // The draft belongs to its exercise and survives a reload.
+    w5.eval('saveDraft("// half done"); persist();');
+    const d6 = makeDom(w5.eval('persist(); localStorage.getItem("' + KEY + '")')); await wait(80);
+    const c6 = d6.window.document.querySelector('#code');
+    check(!!c6 && c6.value === '// half done', 'the unsubmitted draft and its exercise come back after a reload');
+    d6.window.eval('Math.random=()=>0.99; newTask();');
+    const c7 = d6.window.document.querySelector('#code');
+    check(d6.window.eval('task.t') === w5.eval('task.t') || c7.value === '', 'a different exercise opens with an empty code box');
+  }
+
+  // --- connection changes keep the field you are typing in ---
+  {
+    const d8 = makeDom(null); await wait(60);
+    const w8 = d8.window, d = w8.document;
+    w8.eval('S.lang="python"; Math.random=()=>0; newTask();');
+    const ta = d.querySelector('#code'); ta.focus(); ta.value = 'abc';
+    w8.dispatchEvent(new w8.Event('offline'));
+    check(d.activeElement === ta && d.querySelector('#code') === ta, 'going offline does not rebuild the focused code box');
+    check(d.querySelector('#toasts') === null || d.querySelector('#toasts').getAttribute('aria-live') === 'polite', 'toasts are a polite live region');
+    w8.eval('toast("info","x"); drawToasts();');
+    check(d.querySelector('#toasts').getAttribute('aria-live') === 'polite', 'toast host announces to screen readers');
+  }
+
+  // --- drills batch 2: language lock, run lock, review, hearts toggle, JS fmt ---
+  {
+    const d9 = makeDom(null); await wait(60);
+    const w9 = d9.window, d = w9.document;
+    w9.eval('S.lang="javascript"; Math.random=()=>0; newTask();');
+    w9.eval('openBook("r01"); view="practice"; render();');
+    check(!d.querySelector('#taskcard') && /still open/.test(d.querySelector('#app').textContent), 'a JS exercise is not shown under the R tab after a jump to the R book');
+    const n0 = w9.eval('S.sessions.length');
+    await w9.eval('submit()');
+    check(w9.eval('S.sessions.length') === n0, 'it cannot be graded as R');
+    w9.eval('S.lang="javascript"; render();');
+    check(!!d.querySelector('#taskcard'), '"Back to it" view shows the exercise again under its own tab');
+    // While a run is in flight, the tabs and Next exercise are disabled.
+    w9.eval('busy="Running your code…"; render();');
+    const tabs = [...d.querySelectorAll('nav .navgrp')[0].querySelectorAll('button')];
+    check(tabs.every(b => b.disabled), 'language tabs are disabled during a run');
+    const nx = [...d.querySelectorAll('button')].find(b => /Next exercise/.test(b.textContent));
+    check(nx && nx.disabled, 'Next exercise is disabled during a run');
+    w9.eval('busy=null; render();');
+    // Review mode prefers shaky concepts and skips the last drill shown.
+    w9.eval('S.solid.javascript=[...LADDER.javascript]; S.shaky.javascript=["arrays"]; Math.random=()=>0;');
+    const t1 = w9.eval('pickTask()'), t2 = w9.eval('pickTask()');
+    check(t1.c === 'arrays' && t1._review, 'review picks a shaky concept first');
+    const nArr = w9.eval('BANK.javascript.filter(x=>x.c==="arrays").length');
+    check(nArr < 2 || t1.t !== t2.t, 'review does not repeat the drill just shown');
+    // Hearts: switching off and on again does not refill them.
+    w9.eval('S.game.opts.hearts=true; S.game.hearts=1; S.game.heartTs=Date.now(); S.game.opts.hearts=false; ensureGame(); S.game.opts.hearts=true; ensureGame();');
+    check(w9.eval('S.game.hearts') === 1, 'toggling hearts off and on keeps the count');
+    // JS runner prints values the way a console does.
+    const r = await w9.eval('runJS("console.log(undefined, NaN, [1,2])")');
+    check(r.output === 'undefined NaN [1,2]', 'JS runner prints undefined and NaN (got ' + r.output + ')');
+    check(w9.eval('explainError("  File \\"<exec>\\", line 1\\nKeyError: \'x\'")[0]') === 'KeyError' && w9.eval('explainError("Boom")') === null, 'known errors get a sentence, unknown ones do not');
+  }
+
+  // --- style notes agree with the books ---
+  {
+    const d10 = makeDom(null); await wait(60);
+    const w = d10.window;
+    const notes = (lang, code) => w.eval(`lint(${JSON.stringify(lang)}, ${JSON.stringify(code)})`).map(x => x.m).join(' | ');
+    check(!/say nothing/.test(notes('python', "f = open('a.txt')\nwb = 1\nprint(round(2.5, n=1))")), 'f, wb and keyword arguments are not called terse');
+    check(!/say nothing/.test(notes('python', "ss = 1\nim = 2\nprint(ss + im)")) && /say nothing/.test(notes('python', "qq = 1\nprint(qq)")), 'ss and im, which the books use, pass; other short names still get the note');
+    check(/say nothing/.test(notes('python', "qq = 3\nprint(qq)")), 'a meaningless two-letter name is still flagged');
+    check(/range\(len/.test(notes('python', "xs = [1, 2]\nfor i in range(len(xs)):\n    print(xs[i])")), 'range(len) used only for xs[i] is flagged');
+    check(!/range\(len/.test(notes('python', "xs = [1, 2]\nfor i in range(len(xs)):\n    print(i, xs[i])")), 'range(len) that uses the number is not flagged');
+    check(!/<- for assignment/.test(notes('r', 'x <- 1\nfilter(df, bed == "north")\nmean(x, na.rm = TRUE)')), 'R named arguments and == are not read as = assignment');
+    check(!/<- for assignment/.test(notes('r', 'mean(c(1, 2), na.rm = TRUE)\ntibble(\n  a = c(1, 2)\n)')), 'R named arguments on their own line inside a call are fine');
+    check(/<- for assignment/.test(notes('r', 'total = 5\nprint(total)')), 'R top-level = assignment is flagged');
+    check(!/vector/.test(notes('r', 'for (i in 1:3) print(i)')), 'a plain R for loop is not flagged');
+    check(/vector/.test(notes('r', 'out <- c()\nfor (i in 1:3) out <- c(out, i)')), 'an R loop that grows a vector with c() is flagged');
+  }
+
+  // --- restore, kept solutions, today's clock, lesson read ---
+  {
+    const d11 = makeDom(null); await wait(60);
+    const w = d11.window, d = w.document;
+    const T = w.eval('today()');
+    w.eval(`S.sessions=[{date:"${T}",lang:"python",mins:7,topic:"loops",score:5,verdict:"x"},{date:"2000-01-01",lang:"python",mins:50,topic:"loops",score:5,verdict:"x"}]; secs=0; loggedSecs=0;`);
+    check(w.eval('todaySecs()') === 420, "today's clock counts only today's logged minutes (7)");
+    // Lesson read pays once.
+    w.eval('S.lang="python"; lesson=LADDER.python[0]; task=null; view="practice"; render();');
+    const xp0 = w.eval('S.game.xp');
+    const lb = () => [...d.querySelectorAll('#lessoncard button')].find(b => /lesson as read|Lesson read/.test(b.textContent));
+    lb().click(); lb().click();
+    check(w.eval('S.game.xp') - xp0 === 6 && w.eval('Object.keys(S.lessonsRead).length') === 1, 'marking a lesson read pays 6 XP once');
+    // A passing solution is kept and shown on the task card.
+    w.eval('S.lang="javascript"; Math.random=()=>0; newTask();');
+    d.querySelector('#code').value = "let a = 1, b = 2;\n[a, b] = [b, a];\nconsole.log(a, b);";
+    await w.eval('submit()'); await wait(900);
+    w.eval('render()');
+    check(/\[a, b\] = \[b, a\]/.test(w.eval('Object.values(S.solutions).join("")')) && /Your passing solution/.test(d.querySelector('#taskcard').textContent), 'the passing code is kept and shown');
+    // Restore: a valid export replaces progress after confirming; junk does not.
+    w.confirm = () => true;
+    const good = JSON.stringify({ sessions: [{ date: '2001-01-01', lang: 'python', mins: 3, topic: 't', score: 5, verdict: 'v' }], streak: { count: 2, last: '2001-01-01' }, game: { xp: 777 } });
+    w.eval(`importData(new File([${JSON.stringify(good)}], "p.json"))`); await wait(150);
+    check(w.eval('S.game.xp') === 777 && w.eval('S.sessions.length') === 1 && w.eval('Array.isArray(S.queue)'), 'a valid export restores and backfills missing fields');
+    check(JSON.parse(w.localStorage.getItem(KEY)).game.xp === 777, 'the restore is saved');
+    w.eval('importData(new File(["{not json"], "bad.json"))'); await wait(150);
+    check(w.eval('S.game.xp') === 777 && /not a Practice Log export/.test(d.querySelector('#app').textContent), 'a bad file changes nothing and says so');
+    w.confirm = () => false;
+    w.eval(`importData(new File([${JSON.stringify(good.replace('777', '5'))}], "p.json"))`); await wait(150);
+    check(w.eval('S.game.xp') === 777, 'declining the confirm changes nothing');
+  }
+
+  // --- screens have addresses; a reload returns to the same chapter ---
+  {
+    const d12 = makeDom(null); await wait(60);
+    const w = d12.window;
+    w.eval('openBook("ch05")');
+    check(w.location.hash === '#book/ch05', 'opening a chapter sets #book/ch05');
+    const d13 = makeDom(w.eval('persist(); localStorage.getItem("' + KEY + '")'));
+    await wait(30);
+    d13.window.history.replaceState(null, '', '#book/r02'); d13.window.eval('routing=true; readHash(); routing=false; render();');
+    check(d13.window.eval('view') === 'book' && d13.window.eval('bookCh') === 'r02' && d13.window.eval('S.lang') === 'r', 'an address for an R chapter opens it under the R tab');
+    check(d13.window.eval('getComputedStyle(document.querySelector("pre")||document.body).whiteSpace') !== 'pre-wrap', 'code blocks keep whole lines');
+  }
+
+  // --- JS runner names the line that threw ---
+  {
+    const d14 = makeDom(null); await wait(60);
+    const r = await d14.window.eval('jsRunCore("const a = 1;\\nconst b = a.foo.bar;")');
+    check(r.ok === false && r.line === 2, 'a JS error names line 2 (got ' + r.line + ')');
+  }
+
+  // --- highlights follow their words when a paragraph is edited ---
+  {
+    const d15 = makeDom(null); await wait(60);
+    const w = d15.window;
+    w.eval('S.highlights={k:[[4,9,"quick"]]};');
+    const marks = (txt) => w.eval(`hlSpans("k", ${JSON.stringify(txt)})`).filter(n => n.nodeType).map(n => n.textContent);
+    check(marks('The quick fox').join() === 'quick', 'a highlight draws on its words');
+    check(marks('Now the quick fox').join() === 'quick', 'it follows the words after text is added before them');
+    check(marks('The slow fox runs').length === 0, 'it is not drawn on other words once its text is gone');
+    w.eval('S.highlights={k:[[4,9]]};');
+    check(marks('The quick fox').join() === 'quick', 'older highlights without text keep their offsets');
+  }
+
+  // --- spaced review and the wall-clock timer ---
+  {
+    const d16 = makeDom(null); await wait(60);
+    const w = d16.window;
+    const T = w.eval('today()');
+    w.eval(`S.lang="python"; S.solid.python=[LADDER.python[0]]; S.sessions=[{date:"2000-01-01",lang:"python",mins:1,topic:LADDER.python[0],score:5,verdict:"v"},{date:"${T}",lang:"python",mins:1,topic:"x",score:2,verdict:"v"},{date:"${T}",lang:"python",mins:1,topic:"x",score:2,verdict:"v"}];`);
+    check(w.eval('staleConcepts("python")').length === 1, 'a concept passed long ago is due for review');
+    const t = w.eval('pickTask()');
+    check(t._review && t.c === w.eval('LADDER.python[0]'), 'the third drill of the day reviews it');
+    w.eval('view="ledger"; render();');
+    const lads = [...d16.window.document.querySelectorAll('.lad')].map(x => x.textContent);
+    check(/due for review/.test(lads[0]) && !lads.slice(1).some(x => /due for review/.test(x)), 'the ledger ladder marks only the due concept');
+    w.eval('secs=0; startTimer(); tickAt=Date.now()-5000; tick(); stopTimer();');
+    check(w.eval('secs') >= 5, 'the clock counts elapsed wall time, not ticks');
+  }
+
+  // --- worked solution after two real failed runs ---
+  {
+    const d17 = makeDom(null); await wait(60);
+    const w = d17.window, d = w.document;
+    w.eval(fs.readFileSync(new URL('../drill_solutions.js', import.meta.url), 'utf8'));
+    w.eval('S.lang="javascript"; Math.random=()=>0; newTask();');
+    const solBtn = () => [...d.querySelectorAll('#gradecard button')].find(b => /worked solution/.test(b.textContent));
+    d.querySelector('#code').value = 'console.log(1)'; await w.eval('submit()'); await wait(900);
+    check(!solBtn(), 'no solution after one failed run');
+    d.querySelector('#code').value = 'console.log(2)'; await w.eval('submit()'); await wait(900);
+    check(!!solBtn(), 'a worked solution is offered after two real failed runs');
+    solBtn().click();
+    const sol = d.querySelector('#solbox pre').textContent;
+    const xp0 = w.eval('S.game.xp'), solid0 = w.eval('(S.solid.javascript||[]).length');
+    d.querySelector('#code').value = sol; await w.eval('submit()'); await wait(900);
+    check(w.eval('grade.mastered') === true && w.eval('S.game.xp') === xp0 && w.eval('(S.solid.javascript||[]).length') === solid0, 'passing with the shown solution pays no XP and clears nothing');
+  }
+
+  // --- drills count toward the exercise badges, once each ---
+  {
+    const d18 = makeDom(null); await wait(60);
+    const w = d18.window;
+    w.eval('S.book.ex={}; S.solutions={"javascript||Swap":"x","javascript||Swap2":"y","python|ch01|Join":"z"}; S.game.badges={}; checkBadges();');
+    check(w.eval('exercisesPassed()') === 2 && !!w.eval('S.game.badges.first'), 'passed drills count toward First blood, each once');
+  }
+
+  // --- reading a section counts toward the minutes quest ---
+  {
+    const d19 = makeDom(null); await wait(60);
+    const w = d19.window, T = w.eval('today()');
+    w.eval(`S.game.quests={day:"${T}",items:[{id:"mins",label:"m",need:100,have:0,done:false}]}; markRead("ch03",0);`);
+    check(w.eval('S.game.quests.items[0].have') === w.eval('secMinutes(chapterById("ch03").sections[0])'), 'marking a section read adds its reading minutes to the quest');
+    w.eval('markRead("ch03",0)');
+    check(w.eval('S.game.quests.items[0].have') === w.eval('secMinutes(chapterById("ch03").sections[0])'), 'marking it again adds nothing');
+  }
+
+  // --- revealing a hint keeps the Playground's code ---
+  {
+    const d20 = makeDom(null); await wait(60);
+    const w = d20.window, d = w.document;
+    w.eval('S.lang="python"; Math.random=()=>0; newTask();');
+    const boxes = () => [...d.querySelectorAll('textarea.runbox')];
+    const play = boxes()[boxes().length - 1]; play.value = 'x = 41';
+    [...d.querySelectorAll('#taskcard button')].find(b => /nudge/.test(b.textContent)).click();
+    check(boxes()[boxes().length - 1].value === 'x = 41' && /HINT 1 OF 3/.test(d.querySelector('#taskcard').textContent), 'a hint shows without emptying the Playground');
+  }
+
+  // --- Playground and Try it keep their code through a full redraw ---
+  {
+    const d21 = makeDom(null); await wait(60);
+    const w = d21.window, d = w.document;
+    w.eval('S.lang="python"; view="practice"; render();');
+    const boxes = () => [...d.querySelectorAll('textarea.runbox')];
+    const play = boxes()[0]; play.value = 'y = 2'; play.dispatchEvent(new w.Event('input'));
+    w.eval('openLessonFor(LADDER.python[0])');
+    check(boxes()[0].value === 'y = 2', 'the Playground keeps its code when a lesson opens');
+    w.eval('openBook("ch02",0)');
+    const tb = d.querySelector('#btry textarea.runbox'); tb.value = 'z = 3'; tb.dispatchEvent(new w.Event('input'));
+    w.eval('render()');
+    check(d.querySelector('#btry textarea.runbox').value === 'z = 3', 'Try it keeps its code through a redraw');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }

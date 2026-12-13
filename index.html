@@ -7,7 +7,9 @@
 <meta name="supported-color-schemes" content="light">
 <title>Practice Log</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Practice">
@@ -49,7 +51,7 @@
   body{
     min-height:100vh; color:var(--ink); background:var(--paper);
     font-family:var(--sans);
-    padding:calc(26px + env(safe-area-inset-top)) 18px calc(60px + env(safe-area-inset-bottom));
+    padding:calc(26px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
     -webkit-text-size-adjust:100%;
   }
   #app{max-width:660px;margin:0 auto}
@@ -58,7 +60,8 @@
   header{border-bottom:1px solid var(--rule);padding-bottom:16px;margin-bottom:22px;
     display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px}
   .meta{font-size:12px;color:var(--soft);letter-spacing:.04em}
-  nav{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap;align-items:center}
+  nav{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  .navgrp{display:flex;gap:6px;flex-wrap:wrap}
   .card{background:var(--card);border:1px solid var(--rule);border-radius:10px;
     padding:20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(20,25,22,.04)}
   .card.thick{border-width:2px}
@@ -66,7 +69,15 @@
     color:var(--soft);display:block}
   .brief{font-family:var(--serif);font-size:17px;line-height:1.65;margin:0;white-space:pre-wrap}
   pre{font-family:var(--mono);font-size:14px;background:var(--deep);border:1px solid var(--rule);
-    border-radius:6px;padding:12px;margin:8px 0 0;white-space:pre-wrap;line-height:1.55;overflow-x:auto}
+    border-radius:6px;padding:12px;margin:8px 0 0;white-space:pre;line-height:1.55;overflow-x:auto;
+    /* Lines stay whole (tables keep their columns, indentation stays put) and
+       the block scrolls sideways. A shadow at an edge says there is more. */
+    background:linear-gradient(to right,var(--deep) 30%,transparent) left center/32px 100% no-repeat local,
+      linear-gradient(to left,var(--deep) 30%,transparent) right center/32px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%,rgba(20,25,22,.22),transparent) left center/10px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%,rgba(20,25,22,.22),transparent) right center/10px 100% no-repeat scroll,
+      var(--deep)}
+  pre.sig{white-space:pre-wrap}   /* error messages read as sentences: wrap them */
   button{font-family:var(--sans);cursor:pointer}
   .tab{font-size:12px;font-weight:500;letter-spacing:.05em;background:transparent;color:var(--soft);
     border:1px solid var(--rule);border-radius:6px;padding:7px 12px}
@@ -90,7 +101,7 @@
   .clock{font-family:var(--mono);font-size:28px;font-weight:400;letter-spacing:-.02em}
   .hint{font-family:var(--serif);font-size:16px;line-height:1.6;color:var(--soft);
     border-left:3px solid var(--gold);padding-left:12px;margin-bottom:10px}
-  .hint b{font-family:var(--sans);font-size:11px;letter-spacing:.1em;color:var(--gold)}
+  .hint b{font-family:var(--sans);font-size:12px;letter-spacing:.1em;color:var(--gold)}
   .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
   .pips{display:flex;gap:3px;margin:6px 0 8px}
   .pips i{flex:1;height:5px;border-radius:3px;background:var(--deep)}
@@ -103,13 +114,41 @@
   footer{margin-top:28px;padding-top:14px;border-top:1px solid var(--rule);
     font-size:12.5px;color:var(--soft);line-height:1.65}
   .teal{color:var(--teal)} .sig{color:var(--sig)} .gold{color:var(--gold)}
-  .read{font-family:var(--serif);font-size:16.5px;line-height:1.72;margin:0 0 13px;color:var(--ink)}
+  .read{font-family:var(--serif);font-size:calc(16.5px * var(--rs,1));line-height:1.72;margin:0 0 13px;color:var(--ink)}
   [data-hl]{-webkit-tap-highlight-color:transparent}
   mark.hl{background:var(--hl);color:var(--onHl);border-radius:2px;padding:0 1px;cursor:pointer}
   #hlbtn{position:fixed;display:none;z-index:60;background:var(--fill);color:var(--onFill);border:none;
     border-radius:7px;padding:8px 15px;font-size:13px;font-weight:500;letter-spacing:.03em;
     box-shadow:0 2px 10px rgba(20,25,22,.28)}
+  .jumprow{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}
+  .jumprow .ghost{flex:1 1 auto}
+  .extlink{color:var(--teal);display:inline-flex;align-items:center;min-height:44px}
+  :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  textarea:focus-visible{outline-offset:0}
   .prob{margin-top:14px;padding-top:14px;border-top:1px solid var(--rule)}
+  .qsaved{display:block;min-height:16px;margin-top:4px;text-align:right}
+  .note,.verdict,.why,.hint{overflow-wrap:break-word}
+  .diffnote{margin-top:10px;color:var(--ink);font-size:15px;overflow-wrap:anywhere}
+  .diffnote code{font-family:var(--mono);font-size:14px;background:var(--deep);border:1px solid var(--rule);
+    border-radius:4px;padding:1px 5px;white-space:pre-wrap}
+  #keybar{position:fixed;left:0;right:0;bottom:0;z-index:66;display:none;gap:6px;overflow-x:auto;
+    padding:6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background:var(--card);border-top:1px solid var(--rule);box-shadow:0 -2px 10px rgba(20,25,22,.10);
+    -webkit-overflow-scrolling:touch;scrollbar-width:none}
+  #keybar::-webkit-scrollbar{display:none}
+  #keybar .kb{flex:0 0 auto;min-width:44px;min-height:44px;padding:0 10px;font-family:var(--mono);font-size:17px;
+    color:var(--ink);background:var(--deep);border:1px solid var(--rule);border-radius:7px}
+  #keybar .kb:active{background:var(--rule)}
+  #keybar .kbrun{font-family:var(--sans);font-size:14px;font-weight:600;background:var(--fill);color:var(--onFill);border-color:var(--fill)}
+  #keybar .kb[aria-label="Indent"],#keybar .kb[aria-label="Dedent"]{font-family:var(--sans);font-size:14px;font-weight:500}
+  body.kbopen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+  body.kbopen .backq{display:none}
+  .secflash{animation:secflash 2.2s ease-out 1;border-radius:6px}
+  @keyframes secflash{0%,35%{box-shadow:0 0 0 6px var(--hl);background:var(--hl);color:var(--onHl)}100%{box-shadow:0 0 0 6px transparent}}
+  @media (prefers-reduced-motion:reduce){ .secflash{animation:none} }
+  .backq{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));
+    z-index:65;background:var(--fill);color:var(--onFill);border:none;border-radius:999px;
+    min-height:44px;padding:10px 20px;font-size:14px;font-weight:500;box-shadow:0 3px 14px rgba(20,25,22,.26)}
   .why{font-family:var(--serif);font-size:15px;line-height:1.6;margin:8px 0 0;color:var(--soft)}
 
   /* ---- game chrome ---- */
@@ -119,8 +158,10 @@
   .stat .n{font-variant-numeric:tabular-nums}
   .stat.dim{color:var(--soft);font-weight:400}
   .flame{color:var(--gold)} .gem{color:var(--teal)} .heart{color:var(--sig)}
-  .hollow{color:var(--rule)}
-  .ringwrap{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .hollow{color:var(--soft)}   /* an empty heart is state, so it needs 3:1 against the card */
+  .ringwrap{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .ringwrap > .stat{white-space:nowrap}
+  .ringwrap > .lvlbar{min-width:24px}
   .lvlbar{height:6px;background:var(--deep);border-radius:3px;overflow:hidden;flex:1;min-width:70px}
   .lvlbar > i{display:block;height:100%;background:var(--teal);border-radius:3px;transition:width .5s ease}
   /* ---- chapter path ---- */
@@ -132,7 +173,7 @@
     font-weight:600;font-size:19px;color:var(--soft);cursor:pointer;position:relative;
     box-shadow:0 3px 0 var(--rule);transition:transform .12s ease}
   .knob:active{transform:translateY(3px);box-shadow:0 0 0 var(--rule)}
-  .knob .cn{font-size:11px;font-weight:500;letter-spacing:.06em;color:var(--soft);margin-top:-2px}
+  .knob .cn{font-size:12px;font-weight:500;letter-spacing:.06em;color:var(--soft);margin-top:-2px}
   .knob.done{background:var(--teal);border-color:var(--teal);color:var(--onAccent);box-shadow:0 3px 0 var(--knobShadow)}
   .knob.done .cn{color:var(--onAccent);opacity:.82}
   .knob.now{border-color:var(--gold);color:var(--ink);box-shadow:0 3px 0 var(--gold)}
@@ -148,6 +189,20 @@
   /* ---- quests, badges ---- */
   .quest{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--rule)}
   .quest:last-child{border-bottom:0}
+  mark{background:var(--hl);color:var(--onHl);border-radius:2px}
+  .stat .slab{font-size:12px;color:var(--soft);margin-left:4px;font-weight:400}
+  #bookcard .hint,#bookcard pre{font-size:calc(1em * var(--rs,1))}
+  .picked{font-weight:600}
+  .secmin{font-size:12px;color:var(--soft);font-weight:400;margin-left:8px;white-space:nowrap}
+  .seclist{margin:10px 0 0}
+  .seclist summary{cursor:pointer;padding:14px 0;font-size:14px}
+  .seclist button{display:block;width:100%;text-align:left;margin-top:6px}
+  .chnav{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px;padding-top:18px;border-top:1px solid var(--rule)}
+  .chnav button{flex:1 1 140px}
+  .qring{flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:2px solid var(--soft);
+    display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;box-sizing:border-box}
+  .qdone .qring{background:var(--teal);border-color:var(--teal);color:var(--onAccent)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .qbar{height:7px;background:var(--deep);border-radius:4px;overflow:hidden;flex:1}
   .qbar > i{display:block;height:100%;background:var(--gold);border-radius:4px;transition:width .5s ease}
   .qdone .qbar > i{background:var(--teal)}
@@ -162,16 +217,45 @@
   .wk span{font-size:10px;color:var(--soft)}
   /* ---- toasts + celebration ---- */
   #toasts{position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top));z-index:70;
-    display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;padding:0 12px}
+    display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;
+    padding:0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left))}
   .toast{background:var(--fill);color:var(--onFill);border-radius:999px;padding:9px 16px;font-size:13.5px;
     font-weight:500;box-shadow:0 3px 14px rgba(20,25,22,.26);max-width:100%}
   .toast.badge-t{background:var(--gold);color:var(--onAccent)} .toast.level-t{background:var(--teal);color:var(--onAccent)}
   #party{position:fixed;inset:0;z-index:80;background:var(--paper);display:flex;flex-direction:column;
-    align-items:center;justify-content:center;text-align:center;padding:28px}
+    align-items:center;justify-content:center;text-align:center;
+    padding:calc(28px + env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left))}
   #party h2{font-size:27px;margin:14px 0 4px}
   #party .xpbig{font-size:44px;font-weight:600;color:var(--gold);font-variant-numeric:tabular-nums}
   #confetti{position:fixed;inset:0;z-index:79;pointer-events:none}
   @media (prefers-reduced-motion:reduce){ .pulse{animation:none} }
+  /* Phones: language and view tabs each fill their own row, and every
+     control clears the 44px touch target. Desktop keeps the compact sizes. */
+  @media (max-width:560px){
+    nav{flex-direction:column;align-items:stretch;gap:8px}
+    .navgrp{flex-wrap:nowrap}
+    .navgrp .tab{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px}
+  }
+  @media (pointer:coarse),(max-width:560px){
+    /* iOS Safari zooms the page into any field under 16px when it gets focus
+       and leaves it zoomed. 16px stops that. */
+    textarea,textarea.qans,textarea.runbox,input,select{font-size:16px}
+    .tab,.ghost{min-height:44px}
+    .tab{font-size:13px}
+    .ghost{font-size:14px}
+    #hlbtn{min-height:44px;padding:10px 18px}
+    /* Nothing under 12px on a phone: section labels and chart day numbers. */
+    .lab{font-size:12px}
+    .wk span{font-size:12px}
+  }
+  /* Small phones (320 to 360 wide): narrower gutters and card padding give
+     code about 30px more line width before it wraps. Safe areas still win. */
+  @media (max-width:360px){
+    body{padding-left:max(10px, env(safe-area-inset-left));padding-right:max(10px, env(safe-area-inset-right))}
+    .card{padding:14px}
+    textarea{padding-left:10px;padding-right:10px}
+    pre{padding-left:10px;padding-right:10px}
+  }
 
   /* Re-assert the light palette if the container or OS forces dark mode.
      This is the fix for the owner's device force-inverting the page, so it
@@ -259,6 +343,7 @@
 <script src="book/r27.js"></script>
 <script src="book/r28.js"></script>
 <script src="book/r29.js"></script>
+<script src="drill_solutions.js"></script>
 <script>
 /* ============ data ============ */
 const LANGS = {
@@ -279,42 +364,57 @@ const LADDER = {
 };
 const BANK = {
 python:[
- {c:"variables & types",t:"Receipt total",b:"Three prices: 4.99, 12.50, 3.25. Store them, add them, print the total to two decimals with a dollar sign in front.",o:"$20.74",h:["What type does arithmetic need, and what does the dollar sign need?","f-strings format inside the braces: f\"{v:.2f}\"","total = a + b + c, then print(f\"${total:.2f}\")"]},
+ {c:"variables & types",t:"Receipt total",b:"Three prices: 4.99, 12.50, 3.25. Store them, add them, print the total to two decimals with a dollar sign in front.",o:"$20.74",h:["What type does arithmetic need, and what does the dollar sign need?","f-strings format inside the braces: f\"{v:.2f}\"","Assign each price to its own variable, add the three into total, then print a dollar sign followed by total with the two-decimal spec from tier 2"]},
  {c:"variables & types",t:"Seconds to clock",b:"Given secs = 3725, print it as H:MM:SS.",o:"1:02:05",h:["Integer division and modulo split a number into parts.","3725 // 3600 gives hours; what's left over gives the rest.","Use // and %, then f\"{h}:{m:02d}:{s:02d}\""]},
  {c:"strings",t:"Initials",b:"Given full_name = 'ada lovelace', print the initials in uppercase, separated and followed by periods.",o:"A.L.",h:["Splitting on a space gives a list of words.","word[0] is the first character; .upper() changes case.","parts = full_name.split(), then build from parts[0][0] and parts[1][0]"]},
- {c:"strings",t:"Reverse the words",b:"Given s = 'code every single day', print the words in reverse order, space separated.",o:"day single every code",h:["Two steps: break apart, then reassemble.","A list can be reversed with [::-1]; ' '.join() puts it back.","' '.join(s.split()[::-1])"]},
- {c:"conditionals",t:"Grade band",b:"Given score = 73, print 'A' for 90+, 'B' for 80-89, 'C' for 70-79, otherwise 'F'.",o:"C",h:["Order matters — which check must come first?","elif chains stop at the first true branch.","if score >= 90: ... elif score >= 80: ... elif score >= 70: ... else: ..."]},
- {c:"conditionals",t:"Leap year",b:"Given year = 1900, print True if it is a leap year, otherwise False. Divisible by 4, except centuries, unless divisible by 400.",o:"False",h:["Three rules, and they override each other in order.","Divisible by 400 wins; divisible by 100 loses; divisible by 4 wins.","(y % 4 == 0 and y % 100 != 0) or y % 400 == 0"]},
- {c:"loops",t:"Countdown",b:"Print 10 down to 1, each on its own line, then print Liftoff.",o:"10\n9\n8\n7\n6\n5\n4\n3\n2\n1\nLiftoff",h:["range() takes a third argument.","range(start, stop, step) — stop is exclusive, step can be negative.","for n in range(10, 0, -1): print(n)"]},
- {c:"loops",t:"Multiples sum",b:"Print the sum of every number below 30 that is divisible by 3 or 5.",o:"195",h:["One pass, one running total.","The modulo operator tests divisibility.","total = 0; for n in range(30): if n % 3 == 0 or n % 5 == 0: total += n"]},
- {c:"lists",t:"Second largest",b:"Given nums = [4, 17, 9, 17, 2], print the second largest DISTINCT value.",o:"9",h:["Duplicates are the trap.","A set removes duplicates; then sort what is left.","sorted(set(nums))[-2]"]},
- {c:"lists",t:"Running total",b:"Given nums = [3, 1, 4, 1, 5], print a list of the running totals.",o:"[3, 4, 8, 9, 14]",h:["Each entry depends on the one before it.","Keep a total outside the loop and append after each addition.","total = 0; out = []; for n in nums: total += n; out.append(total)"]},
+ {c:"strings",t:"Reverse the words",b:"Given s = 'code every single day', print the words in reverse order, space separated.",o:"day single every code",h:["Two steps: break apart, then reassemble.","A list can be reversed with [::-1]; ' '.join() puts it back.","words = s.split(), reverse that list with a slice, then join the reversed list with a single space and print the result"]},
+ {c:"conditionals",t:"Grade band",b:"Given score = 73, print 'A' for 90+, 'B' for 80-89, 'C' for 70-79, otherwise 'F'.",o:"C",h:["Order matters. Which check must come first?","elif chains stop at the first true branch.","if score >= 90: ... elif score >= 80: ... elif score >= 70: ... else: ..."]},
+ {c:"conditionals",t:"Leap year",b:"Given year = 1900, print True if it is a leap year, otherwise False. Divisible by 4, except centuries, unless divisible by 400.",o:"False",h:["Three rules, and they override each other in order.","Divisible by 400 wins; divisible by 100 loses; divisible by 4 wins.","print(<divisible by 4> and <not divisible by 100>, or <divisible by 400>), each test written as year % something compared with 0"]},
+ {c:"loops",t:"Countdown",b:"Print 10 down to 1, each on its own line, then print Liftoff.",o:"10\n9\n8\n7\n6\n5\n4\n3\n2\n1\nLiftoff",h:["range() takes a third argument.","range(start, stop, step): stop is exclusive, and step can be negative.","for n in range(<start>, <stop>, <step>): print(n), where stop is one past 1 going downward. After the loop, one more print"]},
+ {c:"loops",t:"Multiples sum",b:"Print the sum of every number below 30 that is divisible by 3 or 5.",o:"195",h:["One pass, one running total.","The modulo operator tests divisibility.","Start total at 0, loop n over range(30), add n to total when either modulo test gives 0, then print total after the loop"]},
+ {c:"lists",t:"Second largest",b:"Given nums = [4, 17, 9, 17, 2], print the second largest DISTINCT value.",o:"9",h:["Duplicates are the trap.","A set removes duplicates; then sort what is left.","Turn nums into a set, sort it into a list, then index the item one position before the end and print it"]},
+ {c:"lists",t:"Running total",b:"Given nums = [3, 1, 4, 1, 5], print a list of the running totals.",o:"[3, 4, 8, 9, 14]",h:["Each entry depends on the one before it.","Keep a total outside the loop and append after each addition.","Before the loop: total = 0 and out = []. Inside: add n to total, then append the current total. Print out after the loop"]},
  {c:"dicts",t:"Word count",b:"Given text = 'the cat the dog the bird', print a dict mapping each word to its number of occurrences.",o:"{'the': 3, 'cat': 1, 'dog': 1, 'bird': 1}",h:["The first sighting of a word needs different handling.","dict.get(key, 0) returns a default instead of raising.","counts[word] = counts.get(word, 0) + 1"]},
- {c:"dicts",t:"Flip it",b:"Given ages = {'ana': 31, 'bo': 27}, print a dict with the values as keys and keys as values.",o:"{31: 'ana', 27: 'bo'}",h:["You need both halves of each pair at once.","dict.items() yields key/value tuples you can unpack.","{v: k for k, v in ages.items()}"]},
- {c:"functions",t:"Celsius converter",b:"Write c_to_f(c) converting Celsius to Fahrenheit, then print the result for 37.",o:"98.6",h:["Formula: c * 9/5 + 32.","A function should return, not print, if the caller prints.","def c_to_f(c): return c * 9/5 + 32"]},
+ {c:"dicts",t:"Flip it",b:"Given ages = {'ana': 31, 'bo': 27}, print a dict with the values as keys and keys as values.",o:"{31: 'ana', 27: 'bo'}",h:["You need both halves of each pair at once.","dict.items() yields key/value tuples you can unpack.","A dict comprehension over ages.items(): {<new key>: <new value> for k, v in ...}, with each value placed where its key used to be"]},
+ {c:"functions",t:"Celsius converter",b:"Write c_to_f(c) converting Celsius to Fahrenheit, then print the result for 37 rounded to one decimal place. Floats are inexact: 37 * 1.8 + 32 prints 98.60000000000001 unrounded.",o:"98.6",h:["Formula: c * 9/5 + 32.","A function should return, not print, if the caller prints. round(x, 1) keeps one decimal place.","def c_to_f(c): return <the formula>, then print the call for 37 wrapped in round(..., 1)"]},
  {c:"functions",t:"Prime check",b:"Write is_prime(n) returning True or False. Print is_prime(91).",o:"False",h:["You only need to test divisors up to a point.","Nothing above the square root can be a new factor.","for i in range(2, int(n ** 0.5) + 1): if n % i == 0: return False"]},
- {c:"list comprehensions",t:"Squares of evens",b:"From nums = [1,2,3,4,5,6], print a list of the squares of only the even numbers. One line.",o:"[4, 16, 36]",h:["A comprehension can carry a condition at the end.","[expression for item in list if condition]","[n**2 for n in nums if n % 2 == 0]"]},
- {c:"list comprehensions",t:"Flatten",b:"Given rows = [[1,2],[3,4],[5]], print a single flat list of all values. One line.",o:"[1, 2, 3, 4, 5]",h:["A comprehension can carry two for clauses.","The outer loop comes first, left to right.","[v for row in rows for v in row]"]},
+ {c:"list comprehensions",t:"Squares of evens",b:"From nums = [1,2,3,4,5,6], print a list of the squares of only the even numbers. One line.",o:"[4, 16, 36]",h:["A comprehension can carry a condition at the end.","[expression for item in list if condition]","print([<square of n> for n in nums if <n is even>])"]},
+ {c:"list comprehensions",t:"Flatten",b:"Given rows = [[1,2],[3,4],[5]], print a single flat list of all values. One line.",o:"[1, 2, 3, 4, 5]",h:["A comprehension can carry two for clauses.","The outer loop comes first, left to right.","print([v for <loop over rows> for <loop over the values in one row>])"]},
  {c:"file I/O",t:"Write then read",b:"Write the three lines red, green, blue to notes.txt, then read the file back and print the number of lines.",o:"3",h:["Two open() calls, or one with a mode change.","The with statement closes the file for you.","with open('notes.txt','w') as f: f.write('red\\ngreen\\nblue\\n') then read and use .splitlines()"]},
- {c:"error handling",t:"Safe divide",b:"Write divide(a, b) returning a/b, but printing 'undefined' and returning None when b is zero. Call divide(10, 0), then print divide(10, 4).",o:"undefined\n2.5",h:["Which exception does dividing by zero raise?","try/except ZeroDivisionError catches exactly that.","try: return a / b — except ZeroDivisionError: print('undefined'); return None"]},
- {c:"error handling",t:"Tolerant parse",b:"Given vals = ['3', 'x', '7'], print the sum of only the entries that convert to integers.",o:"10",h:["Failing to convert should not stop the loop.","int('x') raises ValueError — catch it and move on.","for v in vals: try: total += int(v) except ValueError: pass"]},
+ {c:"error handling",t:"Safe divide",b:"Write divide(a, b) returning a/b, but printing 'undefined' and returning None when b is zero. Call divide(10, 0), then print divide(10, 4).",o:"undefined\n2.5",h:["Which exception does dividing by zero raise?","try/except ZeroDivisionError catches exactly that.","def divide(a, b): inside try, return the division. In the except ZeroDivisionError branch, print the message, then return None. Call it once on its own and once inside print"]},
+ {c:"error handling",t:"Tolerant parse",b:"Given vals = ['3', 'x', '7'], print the sum of only the entries that convert to integers.",o:"10",h:["Failing to convert should not stop the loop.","int('x') raises ValueError. Catch it and move on.","Start total at 0. Loop over vals: inside try, convert v and add it to total; in except ValueError, skip it. Print total after the loop"]},
  {c:"classes",t:"Counter class",b:"Write a class Tally with a method add() that increments an internal count, and a method total() that returns it. Add three times, then print the total.",o:"3",h:["State lives on the instance, not the class.","__init__ runs at creation; self holds the state.","def __init__(self): self.count = 0"]},
- {c:"iterators & generators",t:"Even generator",b:"Write a generator evens(n) yielding the first n even numbers starting at 0. Print list(evens(5)).",o:"[0, 2, 4, 6, 8]",h:["A generator uses a different keyword than return.","yield hands back one value and pauses.","def evens(n): for i in range(n): yield i * 2"]},
+ {c:"iterators & generators",t:"Even generator",b:"Write a generator evens(n) yielding the first n even numbers starting at 0. Print list(evens(5)).",o:"[0, 2, 4, 6, 8]",h:["A generator uses a different keyword than return.","yield hands back one value and pauses.","def evens(n): loop i over range(n) and yield a value built from i, so that 0, 1, 2 become 0, 2, 4"]},
+ {c:"loops",t:"Halve to one",b:"Start with n = 100. Using a while loop, replace n with n // 2 until it reaches 1, printing n after each halving. Then print how many halvings it took, as '<count> steps'.",o:"50\n25\n12\n6\n3\n1\n6 steps",h:["You do not know the number of passes in advance, so a for loop over a range is the wrong shape.","A while loop repeats as long as its condition holds; keep a counter beside n and add 1 each pass.","while n is above 1: halve n with //, add 1 to the counter, print n. After the loop, print the counter followed by the word steps"]},
+ {c:"strings",t:"Big number, small format",b:"Given n = 1234567.891, ratio = 0.4567 and order = 42, print n with comma thousands separators and two decimals, then ratio as a percentage with one decimal, then order as # followed by the number padded with zeros to five digits. Three lines, all with f-string format specs.",o:"1,234,567.89\n45.7%\n#00042",h:["Everything after the colon inside an f-string's braces is a format spec.","A comma in the spec adds separators, % turns a fraction into a percentage, and a leading 0 plus a width pads with zeros.","f\"{n:<separator><precision>f}\", f\"{ratio:<precision>%}\", then a literal # before f\"{order:<zero-pad><width>d}\""]},
+ {c:"file I/O",t:"Words in a file",b:"Write these three lines to poem.txt with mode 'w': the quick brown fox / jumps over / the lazy dog. Read the file back, then print the number of lines and then the number of words.",o:"3\n9",h:["Read the whole file into one string once, then measure it two ways.","str.splitlines() breaks on line endings; str.split() with no argument breaks on any whitespace.","Write with open(..., 'w') and newline characters, read with open(...).read() into text, then print the length of each split"]},
+ {c:"file I/O",t:"Sum the file",b:"Write the numbers 4, 10, 7 and 9 to nums.txt, one per line, with mode 'w'. Then read the file line by line and print the total.",o:"30",h:["What you read from a file is always text, even when it looks like a number.","Iterating over an open file yields one line at a time, and int() accepts a line with its trailing newline.","Write each number plus a newline in a loop; then loop over the reopened file, convert each line, and add it to a running total"]},
+ {c:"classes",t:"No overdraft",b:"Write a class Account whose balance starts at 0, with deposit(amount) and withdraw(amount). withdraw returns False and changes nothing if the amount is more than the balance, otherwise it subtracts and returns True. Deposit 50, print withdraw(20), print withdraw(100), then print the balance.",o:"True\nFalse\n30",h:["The balance is per-account state, so it belongs on self.","withdraw needs a guard that returns early before any subtraction happens.","__init__ sets self.balance; withdraw checks amount against self.balance, returns False if too big, else subtracts and returns True"]},
+ {c:"classes",t:"Printable rectangle",b:"Write a class Rect built from a width and a height, with area() returning width times height. Make print(r) show 'Rect 3x4' for a 3 by 4 rectangle. Create one, print it, then print its area.",o:"Rect 3x4\n12",h:["print() on an object shows something like <__main__.Rect object at 0x...> unless the class says otherwise.","print() uses the string the __str__ method returns.","__init__ stores w and h on self; area returns their product; __str__ returns an f-string with Rect, w, x and h"]},
+ {c:"iterators & generators",t:"Fibonacci generator",b:"Write a generator fib(n) that yields the first n Fibonacci numbers, starting 0, 1. Print list(fib(8)).",o:"[0, 1, 1, 2, 3, 5, 8, 13]",h:["Each value depends on the two before it, so keep two variables between yields.","Yield the current value first, then move both variables forward in one tuple assignment.","def fib(n): set a and b to the first two numbers, loop n times, yield a, then shift a and b along"]},
+ {c:"iterators & generators",t:"Next by hand",b:"Make an iterator over the list ['a', 'b', 'c'] with iter(). Call next() on it three times, printing each value, then call next() a fourth time with a default of 'done' and print that.",o:"a\nb\nc\ndone",h:["A for loop calls next() for you; here you call it yourself.","next(it) raises StopIteration when the iterator is used up, unless you pass a second argument.","it = iter(the list), print next(it) three times, then print next(it, <default>)"]},
 ],
 javascript:[
- {c:"let/const & types",t:"Swap without temp",b:"Given let a = 1, b = 2, swap them in a single line, then log both on one line.",o:"2 1",h:["Arrays can be taken apart on the left of an assignment.","Destructuring assignment works with array literals.","[a, b] = [b, a]"]},
- {c:"let/const & types",t:"Coercion trap",b:"Log the result of comparing the string '5' to the number 5 with strict equality, then with loose equality, on separate lines.",o:"false\ntrue",h:["Two operators, two answers.","=== compares type as well as value.","console.log('5' === 5) then console.log('5' == 5)"]},
+ {c:"let/const & types",t:"Swap without temp",b:"Given let a = 1, b = 2, swap them in a single line, then log both on one line.",o:"2 1",h:["Arrays can be taken apart on the left of an assignment.","Destructuring assignment works with array literals.","One destructuring assignment with an array literal on each side, the order flipped on the right. Then log a and b as two arguments"]},
+ {c:"let/const & types",t:"Coercion trap",b:"Log the result of comparing the string '5' to the number 5 with strict equality, then with loose equality, on separate lines.",o:"false\ntrue",h:["Two operators, two answers.","=== compares type as well as value.","Two console.log calls, each comparing the string '5' with the number 5: the first with the three-character operator, the second with the two-character one"]},
  {c:"template literals",t:"Title case",b:"Given first = 'ada' and last = 'lovelace', log 'Ada Lovelace' using a template literal.",o:"Ada Lovelace",h:["Capitalize each piece before interpolating.","s[0].toUpperCase() + s.slice(1) capitalizes a word.","Write a cap() helper, then log `${cap(first)} ${cap(last)}`"]},
- {c:"arrays",t:"Unique sorted",b:"Given nums = [5,3,5,1,3], log a sorted array of the unique values.",o:"[1,3,5]",h:["A Set drops duplicates but is not an array.","[...new Set(arr)] spreads it back into an array.","[...new Set(nums)].sort((a,b) => a - b)"]},
- {c:"arrays",t:"Chunk it",b:"Given nums = [1,2,3,4,5], log an array of pairs: [[1,2],[3,4],[5]].",o:"[[1,2],[3,4],[5]]",h:["Step through the array two at a time.","slice(i, i + 2) grabs a window.","for (let i = 0; i < nums.length; i += 2) out.push(nums.slice(i, i + 2))"]},
- {c:"objects",t:"Count by key",b:"Given pets = [{type:'cat'},{type:'dog'},{type:'cat'}], log an object counting each type.",o:'{"cat":2,"dog":1}',h:["The first time you see a type needs a default.","(obj[k] || 0) + 1 handles the missing case.","pets.reduce((acc, p) => { acc[p.type] = (acc[p.type] || 0) + 1; return acc }, {})"]},
- {c:"functions & arrow fns",t:"Multiplier factory",b:"Write make(n) returning a function that multiplies its argument by n. Log make(3)(7).",o:"21",h:["A function can return another function.","The inner function still sees n after make returns.","const make = n => x => x * n"]},
- {c:"map/filter/reduce",t:"Total paid",b:"Given orders = [{amt:20,paid:true},{amt:15,paid:false},{amt:30,paid:true}], log the sum of paid amounts.",o:"50",h:["Two operations, not one.","filter narrows the list, reduce collapses it to a number.","orders.filter(o => o.paid).reduce((s, o) => s + o.amt, 0)"]},
- {c:"map/filter/reduce",t:"Longest word",b:"Given s = 'never stop shipping small things', log the longest word.",o:"shipping",h:["Split first, then compare as you go.","reduce can carry the best-so-far.","s.split(' ').reduce((a, b) => b.length > a.length ? b : a)"]},
- {c:"destructuring",t:"Pull it apart",b:"Given user = {name:'Ada', addr:{city:'London'}}, log the name and city on one line using destructuring only.",o:"Ada London",h:["Destructuring can reach into nested objects.","{ addr: { city } } pulls city out of the nested object.","const { name, addr: { city } } = user"]},
- {c:"promises",t:"Delayed log",b:"Write wait(ms) returning a promise that resolves after ms. Use it to log 'done' after 300ms.",o:"done",h:["setTimeout takes a callback — what belongs there?","new Promise(resolve => ...) hands you resolve to call later.","const wait = ms => new Promise(r => setTimeout(r, ms))"]},
+ {c:"arrays",t:"Unique sorted",b:"Given nums = [5,3,5,1,3], log a sorted array of the unique values.",o:"[1,3,5]",h:["A Set drops duplicates but is not an array.","[...new Set(arr)] spreads it back into an array.","Spread a Set built from nums into a new array, call sort with a comparator that subtracts one argument from the other, and log the result"]},
+ {c:"arrays",t:"Chunk it",b:"Given nums = [1,2,3,4,5], log an array of pairs: [[1,2],[3,4],[5]].",o:"[[1,2],[3,4],[5]]",h:["Step through the array two at a time.","slice(i, i + 2) grabs a window.","Start out as an empty array. Loop i from 0 while i is below nums.length, stepping by 2, and push the two-item slice that starts at i. Log out"]},
+ {c:"objects",t:"Count by key",b:"Given pets = [{type:'cat'},{type:'dog'},{type:'cat'}], log an object counting each type.",o:'{"cat":2,"dog":1}',h:["The first time you see a type needs a default.","(obj[k] || 0) + 1 handles the missing case.","reduce over pets starting from an empty object; in the callback, set acc[p.type] to its old count (or 0) plus 1, and return acc"]},
+ {c:"functions & arrow fns",t:"Multiplier factory",b:"Write make(n) returning a function that multiplies its argument by n. Log make(3)(7).",o:"21",h:["A function can return another function.","The inner function still sees n after make returns.","make takes n and returns an arrow function that takes x; the inner body combines the two. Then log make(3)(7)"]},
+ {c:"map/filter/reduce",t:"Total paid",b:"Given orders = [{amt:20,paid:true},{amt:15,paid:false},{amt:30,paid:true}], log the sum of paid amounts.",o:"50",h:["Two operations, not one.","filter narrows the list, reduce collapses it to a number.","filter to the orders whose paid is true, then reduce from a starting value of 0, adding each order's amt to the sum. Log the result"]},
+ {c:"map/filter/reduce",t:"Longest word",b:"Given s = 'never stop shipping small things', log the longest word.",o:"shipping",h:["Split first, then compare as you go.","reduce can carry the best-so-far.","Split s on spaces, then reduce: compare the current word's length with the best so far and return the longer one. Log the result"]},
+ {c:"destructuring",t:"Pull it apart",b:"Given user = {name:'Ada', addr:{city:'London'}}, log the name and city on one line using destructuring only.",o:"Ada London",h:["Destructuring can reach into nested objects.","{ addr: { city } } pulls city out of the nested object.","One const with an object pattern on the left: name at the top level, and addr mapped to a nested pattern that extracts city. Then log both"]},
+ {c:"promises",t:"Delayed log",b:"Write wait(ms) returning a promise that resolves after ms. Use it to log 'done' after 300ms.",o:"done",h:["setTimeout takes a callback. What belongs there?","new Promise(resolve => ...) hands you resolve to call later.","wait returns new Promise(resolve => <hand resolve to setTimeout with ms>). Then call wait(300) and log 'done' in a .then callback or after await"]},
  {c:"async/await",t:"In sequence",b:"Using a wait(ms) helper you write, log 'one' then 'two' with a 200ms gap, using async/await.",o:"one\ntwo",h:["await pauses until the promise settles.","Your top-level code already runs inside an async function here.","await wait(200) between the two logs"]},
- {c:"closures",t:"Private counter",b:"Write counter() returning an object with inc() and value(). Call inc twice, then log value().",o:"2",h:["The count must not be reachable from outside.","A variable declared inside counter() survives in the returned functions.","let n = 0; return { inc: () => n++, value: () => n }"]},
+ {c:"closures",t:"Private counter",b:"Write counter() returning an object with inc() and value(). Call inc twice, then log value().",o:"2",h:["The count must not be reachable from outside.","A variable declared inside counter() survives in the returned functions.","Inside counter(), declare a let variable starting at 0. Return an object whose inc arrow adds 1 to it and whose value arrow returns it. Create one, call inc twice, log value()"]},
+ {c:"template literals",t:"Price tag",b:"Given item = 'lamp', price = 24.5 and qty = 2, log '2 x lamp = $49.00' using one template literal. The total must show two decimals.",o:"2 x lamp = $49.00",h:["A dollar sign only starts interpolation when a brace follows it.","Any expression can sit inside ${ }, including a method call; toFixed(2) gives two decimals as a string.","Backtick string with qty, item, a literal dollar sign, then ${ the product with .toFixed(2) }"]},
+ {c:"objects",t:"Merge settings",b:"Given defaults = {theme:'light', size:12, lang:'en'} and user = {size:16}, build merged so that user values win, without changing defaults. Log merged, then log defaults.size.",o:"{\"theme\":\"light\",\"size\":16,\"lang\":\"en\"}\n12",h:["Copy into a new object rather than assigning into defaults.","Object spread copies properties in order, and a later key overwrites an earlier one.","const merged = { spread one object, then spread the other }, with the order deciding who wins"]},
+ {c:"functions & arrow fns",t:"Default greeting",b:"Write an arrow function greet(name, greeting = 'Hello') returning '<greeting>, <name>'. Log greet('Ada'), then greet('Ada', 'Hi'), then greet('Bo', undefined).",o:"Hello, Ada\nHi, Ada\nHello, Bo",h:["The default goes in the parameter list, not in the body.","A default applies when the argument is missing or passed as undefined.","const greet = (name, greeting = <default>) => a template literal joining the two with a comma"]},
+ {c:"destructuring",t:"First and rest",b:"Given scores = [10, 20, 30, 40], pull out the first score and collect the others into an array in one destructuring line. Log first, then log the others joined with commas.",o:"10\n20,30,40",h:["Array destructuring matches by position.","A rest element, written with three dots, collects whatever is left and must come last.","const [first, ...<name>] = scores, then log first and <name>.join(',')"]},
+ {c:"promises",t:"Chain the steps",b:"Start from Promise.resolve(2). Using .then three times, multiply the value by 3, then add 1, then log it.",o:"7",h:["Whatever a .then callback returns becomes the value the next .then receives.","Each step is a small arrow function that returns the new value.","Promise.resolve(2).then(<times 3>).then(<plus 1>).then(<log it>)"]},
+ {c:"async/await",t:"Await twice",b:"Write wait(ms) and an async function double(x) that waits 100 ms and then returns x * 2. Await double(5), feed that result into double again, and log both results on one line separated by a space.",o:"10 20",h:["An async function always returns a promise, so its result needs await.","The second call cannot start until the first value exists, so the awaits run in sequence.","const a = await double(5); const b = await double(a); then log a template literal with a and b"]},
+ {c:"closures",t:"Run once",b:"Write once(fn) returning a function that calls fn only the first time and returns that first result on every call. Wrap a function that logs 'setup' and returns 42, call the wrapper twice, and log each result.",o:"setup\n42\n42",h:["The wrapper has to remember two things between calls.","Variables declared inside once() stay alive in the function it returns.","Inside once: a done flag and a result. The returned function calls fn only when done is false, then returns result"]},
 ],
 r:[
  {c:"vectors",t:"Vector stats",b:"Store 3, 8, 12, 5, 9 in a vector, then print its mean and its maximum, in that order. Use default printing, so each line carries the [1] prefix.",o:"[1] 7.4\n[1] 12",h:["Both numbers come from built-in functions that take the whole vector at once.","mean() and max() each accept a vector and hand back one value.","Build the vector with c(), then print the two summaries on separate lines."]},
@@ -1022,17 +1122,17 @@ const chapterById=(chId)=>{ const b=bookFor(bookLangOf(chId)); return b?b.chapte
 
 /* ============ storage ============ */
 const KEY="practicelog.offline.v1";
-const blank={lang:"python",theme:"light",sessions:[],streak:{count:0,last:null},solid:{},shaky:{},queue:[],highlights:{},book:{last:null,read:{},ex:{},ans:{},quiz:{}},
+const blank={lang:"python",theme:"light",sessions:[],streak:{count:0,last:null},solid:{},shaky:{},queue:[],draft:null,solutions:{},lessonsRead:{},highlights:{},book:{last:null,read:{},ex:{},ans:{},quiz:{}},
   game:{xp:0,day:null,todayXp:0,goal:50,hearts:5,heartTs:null,freezes:2,combo:0,bestCombo:0,
         quests:{day:null,items:[]},badges:{},hist:{},goalDays:0,lastGoalDay:null,
-        opts:{hearts:true,sound:true,motion:true}}};
+        opts:{hearts:true,sound:true,motion:true,text:"m"}}};
 const clone=(o)=>JSON.parse(JSON.stringify(o));
 let S;
 try{ S = JSON.parse(localStorage.getItem(KEY)) || clone(blank); }
 catch(e){ S = clone(blank); }
 if(!S || typeof S !== "object") S = clone(blank);
 for(const k in blank) if(S[k]===undefined) S[k]=clone(blank[k]);
-function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ flash("Progress could not be saved — storage is full or blocked."); } }
+function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ flash("Progress could not be saved: storage is full or blocked."); } }
 
 /* ============ theme ============ */
 // Three settings: "light" (default), "dark", "system". Only "system" consults
@@ -1049,6 +1149,11 @@ function resolvedTheme(){
   if(t==="dark") return "dark";
   if(t==="system"&&prefersDark()) return "dark";
   return "light";
+}
+// Reading text size: s / m / l, stored with the other display options.
+const TEXT_SIZES={s:0.9,m:1,l:1.18};
+function applyTextSize(){
+  try{ document.documentElement.style.setProperty("--rs",String(TEXT_SIZES[(S.game&&S.game.opts&&S.game.opts.text)||"m"]||1)); }catch(e){}
 }
 function applyTheme(){
   const dark=resolvedTheme()==="dark";
@@ -1084,7 +1189,7 @@ function levelInfo(xp){
 const QUEST_POOL=[
   {id:"xp",   label:(n)=>`Earn ${n} XP`,               need:()=>40},
   {id:"ex",   label:(n)=>`Pass ${n} graded exercises`, need:()=>3},
-  {id:"read", label:(n)=>`Read ${n} book sections`,    need:()=>4},
+  {id:"read", label:(n)=>`Read ${n} sections or lessons`,    need:()=>4},
   {id:"combo",label:(n)=>`Get ${n} correct in a row`,  need:()=>3},
   {id:"mins", label:(n)=>`Practise for ${n} minutes`,  need:()=>10},
 ];
@@ -1112,9 +1217,22 @@ function ensureGame(){
   if(!S.game.opts) S.game.opts=clone(blank.game.opts);
   for(const k in blank.game.opts) if(S.game.opts[k]===undefined) S.game.opts[k]=blank.game.opts[k];
   const d=today();
+  fixFutureDays(d);
   if(S.game.day!==d){ S.game.day=d; S.game.todayXp=0; S.game.combo=0; }
   rollQuests(d);
   regenHearts();
+}
+// Day keys used to be UTC dates, which run a day ahead of local time in the
+// evening. A key later than today can only come from that, so fold it back
+// into today: nothing is dropped, and a streak is not broken by the switch.
+function fixFutureDays(d){
+  const g=S.game;
+  if(g.day&&g.day>d) g.day=d;
+  if(g.lastGoalDay&&g.lastGoalDay>d) g.lastGoalDay=d;
+  if(g.quests&&g.quests.day&&g.quests.day>d) g.quests.day=d;
+  for(const k of Object.keys(g.hist||{})) if(k>d){ g.hist[d]=(g.hist[d]||0)+g.hist[k]; delete g.hist[k]; }
+  if(S.streak&&S.streak.last&&S.streak.last>d) S.streak.last=d;
+  for(const x of (S.sessions||[])) if(x.date>d) x.date=d;
 }
 // Quests are picked from the date, so a reload never reshuffles the day's work.
 function rollQuests(d){
@@ -1130,7 +1248,9 @@ function rollQuests(d){
   S.game.quests={day:d,items};
 }
 function regenHearts(){
-  if(!S.game.opts.hearts){ S.game.hearts=HEART_MAX; return; }
+  // Off means not counted. The count is kept as it was, so switching hearts
+  // off and on again does not refill them; they still come back with time.
+  if(!S.game.opts.hearts) return;
   if(S.game.hearts>=HEART_MAX){ S.game.heartTs=null; return; }
   if(!S.game.heartTs){ S.game.heartTs=Date.now(); return; }
   const gained=Math.floor((Date.now()-S.game.heartTs)/HEART_MS);
@@ -1153,39 +1273,68 @@ function loseHeart(){
   if(!S.game.heartTs) S.game.heartTs=Date.now();
   persist();
 }
+// Every XP gain lands in the total, today's count and the weekly chart.
+function gainXP(n,countToday){
+  const d=today();
+  S.game.xp+=n; if(countToday!==false) S.game.todayXp+=n;
+  S.game.hist[d]=(S.game.hist[d]||0)+n;
+}
+// The level shown last, kept in memory so one level-up toasts exactly once,
+// whichever reward (exercise, quest or daily goal) carried you over.
+let levelSeen=null;
+function settleXP(){
+  const d=today();
+  if(S.game.todayXp>=S.game.goal&&S.game.lastGoalDay!==d){
+    S.game.lastGoalDay=d; S.game.goalDays=(S.game.goalDays||0)+1;
+    gainXP(XP.goal,false);
+    toast("goal",`Daily goal met +${XP.goal} XP`); sfx("goal");
+  }
+  const l=levelInfo(S.game.xp).level;
+  if(levelSeen!==null&&l>levelSeen){ toast("level",`Level ${l}`); sfx("level"); }
+  levelSeen=l;
+  checkBadges();
+}
 function bumpQuest(id,n){
   ensureGame();
+  if(levelSeen===null) levelSeen=levelInfo(S.game.xp).level;
   let changed=false;
   for(const q of (S.game.quests.items||[])){
     if(q.id!==id||q.done) continue;
     q.have=id==="combo"?Math.max(q.have,n):q.have+n;
     if(q.have>=q.need){ q.done=true; changed=true;
-      S.game.xp+=XP.quest; S.game.todayXp+=XP.quest;
+      // Quest XP is not fed back into the "Earn N XP" quest.
+      gainXP(XP.quest);
       toast("quest",`Quest done: ${q.label} +${XP.quest} XP`); }
   }
-  if(changed) persist();
+  if(changed){ settleXP(); persist(); }
 }
 function awardXP(n,reason){
   ensureGame();
-  const before=levelInfo(S.game.xp).level;
-  S.game.xp+=n; S.game.todayXp+=n;
-  const d=today();
-  S.game.hist[d]=(S.game.hist[d]||0)+n;
+  if(levelSeen===null) levelSeen=levelInfo(S.game.xp).level;
+  gainXP(n);
   bumpQuest("xp",n);
-  const after=levelInfo(S.game.xp).level;
-  if(after>before){ toast("level",`Level ${after}`); sfx("level"); }
-  // Daily goal, counted once per day.
-  if(S.game.todayXp>=S.game.goal&&S.game.lastGoalDay!==d){
-    S.game.lastGoalDay=d; S.game.goalDays=(S.game.goalDays||0)+1;
-    S.game.xp+=XP.goal; S.game.hist[d]=(S.game.hist[d]||0)+XP.goal;
-    toast("goal",`Daily goal met +${XP.goal} XP`); sfx("goal");
-  }
   if(reason) lastXpReason=reason;
-  checkBadges();
+  settleXP();
   persist();
 }
 let lastXpReason=null;
-const exercisesPassed=()=>Object.values((S.book&&S.book.ex)||{}).reduce((a,v)=>a+v.length,0);
+// The streak you have now: a stored count goes stale once a whole day passes
+// with no practice, so it reads 0 until you practise again.
+function liveStreak(){
+  const s=S.streak||{}; if(!s.last) return 0;
+  return dayGap(s.last,today())>1?0:(s.count||0);
+}
+// Longest run of consecutive practice days, from the dates in the sessions list.
+function bestStreak(){
+  const days=[...new Set((S.sessions||[]).map(x=>x.date).filter(Boolean))].sort();
+  let best=0,run=0,prev=null;
+  for(const d of days){ run=prev&&dayGap(prev,d)===1?run+1:1; best=Math.max(best,run); prev=d; }
+  return Math.max(best,liveStreak());
+}
+// Book exercises passed, plus ladder drills passed (each drill counted once,
+// from the kept solutions, whose keys are "lang||title" for drills).
+const exercisesPassed=()=>Object.values((S.book&&S.book.ex)||{}).reduce((a,v)=>a+v.length,0)
+  +Object.keys(S.solutions||{}).filter(k=>k.split("|")[1]==="").length;
 function badgeEarned(id){
   if(S.game.badges[id]) return;
   S.game.badges[id]=today();
@@ -1244,18 +1393,35 @@ const $=(s)=>document.querySelector(s);
 const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);
   for(const[k,v]of Object.entries(attrs)){ if(k==="class")n.className=v; else if(k.startsWith("on"))n.addEventListener(k.slice(2),v); else if(v!==null&&v!==undefined)n.setAttribute(k,v); }
   kids.flat().forEach(c=>c!=null&&n.append(c.nodeType?c:document.createTextNode(c))); return n;};
-const today=()=>new Date().toISOString().slice(0,10);
+// Day keys use the phone's own calendar, so the day turns over at local
+// midnight, not at UTC midnight (7 or 8 PM in New York).
+const ymd=(t)=>{ const x=new Date(t); return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); };
+const today=()=>ymd(Date.now());
 const dayGap=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
 const norm=(s)=>String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()).join("\n").replace(/\s+/g," ").trim();
+// Grading compares line by line: leading spaces and line breaks count,
+// trailing spaces and blank lines at either end do not. norm() is the
+// looser form, used only to tell "right text, wrong spacing" apart.
+const lines4grade=(s)=>{ const a=String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()); while(a.length&&!a[0]) a.shift(); while(a.length&&!a[a.length-1]) a.pop(); return a.join("\n"); };
+const sameOutput=(a,b)=>lines4grade(a)===lines4grade(b);
 const online=()=>navigator.onLine;
 
 /* ============ session state ============ */
-let task=null, lesson=null, hintTier=0, secs=0, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
+let task=null, lesson=null, hintTier=0, secs=0, loggedSecs=0, passedCode=null, failRuns=0, showSol=false, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
 
 function flash(msg){ banner=msg; render(); }
-function startTimer(){ if(timer)clearInterval(timer); running=true; timer=setInterval(()=>{secs++; const c=$("#clock"),b=$("#bar"); if(c){c.textContent=fmtClock(); c.className="clock "+(secs>=900?"teal":"");} if(b){b.style.width=Math.min(100,secs/900*100)+"%"; b.style.background=secs>=900?"var(--teal)":"var(--gold)";}},1000); }
-function stopTimer(){ running=false; if(timer)clearInterval(timer); }
-const fmtClock=()=>String(Math.floor(secs/60)).padStart(2,"0")+":"+String(secs%60).padStart(2,"0");
+// The clock adds real elapsed time (Date.now), not one second per tick, so
+// throttled timers do not lose time; it stops while the page is hidden
+// (phone locked or app in the background), so that time is not counted.
+let tickAt=0;
+function tick(){ const now=Date.now(); if(tickAt&&!document.hidden){ secs+=Math.max(0,Math.round((now-tickAt)/1000)); } tickAt=now; }
+try{ document.addEventListener("visibilitychange",()=>{ if(!running) return; if(document.hidden){ tick(); } else { tickAt=Date.now(); } }); }catch(e){}
+function startTimer(){ if(timer)clearInterval(timer); running=true; tickAt=Date.now(); timer=setInterval(()=>{tick(); const t=todaySecs(), c=$("#clock"),b=$("#bar"); if(c){c.textContent=fmtClock(); c.className="clock "+(t>=900?"teal":"");} if(b){b.style.width=Math.min(100,t/900*100)+"%"; b.style.background=t>=900?"var(--teal)":"var(--gold)";}},1000); }
+function stopTimer(){ if(running) tick(); running=false; tickAt=0; if(timer)clearInterval(timer); }
+// Today's clock: minutes already logged today plus the exercise running now
+// (only the part not yet logged).
+const todaySecs=()=>{ const d=today(); return (S.sessions||[]).filter(x=>x.date===d).reduce((a,x)=>a+(x.mins||0)*60,0)+Math.max(0,secs-loggedSecs); };
+const fmtClock=()=>{ const t=todaySecs(); return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); };
 
 /* ============ execution ============ */
 let pyodide=null, pyTried=false;
@@ -1272,45 +1438,148 @@ async function bootPython(){
   pyTried=true;
   throw new Error(online()?"Python runtime unreachable":"no connection");
 }
-async function runPython(code){
-  const py=await bootPython(); const out=[];
-  py.setStdout({batched:s=>out.push(s)}); py.setStderr({batched:s=>out.push(s)});
-  try{ await py.runPythonAsync(code); return {ok:true,output:out.join("\n")}; }
-  catch(e){ return {ok:false,output:out.join("\n"),error:String(e.message||e).split("\n").filter(Boolean).slice(-3).join("\n")}; }
+// Graded runs (fresh:true) get their own globals, so a name defined in an
+// earlier run or a Try it box cannot make a wrong answer pass. Free runners
+// share state on purpose. stderr (warnings) is kept apart from the graded
+// stdout and shown in its own block.
+async function runPython(code,opts){
+  const py=await bootPython(); const out=[], warn=[];
+  py.setStdout({batched:s=>out.push(s)}); py.setStderr({batched:s=>warn.push(s)});
+  let g=null;
+  if(opts&&opts.fresh){ try{ g=py.globals.get("dict")(); g.set("__name__","__main__"); }catch(e){ g=null; } }
+  const done=(r)=>{ if(warn.length) r.warnings=warn.join("\n"); if(g&&g.destroy){ try{g.destroy();}catch(e){} } try{ py.setStdin({error:true}); }catch(e){} return r; };
+  // Some stdlib modules (sqlite3) are separate downloads in Pyodide. Load
+  // whatever the code imports; offline and uncached, the import error shows.
+  try{ await py.loadPackagesFromImports(code); }catch(e){}
+  // Lines for input(), from a free runner's "Input lines" box. One line per
+  // call; past the end, input() raises EOFError.
+  // Anything else gets no stdin: input() fails at once rather than opening
+  // a browser prompt that blocks the page.
+  if(opts&&Array.isArray(opts.stdin)){ const lines=opts.stdin.slice(); try{ py.setStdin({stdin:()=>lines.length?lines.shift():null,autoEOF:true}); }catch(e){} }
+  else{ try{ py.setStdin({error:true}); }catch(e){} }
+  try{ await py.runPythonAsync(code,g?{globals:g}:undefined); return done({ok:true,output:out.join("\n")}); }
+  // Show the learner's own frames: everything from the first File "<exec>"
+  // line (capped at 6), else the last 3 lines. Pyodide's internal frames and
+  // caret-only lines (one unbroken run that overflows a phone) are dropped.
+  catch(e){
+    const ls=String(e.message||e).split("\n").filter(l=>l.trim()&&!/^\s*\^+\s*$/.test(l));
+    const i=ls.findIndex(l=>l.includes('File "<exec>"'));
+    return done({ok:false,output:out.join("\n"),error:(i>=0?ls.slice(i).slice(-6):ls.slice(-3)).join("\n")});
+  }
 }
-async function runJS(code){
-  const out=[]; const fmt=v=>typeof v==="string"?v:(()=>{try{return JSON.stringify(v)}catch(e){return String(v)}})();
+// The JavaScript runner core. It is self-contained so the same source runs
+// in a Worker (see runJS) or, where Workers are missing, on the page.
+// Returns {ok, output, error, line}: line is the line of your code that
+// threw, when the engine's stack trace says so.
+async function jsRunCore(code){
+  // Print values the way a JavaScript console does for the cases JSON gets
+  // wrong (undefined, NaN, Infinity, BigInt, functions, Map, Set, Error).
+  // Plain arrays and objects keep JSON, so existing expected outputs hold.
+  const out=[]; const fmt=v=>{
+    if(typeof v==="string") return v;
+    if(v===undefined) return "undefined";
+    if(typeof v==="number") return Object.is(v,-0)?"0":String(v);
+    if(typeof v==="bigint") return v+"n";
+    if(typeof v==="symbol") return v.toString();
+    if(typeof v==="function") return `[Function: ${v.name||"(anonymous)"}]`;
+    if(v instanceof Error) return `${v.name}: ${v.message}`;
+    if(v instanceof Map) return `Map(${v.size}) {${[...v].map(([k,x])=>fmt(k)+" => "+fmt(x)).join(", ")}}`;
+    if(v instanceof Set) return `Set(${v.size}) {${[...v].map(fmt).join(", ")}}`;
+    try{ const j=JSON.stringify(v); return j===undefined?String(v):j; }catch(e){ return String(v); }
+  };
   const shim={log:(...a)=>out.push(a.map(fmt).join(" ")),error:(...a)=>out.push(a.map(fmt).join(" ")),warn:()=>{},info:(...a)=>out.push(a.map(fmt).join(" "))};
+  const wrap=(c)=>new Function("console",`return (async()=>{\n${c}\n})()`);
+  // Line numbers in a stack differ by engine, so measure the offset with a
+  // probe that throws on its own first line.
+  const lineOf=(err)=>{ const st=String(err&&err.stack||"");
+    const m=st.match(/<anonymous>:(\d+):\d+/)||st.match(/> Function:(\d+):\d+/)||st.match(/(?:^|\n)[^\n@]*@(?![^\n]*(?:https?|blob):)[^\n]*?:(\d+):\d+/);
+    return m?+m[1]:null; };
+  let line=null;
   try{
-    const fn=new Function("console",`return (async()=>{\n${code}\n})()`);
+    const fn=wrap(code);
     await fn(shim);
     await new Promise(r=>setTimeout(r,700));
     return {ok:true,output:out.join("\n")};
-  }catch(e){ return {ok:false,output:out.join("\n"),error:String(e.message||e)}; }
+  }catch(e){
+    try{ await wrap("throw new Error('probe')")({}); }catch(p){ const a=lineOf(p), b=lineOf(e); if(a!=null&&b!=null){ const n=b-a+1; if(n>=1&&n<=String(code).split("\n").length) line=n; } }
+    return {ok:false,output:out.join("\n"),error:String(e&&e.name&&e.name!=="Error"?e.name+": "+e.message:(e&&e.message)||e),line};
+  }
+}
+// JavaScript runs in a Worker: a loop that never ends is stopped after 5
+// seconds instead of freezing the app, and the code cannot reach the app's
+// own variables. Without Worker support it runs on the page as before.
+const JS_LIMIT_MS=5000;
+let jsWorkerURL=null;
+async function runJS(code){
+  let w=null;
+  try{
+    if(typeof Worker==="function"&&typeof Blob==="function"&&typeof URL!=="undefined"&&URL.createObjectURL){
+      if(!jsWorkerURL) jsWorkerURL=URL.createObjectURL(new Blob([`const jsRunCore=${jsRunCore.toString()};\nself.onmessage=async e=>{ self.postMessage(await jsRunCore(e.data)); };`],{type:"text/javascript"}));
+      w=new Worker(jsWorkerURL);
+    }
+  }catch(e){ w=null; }
+  if(!w) return jsRunCore(code);
+  return new Promise(resolve=>{
+    const t=setTimeout(()=>{ try{w.terminate();}catch(e){} resolve({ok:false,output:"",error:`Stopped after ${JS_LIMIT_MS/1000} seconds. The code may be stuck in a loop that never ends.`}); },JS_LIMIT_MS+700);
+    w.onmessage=e=>{ clearTimeout(t); try{w.terminate();}catch(x){} resolve(e.data); };
+    w.onerror=e=>{ clearTimeout(t); try{w.terminate();}catch(x){} if(e&&e.preventDefault) e.preventDefault(); resolve({ok:false,output:"",error:String(e&&e.message||"The code could not run.")}); };
+    w.postMessage(code);
+  });
 }
 
 /* R runs on WebR (R compiled to WASM). It needs no cross-origin isolation, so
    it works on GitHub Pages exactly as it does locally — verified, not assumed. */
 let webR=null, webRTried=false;
-const WEBR_BASE="https://webr.r-wasm.org/latest/";
+// Pinned, like Pyodide: the service worker keeps runtimes forever, so a
+// moving "latest" would leave a phone with an old webr.mjs fetching packages
+// built for a newer one. 0.6.0 is the version every R chapter was verified
+// on. (No second CDN: the npm build of webr.mjs imports Node's "module" and
+// fails in a browser, checked 2026-12-12.)
+const WEBR_BASES=["https://webr.r-wasm.org/v0.6.0/"];
+const WEBR_BASE=WEBR_BASES[0];
+const MERMAID_URL="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs";
 const rInstalled=new Set();
+// After a package fault R's session is unusable. Drop it, so the next run
+// starts a fresh one instead of asking you to reload the app.
+function resetR(){
+  const old=webR; webR=null; rInstalled.clear();
+  try{ if(old&&old.close) old.close(); }catch(e){}
+}
+// Set by whoever is waiting on R, to say which packages are downloading.
+let onRInstall=null;
+const pkgPhrase=(ps)=>`Installing ${ps.length>1?ps.slice(0,-1).join(", ")+" and "+ps[ps.length-1]:ps[0]}, first time only…`;
 async function bootR(){
   if(webR) return webR;
-  try{
-    const mod=await import(WEBR_BASE+"webr.mjs");
-    const w=new mod.WebR({interactive:false});
-    await w.init();
-    webR=w; return webR;
-  }catch(e){
-    webRTried=true;
-    throw new Error(online()?"R runtime unreachable":"no connection");
+  // A start that never finishes (offline with part of R cached) gives up
+  // after a minute instead of spinning forever.
+  const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error("timeout")),ms))]);
+  for(const base of WEBR_BASES){
+    try{
+      const w=await limit((async()=>{
+        const mod=await import(base+"webr.mjs");
+        const w=new mod.WebR({interactive:false,baseUrl:base});
+        await w.init(); return w;
+      })(),online()?180000:60000);
+      webR=w; return webR;
+    }catch(e){}
   }
+  webRTried=true;
+  throw new Error(online()?"R runtime unreachable":"no connection");
 }
+// Packages installed from their R-universe WebAssembly build instead of the
+// default WebR repo. repo.r-wasm.org's RSQLite stopped loading on WebR 0.6.0
+// (Oct 2026: "could not load dynamic lib"); r-dbi's build loads. Mirrored in
+// tests/rverify.mjs so the verify scripts run what the app runs.
+const R_UNIVERSE={RSQLite:"https://r-dbi.r-universe.dev"};
 async function ensureRPkgs(pkgs){
   const want=(pkgs||[]).filter(p=>!rInstalled.has(p));
   if(!want.length) return;
   const w=await bootR();
-  await w.installPackages(want,true);
+  if(typeof onRInstall==="function"){ try{ onRInstall(want); }catch(e){} }
+  for(const p of want.filter(p=>R_UNIVERSE[p]))
+    await w.installPackages([p],{repos:[R_UNIVERSE[p],"https://repo.r-wasm.org/"],quiet:true});
+  const rest=want.filter(p=>!R_UNIVERSE[p]);
+  if(rest.length) await w.installPackages(rest,true);
   want.forEach(p=>rInstalled.add(p));
 }
 async function runR(code,pkgs){
@@ -1325,6 +1594,10 @@ async function runR(code,pkgs){
     const lines=cap.output.filter(o=>o.type==="stdout"||o.type==="stderr");
     const out=lines.map(o=>o.data).join("\n");
     const bad=lines.find(o=>o.type==="stderr"&&/^Error\b/.test(o.data));
+    // A package whose compiled library will not load is a runtime fault, not
+    // the learner's: flag it so nothing is graded. Seen 2026-10-19 with
+    // RSQLite and duckdb, and the failure poisons later loads until reload.
+    if(bad&&/could not load dynamic lib|unable to load shared object/.test(out)) return {ok:false,output:out,error:bad.data,runtime:true};
     return bad?{ok:false,output:out,error:bad.data}:{ok:true,output:out};
   }catch(e){
     return {ok:false,output:"",error:String((e&&e.message)||e)};
@@ -1336,18 +1609,170 @@ async function runR(code,pkgs){
 // Rendering is display only — Mermaid grading stays static, as the footer says.
 let mermaidMod=null, mmdN=0;
 async function renderMermaid(code){
-  const mod=mermaidMod||(await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs")).default;
+  const mod=mermaidMod||(await import(MERMAID_URL)).default;
   mermaidMod=mod;
   mod.initialize({startOnLoad:false,securityLevel:"strict",
     theme:(typeof resolvedTheme==="function"&&resolvedTheme()==="dark")?"dark":"default"});
   const r=await mod.render("mmdrun"+(++mmdN),code);
   return r.svg;
 }
+/* ============ code editing ============ */
+// Every code box gets the same phone-friendly editing: Tab and Shift+Tab
+// indent, Enter keeps the indent (and adds one after : or {), Ctrl/Cmd+Enter
+// runs, and on touch screens a key bar carries the symbols a phone keyboard
+// hides. Escape releases Tab so keyboard users can still leave the box.
+const EDIT_INDENT={python:"    ",r:"  ",javascript:"  ",mermaid:"    "};
+const EDIT_KEYS={
+  python:["(",")","[","]","{","}",":","=","\"","'","#","_",".",",","+","*"],
+  javascript:["(",")","{","}","[","]",";","=","=>","\"","'","`",".",",","+","!"],
+  r:["(",")","[","]","<-","|>","$","~","\"","'","=",",","#","%","{","}"],
+  mermaid:["-->","[","]","(",")","{","}","|",":",";","%%"]
+};
+function editInsert(ta,text){
+  ta.focus();
+  let ok=false;
+  try{ ok=document.execCommand&&document.execCommand("insertText",false,text); }catch(e){ ok=false; }
+  if(!ok){
+    const a=ta.selectionStart,b=ta.selectionEnd;
+    ta.value=ta.value.slice(0,a)+text+ta.value.slice(b);
+    ta.selectionStart=ta.selectionEnd=a+text.length;
+    ta.dispatchEvent(new Event("input",{bubbles:true}));
+  }
+}
+// Indent or dedent every line the selection touches.
+function editShift(ta,unit,out){
+  const v=ta.value, a=ta.selectionStart, b=ta.selectionEnd;
+  const start=v.lastIndexOf("\n",a-1)+1;
+  const endNl=v.indexOf("\n",b>a&&v[b-1]==="\n"?b-1:b);
+  const end=endNl===-1?v.length:endNl;
+  const lines=v.slice(start,end).split("\n");
+  let firstDelta=0,total=0;
+  const next=lines.map((l,i)=>{
+    let d;
+    if(out){ const m=l.match(/^( +|\t)/); const n=!m?0:m[0]==="\t"?1:Math.min(m[0].length,unit.length); d=-n; l=l.slice(n); }
+    else { d=unit.length; l=unit+l; }
+    if(i===0) firstDelta=d; total+=d; return l;
+  });
+  ta.focus(); ta.selectionStart=start; ta.selectionEnd=end;
+  editInsert(ta,next.join("\n"));
+  if(a===b){ const c=Math.max(start,a+firstDelta); ta.selectionStart=ta.selectionEnd=c; }
+  else { ta.selectionStart=Math.max(start,a+firstDelta); ta.selectionEnd=b+total; }
+}
+function wireEditor(ta,lang,run){
+  ta.classList.add("codeed"); ta.dataset.lang=lang; ta._run=run;
+  ta.setAttribute("autocomplete","off"); ta.setAttribute("enterkeyhint","enter");
+  let tabFree=false;
+  ta.addEventListener("keydown",e=>{
+    if(e.isComposing) return;
+    const unit=EDIT_INDENT[lang]||"    ";
+    if(e.key==="Escape"){ tabFree=true; return; }
+    if(e.key==="Tab"&&!e.altKey&&!e.ctrlKey&&!e.metaKey){
+      if(tabFree){ tabFree=false; return; }
+      e.preventDefault();
+      if(e.shiftKey||ta.selectionStart!==ta.selectionEnd) editShift(ta,unit,e.shiftKey);
+      else editInsert(ta,unit);
+      return;
+    }
+    tabFree=false;
+    if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){ if(run){ e.preventDefault(); run(); } return; }
+    if(e.key==="Enter"&&!e.shiftKey&&!e.altKey){
+      const v=ta.value, a=ta.selectionStart;
+      const line=v.slice(v.lastIndexOf("\n",a-1)+1,a);
+      let ind=(line.match(/^[ \t]*/)||[""])[0];
+      const t=line.trimEnd();
+      if((lang==="python"&&t.endsWith(":"))||(lang!=="python"&&lang!=="mermaid"&&/[{([]$/.test(t))) ind+=unit;
+      e.preventDefault(); editInsert(ta,"\n"+ind);
+    }
+  });
+  return ta;
+}
+// One shared key bar, shown while a code box has focus on a touch screen and
+// pinned just above the on-screen keyboard through visualViewport.
+let keybarFor=null;
+function keybarEl(){
+  let bar=$("#keybar");
+  if(bar) return bar;
+  bar=el("div",{id:"keybar",role:"toolbar","aria-label":"Code keys"});
+  document.body.append(bar);
+  return bar;
+}
+function placeKeybar(){
+  const bar=$("#keybar"); if(!bar||bar.style.display==="none") return;
+  const vv=window.visualViewport;
+  if(vv){ const gap=window.innerHeight-(vv.offsetTop+vv.height); bar.style.bottom=Math.max(0,gap)+"px"; }
+}
+function showKeybar(ta){
+  const coarse=window.matchMedia&&window.matchMedia("(pointer:coarse)").matches;
+  if(!coarse) return;
+  const bar=keybarEl(); keybarFor=ta;
+  const lang=ta.dataset.lang||"python", unit=EDIT_INDENT[lang]||"    ";
+  bar.innerHTML="";
+  const key=(label,aria,fn)=>{
+    const b=el("button",{type:"button",class:"kb","aria-label":aria},label);
+    b.addEventListener("pointerdown",e=>e.preventDefault()); // keep focus and the keyboard up
+    b.addEventListener("mousedown",e=>e.preventDefault());
+    b.addEventListener("click",()=>{ if(keybarFor) fn(keybarFor); });
+    bar.append(b);
+  };
+  // Run sits first: with the keyboard up, the Run button below the box is
+  // hidden, and a phone has no Ctrl+Enter.
+  if(ta._run){
+    const r=el("button",{type:"button",class:"kb kbrun","aria-label":"Run code"},"Run ▶");
+    r.addEventListener("pointerdown",e=>e.preventDefault());
+    r.addEventListener("mousedown",e=>e.preventDefault());
+    r.addEventListener("click",()=>{ const t=keybarFor; if(t&&t._run){ t.blur(); hideKeybar(); t._run(); } });
+    bar.append(r);
+  }
+  key("Tab","Indent",t=>t.selectionStart!==t.selectionEnd?editShift(t,unit,false):editInsert(t,unit));
+  key("⇤Tab","Dedent",t=>editShift(t,unit,true));
+  (EDIT_KEYS[lang]||[]).forEach(k=>key(k,"Insert "+k,t=>editInsert(t,k)));
+  bar.style.display="flex"; document.body.classList.add("kbopen");
+  placeKeybar();
+}
+function hideKeybar(){
+  const bar=$("#keybar"); if(bar) bar.style.display="none";
+  document.body.classList.remove("kbopen"); keybarFor=null;
+}
+document.addEventListener("focusin",e=>{ if(e.target&&e.target.classList&&e.target.classList.contains("codeed")) showKeybar(e.target); });
+document.addEventListener("focusout",e=>{ if(e.target&&e.target.classList&&e.target.classList.contains("codeed"))
+  setTimeout(()=>{ const a=document.activeElement; if(!(a&&a.classList&&a.classList.contains("codeed"))) hideKeybar(); },0); });
+if(window.visualViewport){ window.visualViewport.addEventListener("resize",placeKeybar); window.visualViewport.addEventListener("scroll",placeKeybar); }
+// When the on-screen keyboard opens it shrinks the visual viewport. If the
+// field being typed into ends up under the keyboard (or the key bar), scroll
+// it back up so the text you are writing stays visible.
+function keepFocusVisible(){
+  const vv=window.visualViewport, a=document.activeElement;
+  if(!vv||!a||!/^(TEXTAREA|INPUT)$/.test(a.tagName)) return;
+  const r=a.getBoundingClientRect(), bar=$("#keybar");
+  const barH=bar&&bar.style.display!=="none"?bar.offsetHeight:0;
+  const bottom=vv.height-barH;
+  if(r.top>bottom-72) window.scrollBy(0,r.top-Math.max(16,bottom*0.25));
+  else if(r.bottom<0) window.scrollBy(0,r.top-16);
+}
+if(window.visualViewport){
+  let lastH=window.visualViewport.height;
+  window.visualViewport.addEventListener("resize",()=>{
+    const h=window.visualViewport.height, shrank=h<lastH-60; lastH=h;
+    if(shrank) setTimeout(keepFocusVisible,50);
+  });
+}
+
+// What you typed in a Playground or Try it box, kept in memory per box so a
+// redraw (a lesson opening, a setting changing) does not empty it. Not
+// stored: these boxes are scratch space.
+const runnerMem={};
 function runnerEl(lang,opts){
   const wrap=el("div",{});
   const ta=el("textarea",{class:"runbox",spellcheck:"false",autocapitalize:"off",autocorrect:"off",
     placeholder:lang==="mermaid"?"Type Mermaid source, then Render…":`Type ${LANGS[lang].label} here, then Run…`});
   const btn=el("button",{class:"ghost",style:"margin-top:10px"},lang==="mermaid"?"Render diagram":"Run code");
+  // Python code that calls input() reads its answers from here, one per line.
+  const stdinBox=lang==="python"?el("textarea",{class:"runbox",rows:"2",style:"min-height:0;margin-top:8px",spellcheck:"false",autocapitalize:"off",autocorrect:"off",
+    placeholder:"Input lines for input(), one per line (optional)","aria-label":"Input lines for input()"}):null;
+  const mk=opts&&opts.key;
+  if(mk&&runnerMem[mk]){ ta.value=runnerMem[mk].code||""; if(stdinBox) stdinBox.value=runnerMem[mk].stdin||""; }
+  const remember=()=>{ if(mk) runnerMem[mk]={code:ta.value,stdin:stdinBox?stdinBox.value:""}; };
+  ta.addEventListener("input",remember); if(stdinBox) stdinBox.addEventListener("input",remember);
   const outWrap=el("div",{style:"display:none;margin-top:10px"});
   const outLab=el("span",{class:"lab"},"Output");
   const outPre=el("pre",{style:"margin-top:6px"});
@@ -1356,8 +1781,8 @@ function runnerEl(lang,opts){
   btn.addEventListener("click",async()=>{
     const code=ta.value; if(!code.trim()||btn.disabled) return;
     const orig=btn.textContent; btn.disabled=true;
-    btn.textContent=lang==="python"&&!pyodide?"Booting Python — one-time download…"
-                  :lang==="r"&&!webR?"Booting R — one-time download…"
+    btn.textContent=lang==="python"&&!pyodide?"Booting Python (one-time download)…"
+                  :lang==="r"&&!webR?"Booting R (one-time download)…"
                   :lang==="mermaid"&&!mermaidMod?"Loading Mermaid…":"Running…";
     try{
       if(lang==="mermaid"){
@@ -1367,14 +1792,22 @@ function runnerEl(lang,opts){
       }else{
         let res;
         if(lang==="javascript") res=await runJS(code);
-        else if(lang==="python") res=await runPython(code);
+        else if(lang==="python"){
+          const lines=stdinBox&&stdinBox.value?stdinBox.value.split("\n"):[];
+          res=await runPython(code,{stdin:lines});
+          if(res.warnings) res.output=[res.output,res.warnings].filter(Boolean).join("\n");
+          if(!res.ok&&/EOFError/.test(res.error||"")) res.error+=`\n\nThe code asked for more input than the Input lines box holds (${lines.length} line${lines.length===1?"":"s"}). Add one line per input() call.`;
+        }
         else if(lang==="r"){
           // library()/require() calls name the packages the code needs — install
           // them like a chapter's pkgs list so scratch code matches chapter code.
           const detected=[...code.matchAll(/\b(?:library|require)\(\s*["']?([A-Za-z][A-Za-z0-9.]*)["']?\s*\)/g)].map(m=>m[1]);
-          res=await runR(code,[...new Set([...(opts&&opts.pkgs||[]),...detected])]);
+          onRInstall=(ps)=>{ btn.textContent=pkgPhrase(ps); };
+          try{ res=await runR(code,[...new Set([...(opts&&opts.pkgs||[]),...detected])]); }
+          finally{ onRInstall=null; }
         }else res={ok:false,output:"",error:"This language does not execute in the app."};
-        outLab.textContent=res.ok?"Output":"Output · error";
+        outLab.textContent=res.ok?"Output":res.runtime?"Could not load a package":"Output · error";
+        if(res.runtime){ resetR(); res.error=(res.error||"")+"\n\nThat is a fault in the WebR runtime, not in your code. R restarts on your next run."; }
         outPre.textContent=(res.output||"")+(res.ok?"":((res.output?"\n":"")+(res.error||"")))||"(nothing printed)";
         outWrap.style.display="block"; diagram.style.display="none";
       }
@@ -1385,21 +1818,59 @@ function runnerEl(lang,opts){
     }
     btn.disabled=false; btn.textContent=orig;
   });
-  wrap.append(ta,btn,outWrap,diagram);
+  wireEditor(ta,lang,()=>btn.click());
+  wrap.append(ta);
+  if(stdinBox) wrap.append(stdinBox);
+  wrap.append(btn,outWrap,diagram);
   return wrap;
 }
 
 /* ============ static checks ============ */
+// True when a "for i in range(len(x))" loop uses i only to read x[i]. A loop
+// that needs the number itself (printing it, x[i+1], a second list) is fine.
+function rangeLenOnlyIndexes(code){
+  const lines=code.split("\n");
+  for(let li=0;li<lines.length;li++){
+    const m=lines[li].match(/^(\s*)for\s+(\w+)\s+in\s+range\(\s*len\(\s*(\w+)\s*\)\s*\)\s*:/);
+    if(!m) continue;
+    const ind=m[1].length, iv=m[2], seq=m[3], body=[];
+    for(let j=li+1;j<lines.length;j++){
+      const l=lines[j]; if(!l.trim()) continue;
+      if(l.match(/^\s*/)[0].length<=ind) break;
+      body.push(l);
+    }
+    const text=body.join("\n");
+    const uses=(text.match(new RegExp("\\b"+iv+"\\b","g"))||[]).length;
+    const plain=(text.match(new RegExp("\\b"+seq+"\\[\\s*"+iv+"\\s*\\]","g"))||[]).length;
+    if(uses>0&&uses===plain) return true;
+  }
+  return false;
+}
+// True when a line starts with "name = value" outside any brackets: an
+// assignment, not a named argument or a comparison.
+function rTopLevelEquals(code){
+  let depth=0;
+  for(const line of code.split("\n")){
+    if(depth===0&&/^\s*[A-Za-z.][\w.]*\s*=(?!=)/.test(line)) return true;
+    for(const ch of line.replace(/"[^"]*"|'[^']*'/g,"").replace(/#.*/,"")){ if("([{".includes(ch)) depth++; else if(")]}".includes(ch)) depth=Math.max(0,depth-1); }
+  }
+  return false;
+}
 function lint(lang,code){
   const lines=code.split("\n"), f=[];
   const longest=Math.max(...lines.map(l=>l.length));
   if(longest>95) f.push({k:"readability",m:`A line runs ${longest} characters. Break it up.`});
-  const names=[...code.matchAll(/\b([a-zA-Z_]\w*)\s*=[^=]/g)].map(m=>m[1]);
-  const terse=names.filter(n=>n.length<=2&&!["i","j","k","n","x","y"].includes(n));
+  // Only assignments that start a line count, so a keyword argument such as
+  // round(x, n=1) is not read as a name. The short names the books use
+  // themselves (f for a file, wb for a workbook, df for a data frame, ss for a
+  // Google spreadsheet, im for a Pillow image) pass.
+  const names=[...code.matchAll(/^\s*([a-zA-Z_][\w.]*)\s*=[^=]/gm)].map(m=>m[1]);
+  const SHORT_OK=["i","j","k","n","x","y","f","e","fn","fh","wb","ws","df","mo","db","id","ok","ss","im"];
+  const terse=names.filter(n=>n.length<=2&&!SHORT_OK.includes(n));
   if(terse.length) f.push({k:"readability",m:`Names like "${terse[0]}" say nothing. Spell them out.`});
   if(lang==="python"){
-    if(/range\(\s*len\(/.test(code)) f.push({k:"idiomatic",m:"range(len(x)) is a C loop wearing Python. Iterate the items, or use enumerate()."});
-    if(/==\s*(True|False)\b/.test(code)) f.push({k:"idiomatic",m:"Test truthiness directly — `if flag:` not `if flag == True:`."});
+    if(rangeLenOnlyIndexes(code)) f.push({k:"idiomatic",m:"This range(len(x)) loop only reads x[i]. Iterate the items directly, or use enumerate() if you need the number too."});
+    if(/==\s*(True|False)\b/.test(code)) f.push({k:"idiomatic",m:"Test truthiness directly: `if flag:`, not `if flag == True:`."});
     if(/\+=\s*["']/.test(code)&&/\bfor\b/.test(code)) f.push({k:"efficiency",m:"Building a string with += in a loop reallocates every pass. Collect into a list, then .join()."});
     if(lines.length>15&&!/\bdef\b/.test(code)) f.push({k:"readability",m:"Fifteen-plus lines with no function. Give the logic a name."});
   }
@@ -1413,20 +1884,20 @@ function lint(lang,code){
     if(!/(-->|->>|---|-\.->|==>)/.test(code)) f.push({k:"correctness",m:"No edges found. A diagram with no connections is not a diagram."});
   }
   if(lang==="r"){
-    if(/=\s*(?!=)/.test(code)&&!/<-/.test(code)) f.push({k:"idiomatic",m:"R convention is <- for assignment, not =."});
-    if(/for\s*\(/.test(code)) f.push({k:"idiomatic",m:"Explicit for loops are rare in R. Reach for the apply family or a vectorised operation."});
+    if(rTopLevelEquals(code)&&!/<-/.test(code)) f.push({k:"idiomatic",m:"R convention is <- for assignment, not =."});
+    if(/for\s*\(/.test(code)&&/(\b[\w.]+)\s*<-\s*c\(\s*\1\s*,/.test(code)) f.push({k:"efficiency",m:"This loop grows a vector with c() on every pass, which copies it each time. Create it at full length first, or use a vectorised operation."});
   }
   return f;
 }
 function gradeIt(lang,code,ex,t){
   const f=lint(lang,code), pick=k=>{const hit=f.find(x=>x.k===k);return hit&&hit.m;};
-  let correctness=3, note="Not auto-verifiable — check your output against Expected yourself.";
+  let correctness=3, note="Not auto-verifiable. Check your output against Expected yourself.";
   if(ex){
     if(!ex.ok){ correctness=1; note="It crashed: "+ex.error; }
     else if(t.o!=null){
-      const hit=norm(ex.output)===norm(t.o);
-      correctness=hit?5:2;
-      note=hit?"Output matches exactly.":`Ran clean, but printed "${(ex.output||"nothing").trim()}" instead of "${t.o}".`;
+      const hit=sameOutput(ex.output,t.o), spacing=!hit&&norm(ex.output)===norm(t.o);
+      correctness=hit?5:spacing?3:2;
+      note=hit?"Output matches exactly.":spacing?"Right text, but the spacing or line breaks differ from the expected output. See the first difference above.":`Ran clean, but printed "${(ex.output||"nothing").trim()}" instead of "${t.o}".`;
     } else { correctness=4; note="Ran cleanly. No exact-output check for this one."; }
   }
   const sub=(k,good)=>pick(k)?3:good;
@@ -1441,75 +1912,166 @@ function gradeIt(lang,code,ex,t){
     verdict: correctness===5?"Correct output, verified by running it."
       : correctness===1?"It does not run. Fix the error before worrying about style."
       : correctness===2?"Output did not match. Read the diff line by line."
-      : "Graded on static checks only — no runtime available for this language.",
+      : "Graded on static checks only. No runtime is available for this language.",
     mastered: correctness>=4,
   };
 }
 
 /* ============ actions ============ */
 function nextConcept(){ const solid=S.solid[S.lang]||[]; return LADDER[S.lang].find(c=>!solid.includes(c))||"review"; }
+let lastTaskT=null;
+function staleConcepts(lang){
+  const solid=S.solid[lang]||[], last={};
+  for(const x of (S.sessions||[])) if(x.lang===lang&&x.score>=4&&(!last[x.topic]||x.date>last[x.topic])) last[x.topic]=x.date;
+  return solid.filter(c=>last[c]&&dayGap(last[c],today())>=10);
+}
 function pickTask(){
   const solid=S.solid[S.lang]||[], target=nextConcept(), pool=BANK[S.lang]||[];
   const matches=pool.filter(x=>x.c===target);
   const unseen=pool.filter(x=>!solid.includes(x.c));
-  const set = matches.length?matches : (unseen.length?unseen:pool);
-  return set[Math.floor(Math.random()*set.length)]||null;
+  let set = matches.length?matches : (unseen.length?unseen:pool), review=false;
+  // Spaced review: a concept last passed 10 or more days ago comes back as
+  // every third drill of the day, so it is practised before it fades.
+  // Worked out from the sessions list; nothing new is stored.
+  if(target!=="review"&&set===matches){
+    const stale=staleConcepts(S.lang), doneToday=(S.sessions||[]).filter(x=>x.date===today()&&x.lang===S.lang).length;
+    if(stale.length&&doneToday%3===2){ const st=pool.filter(x=>stale.includes(x.c)); if(st.length){ set=st; review=true; } }
+  }
+  if(target==="review"){
+    // Review drills the concepts you have failed first, and never repeats
+    // the drill just shown when there is another to pick.
+    const shaky=S.shaky[S.lang]||[];
+    const weak=pool.filter(x=>shaky.includes(x.c));
+    set=weak.length?weak:pool; review=true;
+    const fresh=set.filter(x=>x.t!==lastTaskT); if(fresh.length) set=fresh;
+  }
+  const t=set[Math.floor(Math.random()*set.length)]||null;
+  if(!t) return null;
+  const c=clone(t); c._lang=S.lang; if(review) c._review=true; lastTaskT=c.t;
+  return c;
 }
 function teach(){
   lesson=nextConcept(); task=null; exec=null; grade=null; banner=null;
   render();
-  setTimeout(()=>{const n=$("#lessoncard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:"smooth",block:"start"});},60);
+  setTimeout(()=>{const n=$("#lessoncard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
+}
+// One key per exercise, so the code box keeps a draft for the exercise it
+// was written for and starts empty on any other.
+const taskKey=(t)=>t?[S.lang,t.book||"",t.t].join("|"):"";
+function saveDraft(code){
+  if(!task) return;
+  S.draft={k:taskKey(task),lang:S.lang,book:task.book||null,t:task.t,code};
+  clearTimeout(saveDraft._t); saveDraft._t=setTimeout(persist,400);
+}
+function draftFor(t){ return S.draft&&S.draft.k===taskKey(t)?S.draft.code:""; }
+// After a reload, reopen the exercise the saved draft belongs to.
+function restoreDraftTask(){
+  const d=S.draft; if(task||!d||!d.code||d.lang!==S.lang) return;
+  let t=null;
+  if(d.book){ const ch=chapterById(d.book); const i=ch?ch.exercises.findIndex(x=>x.t===d.t):-1;
+    if(i>=0){ t=clone(ch.exercises[i]); t.book=d.book; if(ch.pkgs&&ch.pkgs.length) t.pkgs=clone(ch.pkgs); } }
+  else t=(BANK[d.lang]||[]).find(x=>x.t===d.t)||null;
+  if(t){ t._lang=d.lang; task=t; secs=0; loggedSecs=0; }
 }
 function newTask(){
-  task=pickTask(); lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0;
+  failRuns=0; showSol=false;
+  task=pickTask(); lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null;
   if(!task){ flash("No exercises left in this language. Add more to BANK."); return; }
   startTimer(); render();
-  setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:"smooth",block:"start"});},60);
+  setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
+// One run at a time. The exercise is held for the whole run, the controls
+// that would swap it are disabled, and busy always clears, even on an error.
 async function submit(){
-  const code=$("#code").value;
+  if(busy) return;
+  try{ await submitRun(); }
+  catch(e){ busy=null; banner="Grading stopped on an app error: "+(e&&e.message||e)+". Nothing was recorded."; render(); }
+}
+async function submitRun(){
+  const ta=$("#code"); const code=ta?ta.value:"";
   if(!code.trim()||!task) return;
+  if(task._lang&&task._lang!==S.lang) return;
+  const held=task;
   ensureGame();
   // Hearts gate graded attempts only. Reading and lessons are never blocked.
   if(heartsLeft()<=0){
-    banner=`Out of hearts. One comes back in ${heartETA()} — keep reading in the meantime, or switch hearts off in the ledger.`;
+    banner=`Out of hearts. One comes back in ${heartETA()}. Keep reading in the meantime, or switch hearts off in the ledger.`;
     sfx("wrong"); render(); return;
   }
+  saveDraft(code);
   stopTimer(); busy="Running your code…"; banner=null; render();
   const kind=LANGS[S.lang].runs;
   exec=null;
   if(kind==="native"){ exec=await runJS(code); }
   else if(kind==="pyodide"){
-    busy = pyodide?"Running your code…":(online()?"Booting Python — one-time ~20s download":"Checking for the Python runtime…"); render();
-    try{ exec=await runPython(code); }
+    busy = pyodide?"Running your code…":(online()?"Booting Python (one-time download, about 20 s)":"Checking for the Python runtime…"); render();
+    try{ exec=await runPython(code,{fresh:true}); }
     catch(e){
       S.queue.push({date:today(),lang:S.lang,concept:task.c,title:task.t,code,expected:task.o,secs,book:task.book||null}); persist();
-      banner=`Python could not run (${e.message}). Your submission is queued — reconnect and tap "Grade queued" to run it for real. Static checks below still apply.`;
+      banner=`Python could not run (${e.message}). Your submission is queued. It is graded for real as soon as you are back online, or tap "Grade queued". Static checks below still apply.`;
     }
   }
   else if(kind==="webr"){
-    busy = webR?"Running your code…":(online()?"Booting R — one-time download":"Checking for the R runtime…"); render();
-    try{ exec=await runR(code,task.pkgs); }
+    busy = webR?"Running your code…":(online()?"Booting R (one-time download)":"Checking for the R runtime…"); render();
+    onRInstall=(ps)=>{ busy=pkgPhrase(ps); render(); };
+    try{ exec=await runR(code,task.pkgs); busy="Running your code…"; }
     catch(e){
       S.queue.push({date:today(),lang:S.lang,concept:task.c,title:task.t,code,expected:task.o,secs,book:task.book||null,pkgs:task.pkgs||null}); persist();
-      banner=`R could not run (${e.message}). Your submission is queued — reconnect and tap "Grade queued" to run it for real. Static checks below still apply.`;
+      banner=`R could not run (${e.message}). Your submission is queued. It is graded for real as soon as you are back online, or tap "Grade queued". Static checks below still apply.`;
     }
+    onRInstall=null;
   }
+  if(exec&&exec.runtime){
+    // Not the learner's fault, so no grade, no session, no heart.
+    const pkg=(String(exec.output).match(/library\/([A-Za-z0-9.]+)\/libs/)||[])[1];
+    resetR();
+    banner=`R could not load ${pkg?"the "+pkg+" package":"a package"} this code needs. That is a fault in the WebR runtime, not in your code: nothing was graded and no heart was lost. R restarts on your next run; if it keeps happening, this exercise cannot run in the app for now.`;
+    exec=null; grade=null; busy=null; render(); return;
+  }
+  if(task!==held){ exec=null; grade=null; busy=null; render(); return; }
+  if(exec) exec.code=code;
   grade=gradeIt(S.lang,code,exec,task);
-  logSession(grade);
+  const k=taskKey(task);
+  if(!exec&&(kind==="pyodide"||kind==="webr")){
+    // Queued: nothing ran, so nothing is graded yet. The day still counts
+    // toward the streak; the session, XP and any heart wait for the real run.
+    touchStreak(today()); loggedSecs=secs; persist();
+  }else if(passedCode&&passedCode.k===k&&passedCode.code===code){
+    // The same code that already passed: show the result again, pay nothing.
+    banner="Same code as your last pass, so no new XP. Change it, or move on to the next exercise.";
+  }else{
+    logSession(grade);
+    passedCode=grade.mastered&&grade.scores.correctness>=4?{k,code}:null;
+    if(exec&&!passedCode) failRuns++;
+    // Keep the last passing code per exercise, to look back at later.
+    if(passedCode){ if(!S.solutions) S.solutions={}; S.solutions[k]=code; persist(); }
+  }
   busy=null; render();
-  setTimeout(()=>{const n=$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:"smooth",block:"start"});},60);
+  setTimeout(()=>{const n=$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
+    // Screen readers: move focus to the result so it is read out.
+    if(n&&n.focus){ n.setAttribute("tabindex","-1"); try{ n.focus({preventScroll:true}); }catch(e){} }},60);
 }
-function logSession(g){
-  ensureGame();
-  const mins=Math.max(1,Math.round(secs/60)), d=today();
+function touchStreak(d){
   const gap=S.streak.last?dayGap(S.streak.last,d):null;
   const prevStreak=S.streak.count;
   S.streak={count:gap===0?S.streak.count:gap===1?S.streak.count+1:1,last:d};
   if(S.streak.count>prevStreak&&S.streak.count>1) toast("streak",`${S.streak.count}-day streak`);
+}
+function logSession(g){
+  ensureGame();
+  // Minutes since the previous run of this exercise, so retries are not
+  // counted again. The first run of an exercise logs at least one minute.
+  const delta=Math.max(0,secs-loggedSecs), d=today();
+  const mins=loggedSecs===0?Math.max(1,Math.round(delta/60)):Math.round(delta/60);
+  loggedSecs=secs;
+  touchStreak(d);
+  if(mins>0) bumpQuest("mins",mins);
   S.sessions.unshift({date:d,lang:S.lang,mins,topic:task.c,score:g.scores.correctness,verdict:g.verdict});
   const solid=S.solid[S.lang]||[], shaky=S.shaky[S.lang]||[];
-  const pass=g.mastered&&g.scores.correctness>=4;
+  const viewed=!!task._sawSolution;
+  if(viewed&&S.sessions[0]) S.sessions[0].verdict+=" (after viewing the solution)";
+  const pass=g.mastered&&g.scores.correctness>=4&&!viewed;
+  if(viewed&&g.mastered&&g.scores.correctness>=4){ persist(); return; }
   S.solid[S.lang]=pass?[...new Set([...solid,task.c])]:solid;
   S.shaky[S.lang]=pass?shaky.filter(c=>c!==task.c):[...new Set([...shaky,task.c])];
 
@@ -1526,7 +2088,7 @@ function logSession(g){
   if(pass){
     S.game.combo=(S.game.combo||0)+1;
     S.game.bestCombo=Math.max(S.game.bestCombo||0,S.game.combo);
-    bumpQuest("ex",1); bumpQuest("combo",S.game.combo); bumpQuest("mins",mins);
+    bumpQuest("ex",1); bumpQuest("combo",S.game.combo);
     const gained=task.book?(firstTime?XP.exercise:XP.repeat):XP.drill;
     const bonus=S.game.combo>=3?Math.min(10,S.game.combo):0;
     awardXP(gained+bonus,"exercise");
@@ -1536,12 +2098,14 @@ function logSession(g){
       awardXP(XP.chapter,"chapter");
       badgeEarned("chapter");
       party={title:"Chapter complete",sub:ch?`${ch.n}. ${ch.title}`:"",xp:gained+bonus+XP.chapter,
-             lines:[`${ch?ch.exercises.length:0} exercises passed`,`Streak: ${S.streak.count} days`]};
+             lines:[`${ch?ch.exercises.length:0} exercises passed`,`Streak: ${plural(S.streak.count,"day")}`]};
       sfx("done");
     }
   }else{
     S.game.combo=0;
-    loseHeart();
+    // A heart goes only when running the code proved it wrong. Mermaid never
+    // runs, so a Mermaid grade never costs one.
+    if(exec) loseHeart();
     sfx("wrong"); buzz([12,40,12]);
   }
   persist();
@@ -1549,29 +2113,38 @@ function logSession(g){
 async function drainQueue(){
   if(!S.queue.length) return;
   busy="Grading queued submissions…"; render();
-  const still=[];
+  const still=[]; let graded=0, passed=0;
   for(const q of S.queue){
     const kind=(LANGS[q.lang]||{}).runs;
     if(kind!=="pyodide"&&kind!=="webr"){ still.push(q); continue; }
     try{
-      const ex = kind==="webr" ? await runR(q.code,q.pkgs) : await runPython(q.code);
+      const ex = kind==="webr" ? await runR(q.code,q.pkgs) : await runPython(q.code,{fresh:true});
       const g=gradeIt(q.lang,q.code,ex,{o:q.expected});
       const solid=S.solid[q.lang]||[], shaky=S.shaky[q.lang]||[];
       const pass=g.mastered;
+      graded++; if(pass) passed++;
       S.sessions.unshift({date:q.date,lang:q.lang,mins:Math.max(1,Math.round(q.secs/60)),topic:q.concept,score:g.scores.correctness,verdict:"(queued) "+g.verdict});
       S.solid[q.lang]=pass?[...new Set([...solid,q.concept])]:solid;
       S.shaky[q.lang]=pass?shaky.filter(c=>c!==q.concept):[...new Set([...shaky,q.concept])];
       if(q.book&&pass){
         ensureBook();
         const arr=S.book.ex[q.book]||[];
-        if(!arr.includes(q.title)) arr.push(q.title);
+        const first=!arr.includes(q.title);
+        if(first) arr.push(q.title);
         S.book.ex[q.book]=arr;
-        awardXP(XP.exercise,"Queued exercise");
+        bumpQuest("ex",1);
+        awardXP(first?XP.exercise:XP.repeat,"Queued exercise");
+        // The same chapter credit a live pass gets.
+        if(first&&chapterDone(q.book)){ awardXP(XP.chapter,"chapter"); badgeEarned("chapter"); }
+      }else if(pass){
+        bumpQuest("ex",1);
+        awardXP(XP.drill,"Queued drill");
       }
     }catch(e){ still.push(q); }
   }
   S.queue=still; persist();
-  busy=null; banner=still.length?`${still.length} still pending — the runtime is still unreachable.`:"Queue cleared. Results are in the ledger.";
+  if(graded) toast("info",`${graded} queued answer${graded>1?"s":""} graded: ${passed} passed`);
+  busy=null; banner=still.length?`${still.length} still pending: the runtime is still unreachable.`:"Queue cleared. Results are in the ledger.";
   render();
 }
 /* ============ book actions ============ */
@@ -1587,7 +2160,14 @@ function quizState(chId,qi){ return (S.book&&S.book.quiz&&S.book.quiz[chId])?S.b
 function quizScore(chId){
   const q=(S.book&&S.book.quiz&&S.book.quiz[chId])||{};
   const vals=Object.values(q);
-  return {right:vals.filter(v=>v===true).length, marked:vals.length};
+  return {right:vals.filter(v=>v===true).length, missed:vals.filter(v=>v===false).length, marked:vals.length};
+}
+// Answers typed but not yet saved; flushed when the page is hidden.
+const ansPending={};
+function flushAnswers(){ Object.keys(ansPending).forEach(k=>{ try{ ansPending[k](); }catch(e){} }); }
+if(typeof document!=="undefined"){
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") flushAnswers(); });
+  window.addEventListener("pagehide",flushAnswers);
 }
 function saveAns(chId,qi,txt){
   ensureBook();
@@ -1610,7 +2190,28 @@ function openBook(chId,sec){
   if(S.lang!==lang){ S.lang=lang; persist(); }
   render();
   const target=sec!=null?sec:firstUnread(chId);
-  setTimeout(()=>{const n=$("#bsec"+target); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:"smooth",block:"start"});},60);
+  setTimeout(()=>{const n=$("#bsec"+target); if(!n) return;
+    if(n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
+    // A pointed-to section briefly marks itself so you can see where you landed.
+    if(sec!=null){ n.classList.remove("secflash"); void n.offsetWidth; n.classList.add("secflash"); }
+  },60);
+}
+// Reading time from the chapter data, at 200 words a minute for prose and
+// 100 for code. Nothing stored.
+function secMinutes(sec){
+  let prose=0, code=0;
+  for(const [k,v] of sec.body){ const w=String(v).split(/\s+/).filter(Boolean).length; if(k==="code") code+=w; else prose+=w; }
+  return Math.max(1,Math.round(prose/200+code/100));
+}
+function chMinutesLeft(chId){
+  const ch=chapterById(chId); if(!ch) return 0; const r=chRead(chId);
+  return ch.sections.reduce((a,sec,i)=>a+(r[i]?0:secMinutes(sec)),0);
+}
+// Marking a section read updates the button and the scoreboard in place, so
+// revealed answers and the Try it box stay as they were.
+function refreshStats(){
+  const old=document.querySelector("#app .stats"); if(!old) return;
+  const tmp=el("div"); renderStats(tmp); if(tmp.firstChild) old.replaceWith(tmp.firstChild);
 }
 function markRead(chId,i){
   ensureBook();
@@ -1619,37 +2220,90 @@ function markRead(chId,i){
   S.book.read[chId][i]=true;
   const ch=chapterById(chId);
   S.book.last={ch:chId,sec:Math.min(i+1,(ch?ch.sections.length:1)-1)};
-  if(fresh){ ensureGame(); bumpQuest("read",1); awardXP(XP.section,"section"); sfx("right"); buzz(10);
+  // Reading counts as practice time: a section's estimated reading minutes
+  // go to the "Practise for N minutes" quest the first time it is marked.
+  if(fresh){ ensureGame(); bumpQuest("read",1); if(ch&&ch.sections[i]) bumpQuest("mins",secMinutes(ch.sections[i])); awardXP(XP.section,"section"); sfx("right"); buzz(10);
     if(chapterDone(chId)){ awardXP(XP.chapter,"chapter"); badgeEarned("chapter");
       party={title:"Chapter complete",sub:ch?`${ch.n}. ${ch.title}`:"",xp:XP.section+XP.chapter,
              lines:["Every section read","Every exercise passed"]}; sfx("done"); } }
-  persist(); render();
+  persist();
+  const b=document.getElementById("bread"+i);
+  if(view==="book"&&bookCh===chId&&b){
+    b.textContent="Read ✓"; b.style.color="var(--teal)"; b.style.borderColor="var(--teal)";
+    const li=document.getElementById("bsl"+i); if(li) li.textContent="✓ "+li.dataset.t;
+    refreshStats(); drawToasts(); drawParty();
+  } else render();
 }
 function startBookExercise(chId,i){
   const ch=chapterById(chId); if(!ch||!ch.exercises[i]) return;
   const lang=bookLangOf(chId);
   if(S.lang!==lang){ S.lang=lang; persist(); }
-  task=clone(ch.exercises[i]); task.book=chId;
+  task=clone(ch.exercises[i]); task.book=chId; task._lang=lang;
   // R exercises declare the packages WebR must install before grading.
   if(ch.pkgs&&ch.pkgs.length) task.pkgs=clone(ch.pkgs);
-  lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; view="practice";
+  lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null; failRuns=0; showSol=false; view="practice";
   startTimer(); render();
-  setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:"smooth",block:"start"});},60);
+  setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
 
-function exportData(){
-  const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
-  const a=el("a",{href:URL.createObjectURL(blob),download:"practice-log.json"});
+// Dated file name, so one backup never overwrites another. On a phone the
+// share sheet (Save to Files, AirDrop) is more reliable than a download link,
+// which a home-screen app may open as a preview instead of saving.
+async function exportData(){
+  const json=JSON.stringify(S,null,2), name=`practice-log-${today()}.json`;
+  try{
+    if(typeof File==="function"&&navigator.canShare&&navigator.share){
+      const f=new File([json],name,{type:"application/json"});
+      if(navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:"Practice Log progress"}); return; }
+    }
+  }catch(e){ if(e&&e.name==="AbortError") return; }
+  const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
+  const a=el("a",{href:url,download:name});
   document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(e){} },4000);
+}
+// Restore from an exported file. The file must look like this app's export;
+// you confirm first, the current progress is replaced, and missing fields are
+// backfilled exactly as on load, so an older export restores cleanly.
+function importData(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    let d=null;
+    try{ d=JSON.parse(String(r.result)); }catch(e){}
+    const looks=d&&typeof d==="object"&&!Array.isArray(d)&&Array.isArray(d.sessions)&&d.streak&&typeof d.streak==="object";
+    if(!looks){ banner="That file is not a Practice Log export. Nothing changed."; render(); return; }
+    const xp=(d.game&&d.game.xp)||0;
+    const msg=`Replace this device's progress with the file? It holds ${d.sessions.length} session${d.sessions.length===1?"":"s"} and ${xp} XP. Your current progress (${S.sessions.length} sessions, ${S.game.xp} XP) will be overwritten.`;
+    let ok=false; try{ ok=window.confirm?window.confirm(msg):false; }catch(e){ ok=false; }
+    if(!ok) return;
+    for(const k in blank) if(d[k]===undefined) d[k]=clone(blank[k]);
+    S=d; ensureGame(); ensureBook(); persist(); applyTheme(); applyTextSize();
+    task=null; exec=null; grade=null; lesson=null;
+    banner=`Progress restored: ${S.sessions.length} sessions, ${S.game.xp} XP.`; render();
+  };
+  r.onerror=()=>{ banner="The file could not be read. Nothing changed."; render(); };
+  r.readAsText(file);
+}
+// Ask the browser to exempt this site's storage from automatic cleanup.
+// Asked once real progress exists; the answer shows in the ledger.
+let storageKept=null;
+function askPersist(){
+  try{
+    if(!navigator.storage||!navigator.storage.persist) return;
+    navigator.storage.persisted().then(p=>{
+      if(p||!(S.sessions.length||S.game.xp)) return p;
+      return navigator.storage.persist();
+    }).then(p=>{ if(typeof p==="boolean"&&p!==storageKept){ storageKept=p; if(view==="ledger") render(); } }).catch(()=>{});
+  }catch(e){}
 }
 
 
 /* ============ PWA: install + offline runtime ============ */
-let swReg=null, cachedFiles=0;
+let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0;
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").then(r=>{swReg=r; askRuntime();}).catch(()=>{});
   navigator.serviceWorker.addEventListener("message",e=>{
-    if(e.data&&e.data.type==="runtime-status"){ cachedFiles=e.data.files; render(); }
+    if(e.data&&e.data.type==="runtime-status"){ cachedFiles=e.data.files; cachedPy=e.data.py||0; cachedR=e.data.r||0; softRefresh(); }
   });
 }
 function askRuntime(){ if(navigator.serviceWorker&&navigator.serviceWorker.controller)
@@ -1663,22 +2317,24 @@ function standalone(){
 }
 
 async function cacheRuntime(){
-  if(!online()){ banner="Connect to wifi first — this downloads about 12 MB."; render(); return; }
+  if(!online()){ banner="Connect to wifi first. This downloads about 12 MB."; render(); return; }
   busy="Downloading Python runtime…"; banner=null; render();
   try{
     await bootPython();
     await runPython("print('ready')");
+    // Chapter 16 needs sqlite3, which Pyodide ships as its own package.
+    try{ await pyodide.loadPackage("sqlite3"); }catch(e){}
     banner="Python runtime cached. It will now work with no signal.";
   }catch(e){ banner="Could not cache the runtime: "+e.message; }
   busy=null; askRuntime(); render();
 }
 async function cacheR(){
-  if(!online()){ banner="Connect to wifi first — this downloads the R runtime."; render(); return; }
+  if(!online()){ banner="Connect to wifi first. This downloads the R runtime."; render(); return; }
   busy="Downloading R runtime…"; banner=null; render();
   try{
     await bootR();
     await runR("cat('ready')");
-    banner="R runtime cached. It will now work with no signal.";
+    banner="R is downloaded and will start faster next time. It still needs a connection to start: offline R is not reliable yet, and packages download on first use.";
   }catch(e){ banner="Could not cache R: "+e.message; }
   busy=null; askRuntime(); render();
 }
@@ -1686,15 +2342,27 @@ async function cacheR(){
 /* ============ highlighting ============ */
 // Highlights are stored as character-offset ranges per prose block, keyed by
 // lang|concept|idx, inside S (one writer: persist()). Selection API is guarded.
+// A highlight saved with its words ([start,end,text]) follows those words if
+// the paragraph is edited: when the offsets no longer hold the same text, the
+// nearest copy of the text is used, and if the words are gone it is not drawn
+// (it stays stored). Older highlights without text keep their offsets.
+function anchorRange(r,txt){
+  if(typeof r[2]!=="string"||!r[2]) return r;
+  if(txt.slice(r[0],r[1])===r[2]) return r;
+  let best=-1, i=txt.indexOf(r[2]);
+  while(i>=0){ if(best<0||Math.abs(i-r[0])<Math.abs(best-r[0])) best=i; i=txt.indexOf(r[2],i+1); }
+  return best<0?null:[best,best+r[2].length];
+}
 function hlSpans(key, txt){
   const ranges=(S.highlights&&S.highlights[key])||[];
   if(!ranges.length) return [txt];
   const sorted=[...ranges].sort((a,b)=>a[0]-b[0]);
   const nodes=[]; let pos=0;
-  for(const r of sorted){
+  for(const r0 of sorted){
+    const r=anchorRange(r0,txt); if(!r||r[0]<pos) continue;
     const a=Math.max(0,Math.min(r[0],txt.length)), b=Math.max(a,Math.min(r[1],txt.length));
     if(a>pos) nodes.push(txt.slice(pos,a));
-    nodes.push(el("mark",{class:"hl",title:"Tap to remove",onclick:(ev)=>{ev.stopPropagation();removeHighlight(key,r[0],r[1]);}},txt.slice(a,b)));
+    nodes.push(el("mark",{class:"hl",title:"Tap to remove",onclick:(ev)=>{ev.stopPropagation();removeHighlight(key,r0[0],r0[1]);}},txt.slice(a,b)));
     pos=b;
   }
   if(pos<txt.length) nodes.push(txt.slice(pos));
@@ -1768,7 +2436,9 @@ function applyHighlight(){
   if(!S.highlights) S.highlights={};
   const arr=S.highlights[key]?[...S.highlights[key]]:[];
   arr.push([start,end]);
-  S.highlights[key]=mergeRanges(arr);
+  // Keep each range's words with it, so an edited paragraph can re-find them.
+  const hostText=s.host.textContent||"";
+  S.highlights[key]=mergeRanges(arr).map(r=>[r[0],r[1],hostText.slice(r[0],r[1])]);
   persist();
   try{ s.sel.removeAllRanges(); }catch(e){}
   hideHlBtn(); render();
@@ -1786,8 +2456,27 @@ function wireHighlighting(){
 }
 
 /* ============ render ============ */
+// Screens get addresses (#practice, #book, #book/ch05, #ledger), so the
+// phone's back gesture moves between them and a reload returns to the same
+// screen. Guarded: history and location can be missing or locked.
+let routing=false;
+function screenHash(){ return view==="book"?(bookCh?"#book/"+bookCh:"#book"):"#"+view; }
+function syncHash(){
+  if(routing) return;
+  try{ if(location.hash!==screenHash()&&history.pushState) history.pushState(null,"",screenHash()); }catch(e){}
+}
+function readHash(){
+  const h=String((typeof location!=="undefined"&&location.hash)||"").replace(/^#/,"");
+  const [v,ch]=h.split("/");
+  if(!["practice","book","ledger"].includes(v)) return false;
+  view=v; bookCh=null;
+  if(v==="book"&&ch&&chapterById(ch)){ bookCh=ch; const l=bookLangOf(ch); if(S.lang!==l){ S.lang=l; persist(); } }
+  return true;
+}
+window.addEventListener("popstate",()=>{ routing=true; try{ if(!readHash()){ view="practice"; bookCh=null; } render(); } finally{ routing=false; } });
 function render(){
   ensureGame();
+  const bq=$("#backq"); if(bq&&(view!=="book"||bq.dataset.ch!==bookCh)) bq.remove();
   const app=$("#app"); app.innerHTML="";
   const solid=S.solid[S.lang]||[], shaky=S.shaky[S.lang]||[];
   const totalMins=S.sessions.reduce((a,s)=>a+s.mins,0);
@@ -1798,15 +2487,19 @@ function render(){
   ));
   renderStats(app);
 
+  // Two groups: language and view. On a phone each becomes its own full-width
+  // row instead of the two wrapping into one ragged block.
   const nav=el("nav",{});
+  const langs=el("div",{class:"navgrp",role:"group","aria-label":"Language"});
   for(const[k,v]of Object.entries(LANGS))
-    nav.append(el("button",{class:"tab"+(S.lang===k?" on":""),onclick:()=>{S.lang=k;persist();task=null;lesson=null;exec=null;grade=null;stopTimer();render();}},v.tag+(v.star?" ★":"")));
-  nav.append(el("span",{style:"flex:1"}));
+    langs.append(el("button",{class:"tab"+(S.lang===k?" on":""),"aria-pressed":S.lang===k?"true":"false","aria-label":v.label,disabled:busy?"":null,onclick:()=>{if(busy)return;S.lang=k;persist();task=null;lesson=null;exec=null;grade=null;stopTimer();render();}},v.tag+(v.star?" ★":"")));
+  const views=el("div",{class:"navgrp",role:"group","aria-label":"View"});
   [["practice","PRACTICE"],["book","BOOK"],["ledger","LEDGER"]].forEach(([v,label])=>
-    nav.append(el("button",{class:"tab"+(view===v?" on":""),onclick:()=>{view=v;render();}},label)));
+    views.append(el("button",{class:"tab"+(view===v?" on":""),"aria-pressed":view===v?"true":"false",onclick:()=>{view=v;render();}},label)));
+  nav.append(langs,views);
   app.append(nav);
 
-  if(banner) app.append(el("div",{class:"card banner"},banner));
+  if(banner) app.append(el("div",{class:"card banner",role:"status"},banner));
   if(S.queue.length) app.append(el("div",{class:"card"},
     el("span",{class:"lab"},`${S.queue.length} submission${S.queue.length>1?"s":""} awaiting real execution`),
     el("button",{class:"ghost",style:"margin-top:10px",onclick:drainQueue},"Grade queued")));
@@ -1821,16 +2514,18 @@ function render(){
       app.append(el("div",{class:"card"},
         el("span",{class:"lab"},"Book · pick up where you left off"),
         el("div",{style:"font-size:17px;margin-top:6px"},`Chapter ${lastCh.n}: ${lastCh.title}`),
-        el("div",{class:"meta",style:"margin-top:4px"},`${readN} / ${lastCh.sections.length} sections read · next: ${lastCh.sections[Math.min(lastB.sec,lastCh.sections.length-1)].t}`),
+        el("div",{class:"meta",style:"margin-top:4px"},`${readN} / ${lastCh.sections.length} sections read · next: ${lastCh.sections[Math.min(lastB.sec,lastCh.sections.length-1)].t}`+(chMinutesLeft(lastB.ch)?` · about ${chMinutesLeft(lastB.ch)} min left`:"")),
         el("button",{class:"ghost",style:"margin-top:12px",onclick:()=>openBook(lastB.ch)},"Continue reading")));
     }
     // timer
-    const bar=el("i",{id:"bar",style:`width:${Math.min(100,secs/900*100)}%`});
+    const tsec=todaySecs();
+    const bar=el("i",{id:"bar",style:`width:${Math.min(100,tsec/900*100)}%`+(tsec>=900?";background:var(--teal)":"")});
     const tcard=el("div",{class:"card"},
       el("div",{class:"row",style:"margin-bottom:8px"},
         el("span",{class:"lab"},"Today's 15 minutes"),
-        el("span",{id:"clock",class:"clock"+(secs>=900?" teal":"")},fmtClock())),
-      el("div",{class:"bar"},bar));
+        el("span",{id:"clock",class:"clock"+(tsec>=900?" teal":"")},fmtClock())),
+      el("div",{class:"bar"},bar),
+      el("p",{class:"note",style:"margin-top:6px"},"Counts exercise time logged today plus the one open now. Reading counts toward the daily minutes quest instead."));
     if(task) tcard.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{running?stopTimer():startTimer();render();}},running?"Pause":"Resume"));
     app.append(tcard);
 
@@ -1841,69 +2536,90 @@ function render(){
       el("span",{class:"lab"},"Next milestone"),
       el("div",{style:"font-size:18px;font-weight:400;margin-top:6px"},nc),
       el("div",{class:"meta",style:"margin-top:4px"},
-        `${solid.length} / ${LADDER[S.lang].length} cleared · ${runs==="native"?"graded by running your code":(runs==="pyodide"||runs==="webr")?"graded by running your code (needs runtime)":"static checks only"}`));
+        `${solid.length} / ${LADDER[S.lang].length} cleared · ${runs==="native"?"graded by running your code":(runs==="pyodide"||runs==="webr")?`graded by running your code (${runs==="pyodide"?"Python":"R"} loads on your first run)`:"static checks only"}`));
     if(LESSONS[S.lang]&&LESSONS[S.lang][nc])
       mile.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:teach},"Teach me this"));
-    mile.append(el("button",{class:"primary",onclick:newTask},task?"Next exercise":"Give me an exercise"));
+    mile.append(el("button",{class:"primary",disabled:busy?"":null,onclick:()=>{ if(!busy) newTask(); }},task?"Next exercise":"Give me an exercise"));
     app.append(mile);
 
     if(lesson) renderLesson(app);
-    if(task) renderTask(app);
-    if(exec) renderRun(app);
-    if(grade) renderGrade(app);
+    // An exercise opened in another language (say, before a jump to the other
+    // book) is never shown, or graded, under this tab.
+    const away=task&&task._lang&&task._lang!==S.lang;
+    if(away){
+      const home=task._lang;
+      app.append(el("div",{class:"card"},el("span",{class:"lab"},"Open exercise"),
+        el("p",{class:"note"},`Your ${LANGS[home].label} exercise "${task.t}" is still open.`),
+        el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{S.lang=home;persist();render();}},`Back to it in ${LANGS[home].label}`)));
+    }
+    if(task&&!away) renderTask(app);
+    if(exec&&!away) renderRun(app);
+    if(grade&&!away) renderGrade(app);
 
     // playground: free-run scratch for the current language tab
     const pg=el("div",{class:"card"});
     pg.append(el("span",{class:"lab"},"Playground · "+LANGS[S.lang].label));
     pg.append(el("p",{class:"note",style:"margin-top:4px"},
-      S.lang==="mermaid"?"Write Mermaid source and render the diagram in place. Rendering is display only — graded correctness for Mermaid is still capped, as the footer says."
-                        :`Run any ${LANGS[S.lang].label} with nothing on the line — no grading, no hearts, no log.`));
-    pg.append(runnerEl(S.lang,{}));
+      S.lang==="mermaid"?"Write Mermaid source and render the diagram in place. Rendering is display only: graded correctness for Mermaid is still capped, as the footer says."
+                        :`Run any ${LANGS[S.lang].label} with nothing on the line: no grading, no hearts, no log.`));
+    pg.append(runnerEl(S.lang,{key:"play|"+S.lang}));
     app.append(pg);
   }
 
   const foot=el("footer",{});
-  const ready = cachedFiles>0 || !!pyodide;
+  // Each runtime is judged on its own files, so caching R no longer reads as
+  // Python being ready.
+  const ready = cachedPy>0 || !!pyodide;
   foot.append(el("div",{},
-    ready ? "Python and R runtimes are cached once downloaded — they run with no signal. JavaScript always has."
-          : "JavaScript runs fully offline. Python and R each need their runtime cached once while connected."));
+    ready ? "Python is cached and runs with no signal. JavaScript always does. R needs a connection to start for now."
+          : "JavaScript runs fully offline. Python needs its runtime cached once while connected. R needs a connection to start for now."));
   const acts=el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"});
   if(!ready) acts.append(el("button",{class:"ghost",onclick:cacheRuntime},"Cache Python for offline (~12 MB)"));
-  if(!webR) acts.append(el("button",{class:"ghost",onclick:cacheR},"Cache R for offline"));
+  // R's files are cached once fetched; the button only shows until then.
+  if(!webR&&!cachedR) acts.append(el("button",{class:"ghost",onclick:cacheR},"Download R ahead of time"));
   acts.append(el("button",{class:"ghost",onclick:exportData},"Export progress"));
+  const picker=el("input",{type:"file",accept:"application/json,.json",style:"display:none","aria-label":"Choose an exported progress file"});
+  picker.addEventListener("change",()=>{ const f=picker.files&&picker.files[0]; if(f) importData(f); picker.value=""; });
+  acts.append(picker, el("button",{class:"ghost",onclick:()=>picker.click()},"Restore from a file"));
+  if(storageKept!==null) acts.append(el("p",{class:"note",style:"margin-top:8px;width:100%"},
+    storageKept?"This browser has agreed to keep your progress when it clears space.":"This browser may clear your progress after weeks without use. Export it now and then."));
   foot.append(acts);
   if(!standalone()) foot.append(el("div",{style:"margin-top:14px"},
     "Not installed yet. iOS: Share \u2192 Add to Home Screen. Android: menu \u2192 Install app."));
   app.append(foot);
-  drawToasts(); drawParty();
+  drawToasts(); drawParty(); syncHash();
 }
 
 /* The always-visible scoreboard: streak, XP, level, hearts, daily goal. */
 function renderStats(app){
   const g=S.game, li=levelInfo(g.xp);
   const bar=el("div",{class:"stats"});
-  bar.append(el("div",{class:"stat",title:"Day streak"},
-    el("span",{class:"flame"},"◆"), el("span",{class:"n"},String(S.streak.count||0))));
-  bar.append(el("div",{class:"stat",title:"Total XP"},
-    el("span",{class:"gem"},"✦"), el("span",{class:"n"},String(g.xp))));
-  const hearts=el("div",{class:"stat",title:g.opts.hearts?(heartsLeft()<HEART_MAX?("Next heart in "+heartETA()):"Hearts full"):"Hearts are off"});
+  const st=liveStreak();
+  bar.append(el("div",{class:"stat",title:"Day streak","aria-label":`${st}-day streak`},
+    el("span",{class:"flame","aria-hidden":"true"},"◆"), el("span",{class:"n"},String(st)), el("span",{class:"slab","aria-hidden":"true"},"day"+(st===1?"":"s"))));
+  bar.append(el("div",{class:"stat",title:"Total XP","aria-label":`${g.xp} XP`},
+    el("span",{class:"gem","aria-hidden":"true"},"✦"), el("span",{class:"n"},String(g.xp)), el("span",{class:"slab","aria-hidden":"true"},"XP")));
+  const hl=heartsLeft();
+  const hearts=el("div",{class:"stat",title:g.opts.hearts?(hl<HEART_MAX?("Next heart in "+heartETA()):"Hearts full"):"Hearts are off",
+    "aria-label":g.opts.hearts?`${hl} of ${HEART_MAX} hearts`+(hl<HEART_MAX&&heartETA()?`, next in ${heartETA()}`:""):"Hearts are off"});
   if(g.opts.hearts){
     for(let i=0;i<HEART_MAX;i++)
-      hearts.append(el("span",{class:i<heartsLeft()?"heart":"hollow"},i<heartsLeft()?"♥":"♡"));
+      hearts.append(el("span",{class:i<hl?"heart":"hollow","aria-hidden":"true"},i<hl?"♥":"♡"));
+    if(hl<HEART_MAX&&heartETA()) hearts.append(el("span",{class:"slab","aria-hidden":"true"},"next "+heartETA()));
   }else hearts.append(el("span",{class:"stat dim"},"∞ practice"));
   bar.append(hearts);
   const goalPct=Math.min(100,Math.round(g.todayXp/Math.max(1,g.goal)*100));
   bar.append(el("div",{class:"ringwrap"},
-    el("span",{class:"stat dim"},`L${li.level}`),
+    el("span",{class:"stat dim"},`Level ${li.level}`),
     el("span",{class:"lvlbar",style:"width:64px"},el("i",{style:`width:${Math.round(li.into/li.span*100)}%`})),
-    el("span",{class:"stat dim",title:"Today's goal"},`${g.todayXp}/${g.goal}`),
+    el("span",{class:"stat dim",title:"Today's goal"},`Today ${g.todayXp}/${g.goal}`),
     el("span",{class:"lvlbar",style:"width:52px"},el("i",{style:`width:${goalPct}%;background:${goalPct>=100?"var(--teal)":"var(--gold)"}`}))));
   app.append(bar);
 }
 
 function drawToasts(){
   let host=$("#toasts");
-  if(!host){ host=el("div",{id:"toasts"}); document.body.appendChild(host); }
+  if(!host){ host=el("div",{id:"toasts",role:"status","aria-live":"polite"}); document.body.appendChild(host); }
   host.innerHTML="";
   if(!fx.length) return;
   fx.forEach(t=>host.append(el("div",{class:"toast "+(t.kind==="badge"?"badge-t":t.kind==="level"?"level-t":"")},t.text)));
@@ -2000,7 +2716,7 @@ function renderLesson(app){
     pr.append(el("span",{class:"lab"},mmd?"Practice · predict the verdict":"Practice · predict the output"));
     pr.append(el("p",{class:"note",style:"margin-top:4px"},mmd
       ?"Read the diagram source and decide whether Mermaid's parser accepts it, then reveal the verdict. All verdicts were captured from the real parser."
-      :"Read the code, decide what it prints, then reveal the answer. These are warm-ups — the graded exercise comes after."));
+      :"Read the code, decide what it prints, then reveal the answer. These are warm-ups; the graded exercise comes after."));
     data.practice.forEach((p)=>{
       const box=el("div",{class:"prob"});
       box.append(el("pre",{},p.code));
@@ -2019,42 +2735,169 @@ function renderLesson(app){
     c.append(pr);
   }
 
-  c.append(el("button",{class:"primary",onclick:newTask},"Give me an exercise on this"));
+  const lk=S.lang+"|"+lesson, wasRead=!!(S.lessonsRead&&S.lessonsRead[lk]);
+  c.append(el("button",{class:"ghost",style:"margin:0 0 10px"+(wasRead?";color:var(--teal);border-color:var(--teal)":""),onclick:(e)=>{
+    if(S.lessonsRead&&S.lessonsRead[lk]) return;
+    if(!S.lessonsRead) S.lessonsRead={};
+    S.lessonsRead[lk]=today();
+    // Pays once per lesson, and counts toward the reading quest.
+    bumpQuest("read",1); awardXP(XP.lesson,"lesson"); sfx("right"); buzz(10);
+    const b=e.currentTarget; b.textContent="Lesson read ✓"; b.style.color="var(--teal)"; b.style.borderColor="var(--teal)";
+    refreshStats(); drawToasts();
+  }},wasRead?"Lesson read ✓":`Mark lesson as read (+${XP.lesson} XP)`));
+  c.append(el("br"));
+  if(task) c.append(el("button",{class:"primary",onclick:()=>{
+    const n=$("#taskcard"); if(n&&n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"});
+  }},"Back to your exercise"));
+  else c.append(el("button",{class:"primary",onclick:newTask},"Give me an exercise on this"));
   app.append(c);
 }
 function renderTask(app){
   const c=el("div",{class:"card",id:"taskcard"});
   const chOfTask=task.book&&chapterById(task.book);
-  c.append(el("span",{class:"lab"},chOfTask?`Book exercise · Chapter ${chOfTask.n} · ${task.c}`:task.c),el("h2",{},task.t),el("p",{class:"brief"},task.b));
+  c.append(el("span",{class:"lab"},chOfTask?`Book exercise · Chapter ${chOfTask.n} · ${task.c}`:task._review?`Reviewing: ${task.c}`:task.c),el("h2",{},task.t),el("p",{class:"brief"},task.b));
   c.append(el("div",{style:"margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)"},
     el("span",{class:"lab"},task.o!=null?"Expected output · checked automatically":"Expected result · not auto-checkable"),
-    el("pre",{},task.o??"—")));
+    el("pre",{},task.o??"(no fixed output)")));
+  // Hints draw in place, so revealing one leaves the code box, the
+  // Playground and everything else on the page as it was.
   const hints=el("div",{style:"margin-top:14px"});
-  task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"TIER "+(i+1)),el("br"),h)));
-  if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;render();}},hintTier===0?"I'm stuck — nudge me":"Next hint"));
+  const drawHints=()=>{
+    hints.innerHTML="";
+    task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"HINT "+(i+1)+" OF "+task.h.length),el("br"),h)));
+    if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;drawHints();}},hintTier===0?"I'm stuck: nudge me":"Next hint"));
+  };
+  drawHints();
   c.append(hints);
+  const sol=S.solutions&&S.solutions[taskKey(task)];
+  if(sol){
+    const d=el("details",{class:"seclist",style:"margin-top:12px"},el("summary",{},"Your passing solution"),el("pre",{},sol));
+    c.append(d);
+  }
   const ta=el("textarea",{id:"code",spellcheck:"false",autocapitalize:"off",autocorrect:"off",placeholder:`Write your ${LANGS[S.lang].label} here…`});
-  ta.value = window._draft || "";
-  ta.addEventListener("input",e=>{window._draft=e.target.value;});
+  ta.value = draftFor(task);
+  // Editing after a run restarts the clock, so time spent fixing code counts.
+  ta.addEventListener("input",e=>{ saveDraft(e.target.value); if(!running) startTimer(); });
   ta.addEventListener("focus",()=>{if(!running&&!grade)startTimer();});
+  wireEditor(ta,S.lang,()=>{ if(!busy) submit(); });
   c.append(ta);
   c.append(el("button",{class:"primary",disabled:busy?"":null,onclick:submit},busy||(LANGS[S.lang].runs?"Run and grade":"Check and grade")));
+  // Python runs on the page itself, so a loop that never ends cannot be
+  // stopped from here. Say so before the run starts: the draft is saved, so
+  // reloading loses nothing.
+  if(busy&&S.lang==="python"&&pyodide) c.append(el("p",{class:"note",style:"margin-top:8px"},"If this never finishes, the code may be looping forever. Reload the app to stop it; your code is saved."));
   app.append(c);
 }
 
 function renderRun(app){
-  const pass=exec.ok&&task.o!=null&&norm(exec.output)===norm(task.o);
+  const pass=exec.ok&&task.o!=null&&sameOutput(exec.output,task.o);
   const cls=pass?"teal":"sig";
   const c=el("div",{class:"card thick",style:`border-color:var(--${pass?"teal":"sig"})`});
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Execution"),
     el("span",{class:cls,style:"font-size:13px;font-weight:500;letter-spacing:.06em"},
       !exec.ok?"ERROR":task.o==null?"RAN":pass?"PASS":"MISMATCH")));
-  if(!exec.ok){ c.append(el("span",{class:"lab",style:"margin-top:10px"},"Traceback"),el("pre",{class:"sig"},exec.error)); }
+  if(!exec.ok){
+    // Lead with where it broke: the line number and the line itself, then the
+    // error, with a button that selects that line in the editor.
+    const at=errorLine(exec.error,exec.code)||(exec.line&&exec.code!=null?{n:exec.line,src:String(exec.code).split("\n")[exec.line-1].trim()||"(blank line)"}:null);
+    if(at){
+      c.append(el("p",{class:"note diffnote"},`Line ${at.n} of your code raised it: `,el("code",{},at.src)));
+      c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>selectLine(at.n)},`Show line ${at.n} in the editor`));
+    }
+    const why=S.lang==="python"?explainError(exec.error):null;
+    if(why){
+      c.append(el("p",{class:"note",style:"margin-top:10px"},el("b",{},why[0]+": "),why[1]));
+      if(S.lang==="python"&&chapterById("ch05")) c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>{
+        openBook("ch05",1);
+        setTimeout(()=>showBackPill("Back to your exercise",()=>{ view="practice"; render();
+          setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }),80);
+      }},"How to read a traceback"));
+    }
+    c.append(el("span",{class:"lab",style:"margin-top:10px"},S.lang==="python"?"Traceback":"Error"),el("pre",{class:"sig"},exec.error));
+  }
+  if(exec.warnings) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Python warned (not graded)"),el("pre",{class:"gold"},exec.warnings));
   c.append(el("span",{class:"lab",style:"margin-top:10px"},"Your output"),el("pre",{},exec.output||"(nothing printed)"));
   if(task.o!=null&&!pass) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Expected"),el("pre",{class:"teal"},task.o));
+  if(exec.ok&&task.o!=null&&!pass){ const d=firstDiff(exec.output,task.o); if(d) c.append(d); }
   app.append(c);
 }
 
+// One sentence per common error, phrased as the mistake that usually causes
+// it. Never the fix for a particular exercise.
+const ERROR_NOTES={
+  NameError:"Python met a name it has never seen. Usually a typo, a variable used before the line that creates it, or a string missing its quotes.",
+  IndentationError:"The spaces at the start of a line do not match the block around it. Every line inside one block needs the same indent.",
+  TabError:"Tabs and spaces are mixed in the indentation. Use spaces only.",
+  SyntaxError:"Python could not read the line as code. Look for a missing colon, bracket or quote on that line or the one above it.",
+  TypeError:"An operation got a value of the wrong type, such as adding a number to a string, or calling a function with the wrong number of arguments.",
+  IndexError:"The code asked for a position past the end of a list or string. Positions start at 0, so the last one is len() minus 1.",
+  KeyError:"The code looked up a dictionary key that is not in it. Check the spelling and case of the key.",
+  ValueError:"The type was right but the value was not, such as int() on text that is not a whole number.",
+  ZeroDivisionError:"The code divided by zero. Find where the divisor became 0.",
+  AttributeError:"The value has no method or attribute by that name. Check its type and the spelling.",
+  UnboundLocalError:"A function assigns to a name, which makes it local, then reads it before that assignment runs.",
+  ModuleNotFoundError:"That module is not available here. Check the spelling; some desktop libraries cannot run in this app.",
+};
+function explainError(err){
+  const last=String(err||"").trim().split("\n").pop()||"";
+  const m=last.match(/^(\w+(?:Error|Exception))\b/);
+  return m&&ERROR_NOTES[m[1]]?[m[1],ERROR_NOTES[m[1]]]:null;
+}
+// Python tracebacks name the failing line as  File "<exec>", line N.
+// Returns {n, src} for the last such line that exists in the code, else null.
+function errorLine(err,code){
+  const ms=[...String(err||"").matchAll(/File "<exec>", line (\d+)/g)];
+  if(!ms.length||code==null) return null;
+  const n=+ms[ms.length-1][1], lines=String(code).split("\n");
+  if(n<1||n>lines.length) return null;
+  return {n,src:lines[n-1].trim()||"(blank line)"};
+}
+function selectLine(n){
+  const ta=$("#code"); if(!ta) return;
+  const lines=ta.value.split("\n"); if(n>lines.length) return;
+  const start=lines.slice(0,n-1).reduce((a,l)=>a+l.length+1,0);
+  ta.focus(); ta.setSelectionRange(start,start+lines[n-1].length);
+  if(ta.scrollIntoView) ta.scrollIntoView({behavior:scrollMode(),block:"center"});
+}
+const plural=(n,word)=>`${n} ${word}${n===1?"":"s"}`;
+// Smooth scrolling unless the device asks for reduced motion.
+function scrollMode(){
+  try{ return window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"; }
+  catch(e){ return "smooth"; }
+}
+// Names the first line where the output and the expected text part ways,
+// compared the way the grader does: trailing spaces and end blank lines ignored.
+// Returns an element (values in monospace, so 0 and o stay distinct) or null.
+function firstDiff(got,want){
+  const lines=t=>{ const x=lines4grade(t); return x?x.split("\n"):[]; };
+  const a=lines(got), b=lines(want), code=t=>el("code",{style:"white-space:pre"},t);
+  for(let i=0;i<Math.max(a.length,b.length);i++){
+    if(a[i]===b[i]) continue;
+    const p=el("p",{class:"note diffnote"});
+    if(a[i]!==undefined&&b[i]!==undefined&&a[i].replace(/\s+/g," ").trim()===b[i].replace(/\s+/g," ").trim()){
+      p.append(`Line ${i+1} has the right text with different spacing. You printed `,code(a[i]),` where the expected line is `,code(b[i]));
+      return p;
+    }
+    if(a[i]===undefined) p.append(`Line ${i+1} is missing. Expected `,code(b[i]));
+    else if(b[i]===undefined) p.append(`Line ${i+1} is extra: `,code(a[i]),` The expected output ends after line ${b.length}.`);
+    else p.append(`First difference is line ${i+1}. You printed `,code(a[i]),` where the expected line is `,code(b[i]));
+    return p;
+  }
+  return null;
+}
+// What comes after a pass: the next exercise in the same chapter, the next
+// chapter after the last one, or the next ladder drill.
+function nextStep(){
+  if(task.book){
+    const ch=chapterById(task.book); if(!ch) return null;
+    const i=ch.exercises.findIndex(x=>x.t===task.t);
+    if(i>=0&&i+1<ch.exercises.length) return {label:`Exercise ${i+2} of ${ch.exercises.length}`,go:()=>startBookExercise(task.book,i+1)};
+    const order=(bookFor(bookLangOf(task.book))||{order:[]}).order, j=order.indexOf(task.book);
+    if(j>=0&&j+1<order.length&&chapterById(order[j+1])) return {label:"Next chapter",go:()=>{ task=null; exec=null; grade=null; openBook(order[j+1],0); }};
+    return null;
+  }
+  return {label:"Next exercise",go:newTask};
+}
 function renderGrade(app){
   const c=el("div",{class:"card thick",id:"gradecard"});
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Graded"),
@@ -2070,6 +2913,19 @@ function renderGrade(app){
       pips, el("p",{class:"note"},grade.notes[k])));
   });
   c.append(el("p",{class:"verdict"},grade.verdict));
+  // A worked solution, offered only after two real failed runs of a drill.
+  // Passing after seeing it pays no XP and does not clear the concept.
+  const sol=task&&!task.book&&window.DRILL_SOLUTIONS&&window.DRILL_SOLUTIONS[S.lang+"|"+task.t];
+  if(sol&&failRuns>=2&&!(grade.mastered&&grade.scores.correctness>=4)){
+    if(!showSol) c.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:()=>{ showSol=true; task._sawSolution=true; render();
+      setTimeout(()=>{const n=$("#solbox"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }},"See a worked solution"));
+    else c.append(el("div",{id:"solbox",style:"margin-top:14px"},el("span",{class:"lab"},"One worked solution"),el("pre",{},sol),
+      el("p",{class:"note",style:"margin-top:6px"},"Type it out yourself rather than pasting, and change something to check you follow it. A pass after viewing this earns no XP and does not clear the concept.")));
+  }
+  if(task&&grade.mastered&&grade.scores.correctness>=4){
+    const step=nextStep();
+    if(step) c.append(el("button",{class:"primary",style:"margin-top:14px",onclick:step.go},step.label));
+  }
 
   // A wrong book exercise points back at the reading it came from.
   // Only when execution proved it wrong — a queued/static grade proves nothing.
@@ -2081,12 +2937,31 @@ function renderGrade(app){
       const where=si!=null?`Chapter ${bch.n}, "${bch.sections[si].t}"`:`Chapter ${bch.n}: ${bch.title}`;
       c.append(el("div",{class:"hint",style:"margin-top:16px"},
         el("b",{},"WHERE TO LOOK"),el("br"),
-        (task.fb?task.fb+" ":"")+`This exercise comes from ${where} in ${meta.title||"the book"} — that reading covers exactly this. Reread it, then try again.`));
-      c.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>openBook(task.book,si!=null?si:undefined)},
+        (task.fb?task.fb+" ":"")+`This exercise comes from ${where} in ${meta.title||"the book"}. That reading covers exactly this. Reread it, then try again.`));
+      c.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{
+        openBook(task.book,si!=null?si:undefined);
+        // The task, draft and grade stay in memory; the pill returns to them.
+        setTimeout(()=>showBackPill("Back to your exercise",()=>{
+          view="practice"; render();
+          setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
+        }),80);
+      }},
         si!=null?`Reread "${bch.sections[si].t}"`:"Reread the chapter"));
     }
   }
+  // A wrong ladder drill points at the lesson for its concept. The draft and
+  // the task stay put; the lesson opens above them.
+  else if(task&&!task.book&&exec&&grade.scores.correctness<4&&LESSONS[S.lang]&&LESSONS[S.lang][task.c]){
+    c.append(el("div",{class:"hint",style:"margin-top:16px"},
+      el("b",{},"WHERE TO LOOK"),el("br"),
+      `This drill practises ${task.c}. The ${task.c} lesson's reading and common mistakes cover it. Read them, then come back to your code.`));
+    c.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>openLessonFor(task.c)},`Open the ${task.c} lesson`));
+  }
   app.append(c);
+}
+function openLessonFor(concept){
+  lesson=concept; render();
+  setTimeout(()=>{const n=$("#lessoncard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
 
 function renderBook(app){
@@ -2108,8 +2983,20 @@ function renderBook(app){
     el("p",{class:"note"},`${META.author} · ${META.edition}. ${META.credit}`),
     el("div",{class:"meta",style:"margin-top:10px"},`${doneCount} / ${loaded.length} chapters complete`),
     el("div",{class:"bar",style:"margin-top:6px"},el("i",{style:`width:${Math.round(doneCount/loaded.length*100)}%;background:var(--teal)`})),
-    el("div",{style:"margin-top:10px"},el("a",{href:META.url,target:"_blank",rel:"noopener",style:"color:var(--teal);font-size:14px"},"Read the original online →")));
+    el("div",{style:"margin-top:10px"},el("a",{class:"extlink",href:META.url,target:"_blank",rel:"noopener",style:"font-size:14px"},"Read the original online →")));
   app.append(head);
+
+  // Search across both books: prose, notes, code and questions.
+  const sc=el("div",{class:"card"});
+  const q=el("input",{type:"search",placeholder:"Search both books",autocapitalize:"off",autocorrect:"off",spellcheck:"false","aria-label":"Search both books",
+    style:"width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);font-family:var(--sans)"});
+  const res=el("div",{"aria-live":"polite"});
+  q.value=bookQuery;
+  const run=()=>{ bookQuery=q.value; res.innerHTML=""; drawSearch(res,bookQuery); };
+  q.addEventListener("input",()=>{ clearTimeout(q._t); q._t=setTimeout(run,250); });
+  sc.append(el("span",{class:"lab",style:"margin-bottom:8px"},"Search"),q,res);
+  if(bookQuery) drawSearch(res,bookQuery);
+  app.append(sc);
 
   // The path. Chapters stay unlocked (the owner asked for that) — progression is
   // shown rather than enforced, and the next unfinished chapter pulses.
@@ -2131,53 +3018,109 @@ function renderBook(app){
     const qsc=quizScore(id);
     const info=el("div",{class:"stepinfo"},
       el("div",{class:"t"},ch.title),
-      el("div",{class:"m"},done?"Complete · tap to revisit":`${readN}/${total} sections · ${exN}/${exT} exercises`+(qsc.marked?` · ${qsc.right}/${ch.questions.length} questions`:"")));
+      el("div",{class:"m"},(done?"Complete · tap to revisit":`${readN}/${total} sections · ${exN}/${exT} exercises`+(qsc.marked?` · ${qsc.right}/${ch.questions.length} questions`:""))
+        +(qsc.missed?` · ${qsc.missed} to revisit`:"")+(!done&&chMinutesLeft(id)?` · about ${chMinutesLeft(id)} min left`:"")));
     path.append(el("div",{class:"step"+(i%2?" right":"")},knob,info));
   });
   wrap.append(path);
   app.append(wrap);
 }
 
+// After jumping from a question or a failed exercise to the section that
+// answers it, a pill takes you back. It removes itself once used, and when
+// you leave the chapter (render() checks data-ch).
+function showBackPill(label,onBack){
+  const old=$("#backq"); if(old) old.remove();
+  const b=el("button",{id:"backq",class:"backq",onclick:()=>{ b.remove(); onBack(); }},label);
+  b.dataset.ch=bookCh||"";
+  document.body.append(b);
+}
+function showBackTo(qi){
+  showBackPill(`Back to question ${qi+1}`,()=>{
+    const q=$("#bq"+qi); if(q&&q.scrollIntoView) q.scrollIntoView({behavior:scrollMode(),block:"center"});
+  });
+}
+// Chapters whose libraries run only on desktop Python (disclosed in each).
+const DESKTOP_ONLY=["ch13","ch14","ch15","ch17","ch19","ch20","ch21","ch22","ch23","ch24","r22"];
+function runInTry(code){
+  const box=document.querySelector("#btry textarea.runbox"), btn=document.querySelector("#btry button");
+  if(!box||!btn) return;
+  box.value=code;
+  try{ box.dispatchEvent(new Event("input")); }catch(e){}
+  const t=document.getElementById("btry"); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:scrollMode(),block:"start"});
+  btn.click();
+}
 function renderChapter(app,chId,ch){
   const c=el("div",{class:"card",id:"bookcard"});
   c.append(el("button",{class:"ghost",style:"margin-bottom:16px",onclick:()=>{bookCh=null;render();}},"← All chapters"));
   c.append(el("span",{class:"lab"},"Chapter "+ch.n+" · "+((bookFor(bookLangOf(chId))||{meta:{}}).meta.title||"")),el("h2",{},ch.title));
   if(window.getSelection) c.append(el("div",{class:"meta",style:"margin:-2px 0 2px"},"Select any text to highlight it · tap a highlight to remove"));
-  c.append(el("div",{style:"margin:8px 0 2px"},el("a",{href:ch.src,target:"_blank",rel:"noopener",style:"color:var(--teal);font-size:13px"},"Read the original chapter →")));
+  c.append(el("div",{style:"margin:8px 0 2px"},el("a",{class:"extlink",href:ch.src,target:"_blank",rel:"noopener",style:"font-size:13px"},"Read the original chapter →")));
+  // Jump links: on a phone the questions sit below 6-9 sections of reading.
+  const jump=el("div",{class:"jumprow",role:"navigation","aria-label":"Jump within this chapter"});
+  [["bqs","Questions"],["bxs","Exercises"],["btry","Try it"]].forEach(([id,label])=>
+    jump.append(el("button",{class:"ghost",onclick:()=>{const n=$("#"+id); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});}},label)));
+  c.append(jump);
 
   const r=chRead(chId);
+  const left=chMinutesLeft(chId);
+  const list=el("details",{class:"seclist"},el("summary",{},`Sections (${ch.sections.length})`+(left?` · about ${left} min of reading left`:" · all read")));
+  ch.sections.forEach((sec,si)=>list.append(el("button",{class:"ghost",id:"bsl"+si,"data-t":sec.t,onclick:()=>{
+    const n=$("#bsec"+si); if(n&&n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"}); }},(r[si]?"✓ ":"")+sec.t)));
+  c.append(list);
   ch.sections.forEach((sec,si)=>{
     const s=el("div",{id:"bsec"+si,style:"margin-top:24px;padding-top:18px;border-top:1px solid var(--rule)"});
-    s.append(el("div",{style:"font-size:17px;font-weight:500;margin-bottom:10px"},sec.t));
+    s.append(el("div",{style:"font-size:17px;font-weight:500;margin-bottom:10px"},sec.t,el("span",{class:"secmin"},`about ${secMinutes(sec)} min`)));
     sec.body.forEach((blk,bi)=>{
       const k=blk[0], v=blk[1];
       if(k==="p") s.append(hlElK("p","read","book|"+chId+"|s"+si+"|b"+bi,v));
-      else if(k==="code") s.append(el("pre",{style:"margin-bottom:13px"},v));
+      else if(k==="code"){
+        s.append(el("pre",{style:"margin-bottom:13px"},v));
+        // One tap runs an example in the Try it box below. Only on blocks
+        // that look like code: not right after another code block (that is
+        // its output), not a >>> transcript, not in desktop-only chapters.
+        const prev=sec.body[bi-1];
+        if(!(prev&&prev[0]==="code")&&!/^\s*>>>/.test(v)&&!DESKTOP_ONLY.includes(chId))
+          s.append(el("button",{class:"ghost",style:"margin:-6px 0 13px","aria-label":"Run this example in Try it",onclick:()=>runInTry(v)},"Run in Try it ▸"));
+      }
       else if(k==="note") s.append(hlElK("div","hint","book|"+chId+"|s"+si+"|b"+bi,v));
     });
     const isRead=!!r[si];
-    s.append(el("button",{class:"ghost",style:"margin-top:8px"+(isRead?";color:var(--teal);border-color:var(--teal)":""),
+    s.append(el("button",{class:"ghost",id:"bread"+si,style:"margin-top:8px"+(isRead?";color:var(--teal);border-color:var(--teal)":""),
       onclick:()=>markRead(chId,si)},isRead?"Read ✓":"Mark section as read"));
     c.append(s);
   });
 
+  const jumpToSection=(qi,si)=>{
+    const n=$("#bsec"+si); if(!n) return;
+    if(n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"});
+    n.classList.remove("secflash"); void n.offsetWidth; n.classList.add("secflash");
+    showBackTo(qi);
+  };
   if(ch.questions&&ch.questions.length){
-    const qs=el("div",{style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
+    const qs=el("div",{id:"bqs",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
     const scoreEl=el("span",{class:"meta",style:"font-size:12px"});
     const paintScore=()=>{
       const sc=quizScore(chId);
-      scoreEl.textContent=sc.marked?`${sc.right} right · ${sc.marked}/${ch.questions.length} checked`:"";
+      const written=Object.values((S.book&&S.book.ans&&S.book.ans[chId])||{}).filter(t=>String(t).trim()).length;
+      scoreEl.textContent=[written?`${written} written`:"",sc.marked?`${sc.right} right · ${sc.marked}/${ch.questions.length} checked`:""].filter(Boolean).join(" · ");
     };
     qs.append(el("div",{class:"row"},el("span",{class:"lab"},"Practice questions"),scoreEl));
     paintScore();
-    qs.append(el("p",{class:"note",style:"margin-top:4px"},"Write your answer in your own words, reveal to compare, then mark yourself honestly — marks feed the chapter meter, nothing else."));
+    qs.append(el("p",{class:"note",style:"margin-top:4px"},"Write your answer in your own words, reveal to compare, then mark yourself honestly. Marks feed the chapter meter, nothing else."));
     ch.questions.forEach((item,qi)=>{
-      const box=el("div",{class:"prob"});
+      const box=el("div",{class:"prob",id:"bq"+qi});
       box.append(hlElK("p","read","book|"+chId+"|q"+qi,item.q));
-      const ta=el("textarea",{class:"qans",placeholder:"Write your answer here…"});
+      const ta=el("textarea",{class:"qans",placeholder:"Write your answer here…",autocapitalize:"sentences",
+        "aria-label":`Your answer to question ${qi+1}`});
       ta.value=(S.book&&S.book.ans&&S.book.ans[chId]&&S.book.ans[chId][qi])||"";
-      ta.addEventListener("change",()=>saveAns(chId,qi,ta.value));
-      box.append(ta);
+      const saved=el("span",{class:"meta qsaved","aria-live":"polite"},ta.value.trim()?"Saved":"");
+      const save=()=>{ saveAns(chId,qi,ta.value); delete ansPending[chId+"|"+qi]; saved.textContent=ta.value.trim()?"Saved":""; paintScore(); };
+      // Save while typing (debounced), not only on blur: a phone can drop the
+      // page when you switch apps before the box ever loses focus.
+      ta.addEventListener("input",()=>{ saved.textContent=""; ansPending[chId+"|"+qi]=save; clearTimeout(ta._t); ta._t=setTimeout(save,700); });
+      ta.addEventListener("change",save);
+      box.append(ta,saved);
       const ans=el("div",{style:"display:none;margin-top:8px"});
       ans.append(el("span",{class:"lab"},"Book answer"),el("p",{class:"why"},item.a));
       // self-check: compare, then say so. Self-marks pay no XP — only executed
@@ -2192,16 +3135,28 @@ function renderChapter(app,chId,ch){
       };
       gotB.addEventListener("click",()=>{markQuiz(chId,qi,true);paintMarks();});
       missB.addEventListener("click",()=>{markQuiz(chId,qi,false);paintMarks();});
-      const mrow=el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:10px"},
+      const mrow=el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap"},
         el("span",{class:"lab",style:"display:inline"},"Did you have it?"),gotB,missB);
       ans.append(mrow);
-      paintMarks();
-      const btn=el("button",{class:"ghost",style:"margin-top:8px"},"Reveal answer");
+      // A missed question names the section that answers it and jumps there.
+      const sTitle=(typeof item.sec==="number"&&ch.sections[item.sec])?ch.sections[item.sec].t:null;
+      const look=el("div",{class:"qlook",style:"display:none;margin-top:12px"});
+      if(sTitle){
+        look.append(el("div",{class:"hint",style:"margin-bottom:0"},el("b",{},"WHERE TO LOOK"),el("br"),
+          `Chapter ${ch.n}, "${sTitle}" answers this one.`));
+        look.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>jumpToSection(qi,item.sec)},`Reread "${sTitle}"`));
+      }
+      const paintLook=()=>{look.style.display=(sTitle&&quizState(chId,qi)===false)?"block":"none";};
+      missB.addEventListener("click",paintLook); gotB.addEventListener("click",paintLook);
+      ans.append(look);
+      paintMarks(); paintLook();
+      const btn=el("button",{class:"ghost",style:"margin-top:8px","aria-expanded":"false"},"Reveal answer");
       btn.addEventListener("click",()=>{
         saveAns(chId,qi,ta.value);
         const shown=ans.style.display!=="none";
         ans.style.display=shown?"none":"block";
         btn.textContent=shown?"Reveal answer":"Hide answer";
+        btn.setAttribute("aria-expanded",shown?"false":"true");
       });
       box.append(btn,ans);
       qs.append(box);
@@ -2211,7 +3166,7 @@ function renderChapter(app,chId,ch){
 
   if(ch.exercises&&ch.exercises.length){
     const done=bookExDone(chId);
-    const xs=el("div",{style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
+    const xs=el("div",{id:"bxs",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
     xs.append(el("span",{class:"lab"},"Graded exercises"));
     xs.append(el("p",{class:"note",style:"margin-top:4px"},"These run your code for real. Pass them all to complete the chapter."));
     ch.exercises.forEach((ex,xi)=>{
@@ -2229,16 +3184,84 @@ function renderChapter(app,chId,ch){
   }
 
   const tryLang=bookLangOf(chId);
-  const tr=el("div",{style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
+  const tr=el("div",{id:"btry",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
   tr.append(el("span",{class:"lab"},"Try it yourself"));
   tr.append(el("p",{class:"note",style:"margin-top:4px"},
-    `Scratch space — run any ${LANGS[tryLang].label} here while you work through the chapter. Nothing is graded and nothing is saved.`));
-  tr.append(runnerEl(tryLang,{pkgs:ch.pkgs}));
+    `Scratch space: run any ${LANGS[tryLang].label} here while you work through the chapter. Nothing is graded and nothing is saved.`));
+  tr.append(runnerEl(tryLang,{pkgs:ch.pkgs,key:"try|"+chId}));
   c.append(tr);
+
+  // Way on at the end of a long chapter: previous and next chapter.
+  const order=(bookFor(bookLangOf(chId))||{order:[]}).order, oi=order.indexOf(chId);
+  const prevId=oi>0?order[oi-1]:null, nextId=oi>=0&&oi+1<order.length?order[oi+1]:null;
+  const nav=el("div",{class:"chnav",role:"navigation","aria-label":"Chapters"});
+  if(prevId&&chapterById(prevId)) nav.append(el("button",{class:"ghost",onclick:()=>openBook(prevId,0)},`← Chapter ${chapterById(prevId).n}`));
+  if(nextId&&chapterById(nextId)) nav.append(el("button",{class:"primary",onclick:()=>openBook(nextId,0)},`Chapter ${chapterById(nextId).n}: ${chapterById(nextId).title} →`));
+  nav.append(el("button",{class:"ghost",onclick:()=>{bookCh=null;render(); if(window.scrollTo) window.scrollTo(0,0);}},"All chapters"));
+  c.append(nav);
 
   app.append(c);
 }
 
+let bookQuery="";
+// Plain substring search, case-insensitive, over every loaded chapter of
+// both books. Returns at most 40 hits, in book order.
+function searchBooks(query){
+  const needle=String(query||"").trim().toLowerCase(); if(needle.length<2) return [];
+  const hits=[];
+  for(const lang of ["python","r"]){
+    const bk=bookFor(lang); if(!bk) continue; const chs=bk.chapters();
+    for(const id of bk.order){
+      const ch=chs[id]; if(!ch) continue;
+      ch.sections.forEach((sec,si)=>{
+        const inTitle=sec.t.toLowerCase().includes(needle);
+        let text=inTitle?sec.t:null;
+        if(!text) for(const [,v] of sec.body){ if(String(v).toLowerCase().includes(needle)){ text=String(v); break; } }
+        if(text) hits.push({chId:id,ch,lang,si,where:sec.t,text});
+      });
+      ch.questions.forEach((it,qi)=>{ if(it.q.toLowerCase().includes(needle)) hits.push({chId:id,ch,lang,si:typeof it.sec==="number"?it.sec:null,qi,where:`Question ${qi+1}`,text:it.q}); });
+      if(hits.length>=40) return hits.slice(0,40);
+    }
+  }
+  return hits;
+}
+function snippet(text,needle){
+  const t=String(text).replace(/\s+/g," "), i=t.toLowerCase().indexOf(needle);
+  if(i<0) return [t.slice(0,120)];
+  const a=Math.max(0,i-50), b=Math.min(t.length,i+needle.length+70);
+  return [(a?"…":"")+t.slice(a,i), el("mark",{},t.slice(i,i+needle.length)), t.slice(i+needle.length,b)+(b<t.length?"…":"")];
+}
+function drawSearch(box,query){
+  const needle=String(query||"").trim().toLowerCase();
+  if(needle.length<2){ if(needle) box.append(el("p",{class:"note",style:"margin-top:8px"},"Type at least two letters.")); return; }
+  const hits=searchBooks(needle);
+  box.append(el("p",{class:"meta",style:"margin-top:10px"},hits.length?`${hits.length>=40?"First 40":hits.length} match${hits.length===1?"":"es"}`:"No matches in either book."));
+  hits.forEach(h=>{
+    const bookName=h.lang==="r"?"R for Data Science":"Automate the Boring Stuff";
+    box.append(el("button",{class:"ghost",style:"display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px",onclick:()=>{
+      openBook(h.chId,h.qi!=null?undefined:h.si);
+      if(h.qi!=null) setTimeout(()=>{ const n=$("#bq"+h.qi); if(n&&n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"}); },120);
+    }},
+      el("div",{class:"meta"},`${bookName} · Chapter ${h.ch.n} · ${h.where}`),
+      el("div",{style:"font-size:14px;margin-top:4px;line-height:1.45"},...snippet(h.text,needle))));
+  });
+}
+function missedQuestions(){
+  const out=[], quiz=(S.book&&S.book.quiz)||{};
+  ["python","r"].forEach(lang=>{
+    const bk=bookFor(lang); if(!bk) return;
+    const chs=bk.chapters();
+    bk.order.forEach(id=>{
+      const ch=chs[id], marks=quiz[id]; if(!ch||!marks) return;
+      ch.questions.forEach((item,qi)=>{
+        if(marks[qi]===false) out.push({chId:id,ch,qi,q:item.q,a:item.a,
+          sec:(typeof item.sec==="number"&&ch.sections[item.sec])?item.sec:null,
+          book:lang==="r"?"R for Data Science":"Automate the Boring Stuff"});
+      });
+    });
+  });
+  return out;
+}
 function renderLedger(app,solid,shaky){
   const g=S.game, li=levelInfo(g.xp);
   // Level + daily goal
@@ -2250,8 +3273,9 @@ function renderLedger(app,solid,shaky){
     el("span",{class:"meta"},`${g.todayXp} / ${g.goal} XP`)));
   top.append(el("div",{class:"bar",style:"margin-top:6px"},el("i",{style:`width:${Math.min(100,Math.round(g.todayXp/Math.max(1,g.goal)*100))}%`})));
   const goalRow=el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"});
-  [20,50,100].forEach(v=>goalRow.append(el("button",{class:"ghost",style:g.goal===v?"border-color:var(--teal);color:var(--teal)":"",
-    onclick:()=>{S.game.goal=v;persist();render();}},v+" XP/day")));
+  [20,50,100].forEach(v=>goalRow.append(el("button",{class:"ghost"+(g.goal===v?" picked":""),style:g.goal===v?"border-color:var(--teal);color:var(--teal)":"",
+    "aria-pressed":g.goal===v?"true":"false",
+    onclick:()=>{S.game.goal=v;persist();render();}},(g.goal===v?"✓ ":"")+v+" XP/day")));
   top.append(goalRow);
   app.append(top);
 
@@ -2260,7 +3284,8 @@ function renderLedger(app,solid,shaky){
   (g.quests.items||[]).forEach(item=>{
     const pct=Math.min(100,Math.round(item.have/item.need*100));
     q.append(el("div",{class:"quest"+(item.done?" qdone":"")},
-      el("span",{style:"width:15px"},item.done?"✓":"·"),
+      el("span",{class:"qring","aria-hidden":"true"},item.done?"✓":""),
+      el("span",{class:"sr"},item.done?"Done: ":"Not done: "),
       el("span",{style:"flex:1;font-size:14px"},item.label),
       el("span",{class:"qbar",style:"max-width:74px"},el("i",{style:`width:${pct}%`})),
       el("span",{class:"meta",style:"width:44px;text-align:right"},`${Math.min(item.have,item.need)}/${item.need}`)));
@@ -2269,15 +3294,46 @@ function renderLedger(app,solid,shaky){
   app.append(q);
 
   // Weekly XP — your own history, not a leaderboard against strangers.
+  // Questions you marked "Missed it", across both books, each one link away
+  // from the section that answers it. Self-marks earn nothing; this is a
+  // review list, not a score.
+  const missed=missedQuestions();
+  if(missed.length){
+    const rv=el("div",{class:"card"});
+    rv.append(el("div",{class:"row"},el("span",{class:"lab"},"Questions to revisit"),
+      el("span",{class:"meta"},`${missed.length} marked missed`)));
+    missed.slice(0,8).forEach(m=>{
+      const row=el("div",{class:"quest",style:"flex-direction:column;align-items:stretch;gap:6px"});
+      row.append(el("div",{class:"meta"},`${m.book} · Chapter ${m.ch.n} · Question ${m.qi+1}`),
+        el("div",{class:"note",style:"color:var(--ink);font-size:15px"},m.q.length>140?m.q.slice(0,137)+"…":m.q));
+      const go=()=>{ openBook(m.chId,m.sec!=null?m.sec:undefined); setTimeout(()=>showBackTo(m.qi),80); };
+      // Re-ask it here: answer in your head, reveal, and mark it again.
+      const ans=el("div",{style:"display:none"},el("span",{class:"lab"},"Book answer"),el("p",{class:"why"},m.a||""));
+      const rev=el("button",{class:"ghost","aria-expanded":"false"},"Reveal answer");
+      rev.addEventListener("click",()=>{ const open=ans.style.display==="none"; ans.style.display=open?"block":"none"; rev.textContent=open?"Hide answer":"Reveal answer"; rev.setAttribute("aria-expanded",open?"true":"false"); });
+      const got=el("button",{class:"ghost"},"I have it now");
+      got.addEventListener("click",()=>{ markQuiz(m.chId,m.qi,true); row.remove();
+        const left=missedQuestions().length; const c=rv.querySelector(".meta"); if(c) c.textContent=`${left} marked missed`;
+        toast("info","Cleared from your revisit list"); drawToasts(); });
+      ans.append(got);
+      row.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},rev,
+        el("button",{class:"ghost",onclick:go},m.sec!=null?`Reread "${m.ch.sections[m.sec].t}"`:"Open the chapter")),ans);
+      rv.append(row);
+    });
+    if(missed.length>8) rv.append(el("p",{class:"meta",style:"margin-top:8px"},`and ${missed.length-8} more, in book order`));
+    app.append(rv);
+  }
+
   const wkCard=el("div",{class:"card"},el("span",{class:"lab"},"Last 7 days"));
-  const days=[]; for(let i=6;i>=0;i--){ const d=new Date(Date.now()-i*864e5).toISOString().slice(0,10); days.push([d,(g.hist||{})[d]||0]); }
+  const days=[]; for(let i=6;i>=0;i--){ const n=new Date(); const d=ymd(new Date(n.getFullYear(),n.getMonth(),n.getDate()-i)); days.push([d,(g.hist||{})[d]||0]); }
   const peak=Math.max(10,...days.map(d=>d[1]));
   const wk=el("div",{class:"wk"});
-  days.forEach(([d,v])=>wk.append(el("div",{title:`${d}: ${v} XP`},
-    el("i",{style:`height:${Math.round(v/peak*100)}%;background:${v>=g.goal?"var(--teal)":"var(--gold)"}`}),
+  days.forEach(([d,v])=>wk.append(el("div",{title:`${d}: ${v} XP`,role:"img","aria-label":`${d}: ${v} XP`},
+    // An empty day is a grey stub, not a short gold bar that reads as some XP.
+    el("i",{style:`height:${Math.round(v/peak*100)}%;background:${v<=0?"var(--rule)":v>=g.goal?"var(--teal)":"var(--gold)"}`}),
     el("span",{},d.slice(8)))));
   wkCard.append(wk);
-  wkCard.append(el("p",{class:"note",style:"margin-top:8px"},`Best streak ${Math.max(S.streak.count||0,0)} days · best run of correct answers ${g.bestCombo||0}.`));
+  wkCard.append(el("p",{class:"note",style:"margin-top:8px"},`Best streak ${plural(bestStreak(),"day")} · best run of correct answers ${g.bestCombo||0}.`));
   app.append(wkCard);
 
   // Badges
@@ -2297,28 +3353,39 @@ function renderLedger(app,solid,shaky){
     st.append(el("div",{class:"row",style:"margin-top:10px"},
       el("span",{style:"font-size:14.5px"},label),
       el("button",{class:"ghost",style:on?"border-color:var(--teal);color:var(--teal)":"",
-        onclick:()=>{S.game.opts[key]=!on; if(key==="hearts"&&!S.game.opts[key]) S.game.hearts=HEART_MAX; persist(); render();}},on?"On":"Off")));
+        onclick:()=>{S.game.opts[key]=!on; persist(); render();}},on?"On":"Off")));
     if(note) st.append(el("p",{class:"note",style:"margin:4px 0 0"},note));
   };
   st.append(el("div",{class:"row",style:"margin-top:10px"},
     el("span",{style:"font-size:14.5px"},"Theme"),
     el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},
-      [["light","Light"],["dark","Dark"],["system","System"]].map(([v,label])=>
-        el("button",{class:"ghost",style:(S.theme||"light")===v?"border-color:var(--teal);color:var(--teal)":"",
-          onclick:()=>setTheme(v)},label)))));
+      [["light","Light"],["dark","Dark"],["system","System"]].map(([v,label])=>{ const on=(S.theme||"light")===v;
+        return el("button",{class:"ghost"+(on?" picked":""),style:on?"border-color:var(--teal);color:var(--teal)":"","aria-pressed":on?"true":"false",
+          onclick:()=>setTheme(v)},(on?"✓ ":"")+label); }))));
+  const ts=(S.game.opts&&S.game.opts.text)||"m";
+  st.append(el("div",{class:"row",style:"margin-top:10px"},
+    el("span",{style:"font-size:14.5px"},"Reading text"),
+    el("div",{style:"display:flex;gap:6px;flex-wrap:wrap"},
+      [["s","Small"],["m","Default"],["l","Large"]].map(([v,label])=>{ const on=ts===v;
+        return el("button",{class:"ghost"+(on?" picked":""),style:on?"border-color:var(--teal);color:var(--teal)":"","aria-pressed":on?"true":"false",
+          onclick:()=>{S.game.opts.text=v;persist();applyTextSize();render();}},(on?"✓ ":"")+label); }))));
   st.append(el("p",{class:"note",style:"margin:4px 0 0"},
-    "System follows your device. Light and Dark ignore it — pick one of those if your device darkens pages on its own."));
-  row("Hearts","hearts","Wrong answers cost a heart. Off means unlimited attempts — reading is never blocked either way.");
+    "System follows your device. Light and Dark ignore it, so pick one of those if your device darkens pages on its own."));
+  row("Hearts","hearts","Wrong answers cost a heart. Off means unlimited attempts. Reading is never blocked either way.");
   row("Sound and vibration","sound");
   row("Celebration animation","motion");
   app.append(st);
 
   const lad=el("div",{class:"card"},el("span",{class:"lab"},LANGS[S.lang].label+" ladder"));
+  const due=staleConcepts(S.lang);
   LADDER[S.lang].forEach(c=>{
     const done=solid.includes(c),weak=shaky.includes(c);
+    const hasLesson=!!(LESSONS[S.lang]&&LESSONS[S.lang][c]);
+    const read=!!(S.lessonsRead&&S.lessonsRead[S.lang+"|"+c]);
     lad.append(el("div",{class:"lad"},
       el("span",{class:done?"teal":weak?"sig":"",style:"width:16px"},done?"✓":weak?"!":"·"),
-      el("span",{style:done?"":"color:var(--soft)"},c)));
+      el("span",{style:"flex:1;"+(done?"":"color:var(--soft)")},c+(read?" · lesson read":"")+(due.includes(c)?" · due for review":"")),
+      hasLesson?el("button",{class:"ghost",style:"padding:6px 12px","aria-label":`Open the ${c} lesson`,onclick:()=>{ view="practice"; task=task&&task._lang===S.lang?task:null; openLessonFor(c); }},"Lesson"):null));
   });
   app.append(lad);
   const ses=el("div",{class:"card"},el("span",{class:"lab"},"Sessions"));
@@ -2332,10 +3399,20 @@ function renderLedger(app,solid,shaky){
   app.append(ses);
 }
 
-window.addEventListener("online",render);
-window.addEventListener("offline",render);
+// A connection change only touches the status line, so the field you are
+// typing in keeps its focus, cursor and keyboard. A full redraw waits until
+// no field has focus. Back online with queued answers, grade them.
+function softRefresh(){
+  const a=document.activeElement;
+  const typing=a&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT");
+  if(!typing){ render(); return; }
+  const m=$("header .meta");
+  if(m) m.textContent=`${S.sessions.reduce((x,s)=>x+s.mins,0)} MIN · ${online()?"ONLINE":"OFFLINE"}`;
+}
+window.addEventListener("online",()=>{ softRefresh(); if(S.queue.length&&!busy) drainQueue(); });
+window.addEventListener("offline",softRefresh);
 wireHighlighting();
-applyTheme(); watchSystemTheme();
+applyTheme(); watchSystemTheme(); try{ ensureGame(); }catch(e){} applyTextSize();
 window.addEventListener("error",function(e){
   const a=document.getElementById("app");
   if(a && !a.children.length){
@@ -2343,6 +3420,12 @@ window.addEventListener("error",function(e){
       String(e.message||e)+'</div>';
   }
 });
+try{ restoreDraftTask(); }catch(e){}
+try{ routing=true; readHash(); }catch(e){} finally{ routing=false; }
+try{ if(history.replaceState&&!location.hash) history.replaceState(null,"",screenHash()); }catch(e){}
+askPersist();
+// Launched online with answers still queued: grade them now.
+setTimeout(()=>{ if(S.queue.length&&online()&&!busy) drainQueue(); },1500);
 try{ render(); }
 catch(e){
   document.getElementById("app").innerHTML=
