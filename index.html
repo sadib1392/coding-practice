@@ -338,6 +338,7 @@
 <script src="book/r27.js"></script>
 <script src="book/r28.js"></script>
 <script src="book/r29.js"></script>
+<script src="drill_solutions.js"></script>
 <script>
 /* ============ data ============ */
 const LANGS = {
@@ -1398,7 +1399,7 @@ const sameOutput=(a,b)=>lines4grade(a)===lines4grade(b);
 const online=()=>navigator.onLine;
 
 /* ============ session state ============ */
-let task=null, lesson=null, hintTier=0, secs=0, loggedSecs=0, passedCode=null, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
+let task=null, lesson=null, hintTier=0, secs=0, loggedSecs=0, passedCode=null, failRuns=0, showSol=false, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
 
 function flash(msg){ banner=msg; render(); }
 // The clock adds real elapsed time (Date.now), not one second per tick, so
@@ -1956,6 +1957,7 @@ function restoreDraftTask(){
   if(t){ t._lang=d.lang; task=t; secs=0; loggedSecs=0; }
 }
 function newTask(){
+  failRuns=0; showSol=false;
   task=pickTask(); lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null;
   if(!task){ flash("No exercises left in this language. Add more to BANK."); return; }
   startTimer(); render();
@@ -2023,6 +2025,7 @@ async function submitRun(){
   }else{
     logSession(grade);
     passedCode=grade.mastered&&grade.scores.correctness>=4?{k,code}:null;
+    if(exec&&!passedCode) failRuns++;
     // Keep the last passing code per exercise, to look back at later.
     if(passedCode){ if(!S.solutions) S.solutions={}; S.solutions[k]=code; persist(); }
   }
@@ -2048,7 +2051,10 @@ function logSession(g){
   if(mins>0) bumpQuest("mins",mins);
   S.sessions.unshift({date:d,lang:S.lang,mins,topic:task.c,score:g.scores.correctness,verdict:g.verdict});
   const solid=S.solid[S.lang]||[], shaky=S.shaky[S.lang]||[];
-  const pass=g.mastered&&g.scores.correctness>=4;
+  const viewed=!!task._sawSolution;
+  if(viewed&&S.sessions[0]) S.sessions[0].verdict+=" (after viewing the solution)";
+  const pass=g.mastered&&g.scores.correctness>=4&&!viewed;
+  if(viewed&&g.mastered&&g.scores.correctness>=4){ persist(); return; }
   S.solid[S.lang]=pass?[...new Set([...solid,task.c])]:solid;
   S.shaky[S.lang]=pass?shaky.filter(c=>c!==task.c):[...new Set([...shaky,task.c])];
 
@@ -2214,7 +2220,7 @@ function startBookExercise(chId,i){
   task=clone(ch.exercises[i]); task.book=chId; task._lang=lang;
   // R exercises declare the packages WebR must install before grading.
   if(ch.pkgs&&ch.pkgs.length) task.pkgs=clone(ch.pkgs);
-  lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null; view="practice";
+  lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null; failRuns=0; showSol=false; view="practice";
   startTimer(); render();
   setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
@@ -2875,6 +2881,15 @@ function renderGrade(app){
       pips, el("p",{class:"note"},grade.notes[k])));
   });
   c.append(el("p",{class:"verdict"},grade.verdict));
+  // A worked solution, offered only after two real failed runs of a drill.
+  // Passing after seeing it pays no XP and does not clear the concept.
+  const sol=task&&!task.book&&window.DRILL_SOLUTIONS&&window.DRILL_SOLUTIONS[S.lang+"|"+task.t];
+  if(sol&&failRuns>=2&&!(grade.mastered&&grade.scores.correctness>=4)){
+    if(!showSol) c.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:()=>{ showSol=true; task._sawSolution=true; render();
+      setTimeout(()=>{const n=$("#solbox"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }},"See a worked solution"));
+    else c.append(el("div",{id:"solbox",style:"margin-top:14px"},el("span",{class:"lab"},"One worked solution"),el("pre",{},sol),
+      el("p",{class:"note",style:"margin-top:6px"},"Type it out yourself rather than pasting, and change something to check you follow it. A pass after viewing this earns no XP and does not clear the concept.")));
+  }
   if(task&&grade.mastered&&grade.scores.correctness>=4){
     const step=nextStep();
     if(step) c.append(el("button",{class:"primary",style:"margin-top:14px",onclick:step.go},step.label));

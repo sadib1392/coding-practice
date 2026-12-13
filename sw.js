@@ -1,5 +1,5 @@
 /* Practice Log service worker */
-const SHELL = "shell-v27";
+const SHELL = "shell-v28";
 const RUNTIME = "pyodide-v1";
 
 const APP_FILES = [
@@ -63,6 +63,7 @@ const APP_FILES = [
   "./book/r27.js",
   "./book/r28.js",
   "./book/r29.js",
+  "./drill_solutions.js",
 ];
 
 self.addEventListener("install", (e) => {
