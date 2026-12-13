@@ -1127,7 +1127,7 @@ try{ S = JSON.parse(localStorage.getItem(KEY)) || clone(blank); }
 catch(e){ S = clone(blank); }
 if(!S || typeof S !== "object") S = clone(blank);
 for(const k in blank) if(S[k]===undefined) S[k]=clone(blank[k]);
-function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ flash("Progress could not be saved — storage is full or blocked."); } }
+function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ flash("Progress could not be saved: storage is full or blocked."); } }
 
 /* ============ theme ============ */
 // Three settings: "light" (default), "dark", "system". Only "system" consults
@@ -1768,8 +1768,8 @@ function runnerEl(lang,opts){
   btn.addEventListener("click",async()=>{
     const code=ta.value; if(!code.trim()||btn.disabled) return;
     const orig=btn.textContent; btn.disabled=true;
-    btn.textContent=lang==="python"&&!pyodide?"Booting Python — one-time download…"
-                  :lang==="r"&&!webR?"Booting R — one-time download…"
+    btn.textContent=lang==="python"&&!pyodide?"Booting Python (one-time download)…"
+                  :lang==="r"&&!webR?"Booting R (one-time download)…"
                   :lang==="mermaid"&&!mermaidMod?"Loading Mermaid…":"Running…";
     try{
       if(lang==="mermaid"){
@@ -1856,7 +1856,7 @@ function lint(lang,code){
   if(terse.length) f.push({k:"readability",m:`Names like "${terse[0]}" say nothing. Spell them out.`});
   if(lang==="python"){
     if(rangeLenOnlyIndexes(code)) f.push({k:"idiomatic",m:"This range(len(x)) loop only reads x[i]. Iterate the items directly, or use enumerate() if you need the number too."});
-    if(/==\s*(True|False)\b/.test(code)) f.push({k:"idiomatic",m:"Test truthiness directly — `if flag:` not `if flag == True:`."});
+    if(/==\s*(True|False)\b/.test(code)) f.push({k:"idiomatic",m:"Test truthiness directly: `if flag:`, not `if flag == True:`."});
     if(/\+=\s*["']/.test(code)&&/\bfor\b/.test(code)) f.push({k:"efficiency",m:"Building a string with += in a loop reallocates every pass. Collect into a list, then .join()."});
     if(lines.length>15&&!/\bdef\b/.test(code)) f.push({k:"readability",m:"Fifteen-plus lines with no function. Give the logic a name."});
   }
@@ -1877,7 +1877,7 @@ function lint(lang,code){
 }
 function gradeIt(lang,code,ex,t){
   const f=lint(lang,code), pick=k=>{const hit=f.find(x=>x.k===k);return hit&&hit.m;};
-  let correctness=3, note="Not auto-verifiable — check your output against Expected yourself.";
+  let correctness=3, note="Not auto-verifiable. Check your output against Expected yourself.";
   if(ex){
     if(!ex.ok){ correctness=1; note="It crashed: "+ex.error; }
     else if(t.o!=null){
@@ -1898,7 +1898,7 @@ function gradeIt(lang,code,ex,t){
     verdict: correctness===5?"Correct output, verified by running it."
       : correctness===1?"It does not run. Fix the error before worrying about style."
       : correctness===2?"Output did not match. Read the diff line by line."
-      : "Graded on static checks only — no runtime available for this language.",
+      : "Graded on static checks only. No runtime is available for this language.",
     mastered: correctness>=4,
   };
 }
@@ -1981,7 +1981,7 @@ async function submitRun(){
   ensureGame();
   // Hearts gate graded attempts only. Reading and lessons are never blocked.
   if(heartsLeft()<=0){
-    banner=`Out of hearts. One comes back in ${heartETA()} — keep reading in the meantime, or switch hearts off in the ledger.`;
+    banner=`Out of hearts. One comes back in ${heartETA()}. Keep reading in the meantime, or switch hearts off in the ledger.`;
     sfx("wrong"); render(); return;
   }
   saveDraft(code);
@@ -1990,20 +1990,20 @@ async function submitRun(){
   exec=null;
   if(kind==="native"){ exec=await runJS(code); }
   else if(kind==="pyodide"){
-    busy = pyodide?"Running your code…":(online()?"Booting Python — one-time ~20s download":"Checking for the Python runtime…"); render();
+    busy = pyodide?"Running your code…":(online()?"Booting Python (one-time download, about 20 s)":"Checking for the Python runtime…"); render();
     try{ exec=await runPython(code,{fresh:true}); }
     catch(e){
       S.queue.push({date:today(),lang:S.lang,concept:task.c,title:task.t,code,expected:task.o,secs,book:task.book||null}); persist();
-      banner=`Python could not run (${e.message}). Your submission is queued — reconnect and tap "Grade queued" to run it for real. Static checks below still apply.`;
+      banner=`Python could not run (${e.message}). Your submission is queued. It is graded for real as soon as you are back online, or tap "Grade queued". Static checks below still apply.`;
     }
   }
   else if(kind==="webr"){
-    busy = webR?"Running your code…":(online()?"Booting R — one-time download":"Checking for the R runtime…"); render();
+    busy = webR?"Running your code…":(online()?"Booting R (one-time download)":"Checking for the R runtime…"); render();
     onRInstall=(ps)=>{ busy=pkgPhrase(ps); render(); };
     try{ exec=await runR(code,task.pkgs); busy="Running your code…"; }
     catch(e){
       S.queue.push({date:today(),lang:S.lang,concept:task.c,title:task.t,code,expected:task.o,secs,book:task.book||null,pkgs:task.pkgs||null}); persist();
-      banner=`R could not run (${e.message}). Your submission is queued — reconnect and tap "Grade queued" to run it for real. Static checks below still apply.`;
+      banner=`R could not run (${e.message}). Your submission is queued. It is graded for real as soon as you are back online, or tap "Grade queued". Static checks below still apply.`;
     }
     onRInstall=null;
   }
@@ -2130,7 +2130,7 @@ async function drainQueue(){
   }
   S.queue=still; persist();
   if(graded) toast("info",`${graded} queued answer${graded>1?"s":""} graded: ${passed} passed`);
-  busy=null; banner=still.length?`${still.length} still pending — the runtime is still unreachable.`:"Queue cleared. Results are in the ledger.";
+  busy=null; banner=still.length?`${still.length} still pending: the runtime is still unreachable.`:"Queue cleared. Results are in the ledger.";
   render();
 }
 /* ============ book actions ============ */
@@ -2303,7 +2303,7 @@ function standalone(){
 }
 
 async function cacheRuntime(){
-  if(!online()){ banner="Connect to wifi first — this downloads about 12 MB."; render(); return; }
+  if(!online()){ banner="Connect to wifi first. This downloads about 12 MB."; render(); return; }
   busy="Downloading Python runtime…"; banner=null; render();
   try{
     await bootPython();
@@ -2315,7 +2315,7 @@ async function cacheRuntime(){
   busy=null; askRuntime(); render();
 }
 async function cacheR(){
-  if(!online()){ banner="Connect to wifi first — this downloads the R runtime."; render(); return; }
+  if(!online()){ banner="Connect to wifi first. This downloads the R runtime."; render(); return; }
   busy="Downloading R runtime…"; banner=null; render();
   try{
     await bootR();
@@ -2546,8 +2546,8 @@ function render(){
     const pg=el("div",{class:"card"});
     pg.append(el("span",{class:"lab"},"Playground · "+LANGS[S.lang].label));
     pg.append(el("p",{class:"note",style:"margin-top:4px"},
-      S.lang==="mermaid"?"Write Mermaid source and render the diagram in place. Rendering is display only — graded correctness for Mermaid is still capped, as the footer says."
-                        :`Run any ${LANGS[S.lang].label} with nothing on the line — no grading, no hearts, no log.`));
+      S.lang==="mermaid"?"Write Mermaid source and render the diagram in place. Rendering is display only: graded correctness for Mermaid is still capped, as the footer says."
+                        :`Run any ${LANGS[S.lang].label} with nothing on the line: no grading, no hearts, no log.`));
     pg.append(runnerEl(S.lang,{}));
     app.append(pg);
   }
@@ -2701,7 +2701,7 @@ function renderLesson(app){
     pr.append(el("span",{class:"lab"},mmd?"Practice · predict the verdict":"Practice · predict the output"));
     pr.append(el("p",{class:"note",style:"margin-top:4px"},mmd
       ?"Read the diagram source and decide whether Mermaid's parser accepts it, then reveal the verdict. All verdicts were captured from the real parser."
-      :"Read the code, decide what it prints, then reveal the answer. These are warm-ups — the graded exercise comes after."));
+      :"Read the code, decide what it prints, then reveal the answer. These are warm-ups; the graded exercise comes after."));
     data.practice.forEach((p)=>{
       const box=el("div",{class:"prob"});
       box.append(el("pre",{},p.code));
@@ -2743,10 +2743,10 @@ function renderTask(app){
   c.append(el("span",{class:"lab"},chOfTask?`Book exercise · Chapter ${chOfTask.n} · ${task.c}`:task._review?`Reviewing: ${task.c}`:task.c),el("h2",{},task.t),el("p",{class:"brief"},task.b));
   c.append(el("div",{style:"margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)"},
     el("span",{class:"lab"},task.o!=null?"Expected output · checked automatically":"Expected result · not auto-checkable"),
-    el("pre",{},task.o??"—")));
+    el("pre",{},task.o??"(no fixed output)")));
   const hints=el("div",{style:"margin-top:14px"});
   task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"TIER "+(i+1)),el("br"),h)));
-  if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;render();}},hintTier===0?"I'm stuck — nudge me":"Next hint"));
+  if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;render();}},hintTier===0?"I'm stuck: nudge me":"Next hint"));
   c.append(hints);
   const sol=S.solutions&&S.solutions[taskKey(task)];
   if(sol){
@@ -3085,7 +3085,7 @@ function renderChapter(app,chId,ch){
     };
     qs.append(el("div",{class:"row"},el("span",{class:"lab"},"Practice questions"),scoreEl));
     paintScore();
-    qs.append(el("p",{class:"note",style:"margin-top:4px"},"Write your answer in your own words, reveal to compare, then mark yourself honestly — marks feed the chapter meter, nothing else."));
+    qs.append(el("p",{class:"note",style:"margin-top:4px"},"Write your answer in your own words, reveal to compare, then mark yourself honestly. Marks feed the chapter meter, nothing else."));
     ch.questions.forEach((item,qi)=>{
       const box=el("div",{class:"prob",id:"bq"+qi});
       box.append(hlElK("p","read","book|"+chId+"|q"+qi,item.q));
@@ -3165,7 +3165,7 @@ function renderChapter(app,chId,ch){
   const tr=el("div",{id:"btry",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
   tr.append(el("span",{class:"lab"},"Try it yourself"));
   tr.append(el("p",{class:"note",style:"margin-top:4px"},
-    `Scratch space — run any ${LANGS[tryLang].label} here while you work through the chapter. Nothing is graded and nothing is saved.`));
+    `Scratch space: run any ${LANGS[tryLang].label} here while you work through the chapter. Nothing is graded and nothing is saved.`));
   tr.append(runnerEl(tryLang,{pkgs:ch.pkgs}));
   c.append(tr);
 
@@ -3348,8 +3348,8 @@ function renderLedger(app,solid,shaky){
         return el("button",{class:"ghost"+(on?" picked":""),style:on?"border-color:var(--teal);color:var(--teal)":"","aria-pressed":on?"true":"false",
           onclick:()=>{S.game.opts.text=v;persist();applyTextSize();render();}},(on?"✓ ":"")+label); }))));
   st.append(el("p",{class:"note",style:"margin:4px 0 0"},
-    "System follows your device. Light and Dark ignore it — pick one of those if your device darkens pages on its own."));
-  row("Hearts","hearts","Wrong answers cost a heart. Off means unlimited attempts — reading is never blocked either way.");
+    "System follows your device. Light and Dark ignore it, so pick one of those if your device darkens pages on its own."));
+  row("Hearts","hearts","Wrong answers cost a heart. Off means unlimited attempts. Reading is never blocked either way.");
   row("Sound and vibration","sound");
   row("Celebration animation","motion");
   app.append(st);
