@@ -179,6 +179,7 @@
   /* ---- quests, badges ---- */
   .quest{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--rule)}
   .quest:last-child{border-bottom:0}
+  mark{background:var(--hl);color:var(--onHl);border-radius:2px}
   .stat .slab{font-size:12px;color:var(--soft);margin-left:4px;font-weight:400}
   #bookcard .hint,#bookcard pre{font-size:calc(1em * var(--rs,1))}
   .picked{font-weight:600}
@@ -2786,6 +2787,18 @@ function renderBook(app){
     el("div",{style:"margin-top:10px"},el("a",{class:"extlink",href:META.url,target:"_blank",rel:"noopener",style:"font-size:14px"},"Read the original online →")));
   app.append(head);
 
+  // Search across both books: prose, notes, code and questions.
+  const sc=el("div",{class:"card"});
+  const q=el("input",{type:"search",placeholder:"Search both books",autocapitalize:"off",autocorrect:"off",spellcheck:"false","aria-label":"Search both books",
+    style:"width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);font-family:var(--sans)"});
+  const res=el("div",{"aria-live":"polite"});
+  q.value=bookQuery;
+  const run=()=>{ bookQuery=q.value; res.innerHTML=""; drawSearch(res,bookQuery); };
+  q.addEventListener("input",()=>{ clearTimeout(q._t); q._t=setTimeout(run,250); });
+  sc.append(el("span",{class:"lab",style:"margin-bottom:8px"},"Search"),q,res);
+  if(bookQuery) drawSearch(res,bookQuery);
+  app.append(sc);
+
   // The path. Chapters stay unlocked (the owner asked for that) — progression is
   // shown rather than enforced, and the next unfinished chapter pulses.
   const nextId=loaded.find(id=>!chapterDone(id));
@@ -2973,6 +2986,49 @@ function renderChapter(app,chId,ch){
   app.append(c);
 }
 
+let bookQuery="";
+// Plain substring search, case-insensitive, over every loaded chapter of
+// both books. Returns at most 40 hits, in book order.
+function searchBooks(query){
+  const needle=String(query||"").trim().toLowerCase(); if(needle.length<2) return [];
+  const hits=[];
+  for(const lang of ["python","r"]){
+    const bk=bookFor(lang); if(!bk) continue; const chs=bk.chapters();
+    for(const id of bk.order){
+      const ch=chs[id]; if(!ch) continue;
+      ch.sections.forEach((sec,si)=>{
+        const inTitle=sec.t.toLowerCase().includes(needle);
+        let text=inTitle?sec.t:null;
+        if(!text) for(const [,v] of sec.body){ if(String(v).toLowerCase().includes(needle)){ text=String(v); break; } }
+        if(text) hits.push({chId:id,ch,lang,si,where:sec.t,text});
+      });
+      ch.questions.forEach((it,qi)=>{ if(it.q.toLowerCase().includes(needle)) hits.push({chId:id,ch,lang,si:typeof it.sec==="number"?it.sec:null,qi,where:`Question ${qi+1}`,text:it.q}); });
+      if(hits.length>=40) return hits.slice(0,40);
+    }
+  }
+  return hits;
+}
+function snippet(text,needle){
+  const t=String(text).replace(/\s+/g," "), i=t.toLowerCase().indexOf(needle);
+  if(i<0) return [t.slice(0,120)];
+  const a=Math.max(0,i-50), b=Math.min(t.length,i+needle.length+70);
+  return [(a?"…":"")+t.slice(a,i), el("mark",{},t.slice(i,i+needle.length)), t.slice(i+needle.length,b)+(b<t.length?"…":"")];
+}
+function drawSearch(box,query){
+  const needle=String(query||"").trim().toLowerCase();
+  if(needle.length<2){ if(needle) box.append(el("p",{class:"note",style:"margin-top:8px"},"Type at least two letters.")); return; }
+  const hits=searchBooks(needle);
+  box.append(el("p",{class:"meta",style:"margin-top:10px"},hits.length?`${hits.length>=40?"First 40":hits.length} match${hits.length===1?"":"es"}`:"No matches in either book."));
+  hits.forEach(h=>{
+    const bookName=h.lang==="r"?"R for Data Science":"Automate the Boring Stuff";
+    box.append(el("button",{class:"ghost",style:"display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px",onclick:()=>{
+      openBook(h.chId,h.qi!=null?undefined:h.si);
+      if(h.qi!=null) setTimeout(()=>{ const n=$("#bq"+h.qi); if(n&&n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"}); },120);
+    }},
+      el("div",{class:"meta"},`${bookName} · Chapter ${h.ch.n} · ${h.where}`),
+      el("div",{style:"font-size:14px;margin-top:4px;line-height:1.45"},...snippet(h.text,needle))));
+  });
+}
 function missedQuestions(){
   const out=[], quiz=(S.book&&S.book.quiz)||{};
   ["python","r"].forEach(lang=>{
@@ -2981,7 +3037,7 @@ function missedQuestions(){
     bk.order.forEach(id=>{
       const ch=chs[id], marks=quiz[id]; if(!ch||!marks) return;
       ch.questions.forEach((item,qi)=>{
-        if(marks[qi]===false) out.push({chId:id,ch,qi,q:item.q,
+        if(marks[qi]===false) out.push({chId:id,ch,qi,q:item.q,a:item.a,
           sec:(typeof item.sec==="number"&&ch.sections[item.sec])?item.sec:null,
           book:lang==="r"?"R for Data Science":"Automate the Boring Stuff"});
       });
@@ -3034,8 +3090,17 @@ function renderLedger(app,solid,shaky){
       row.append(el("div",{class:"meta"},`${m.book} · Chapter ${m.ch.n} · Question ${m.qi+1}`),
         el("div",{class:"note",style:"color:var(--ink);font-size:15px"},m.q.length>140?m.q.slice(0,137)+"…":m.q));
       const go=()=>{ openBook(m.chId,m.sec!=null?m.sec:undefined); setTimeout(()=>showBackTo(m.qi),80); };
-      row.append(el("button",{class:"ghost",style:"align-self:flex-start",onclick:go},
-        m.sec!=null?`Reread "${m.ch.sections[m.sec].t}"`:"Open the chapter"));
+      // Re-ask it here: answer in your head, reveal, and mark it again.
+      const ans=el("div",{style:"display:none"},el("span",{class:"lab"},"Book answer"),el("p",{class:"why"},m.a||""));
+      const rev=el("button",{class:"ghost","aria-expanded":"false"},"Reveal answer");
+      rev.addEventListener("click",()=>{ const open=ans.style.display==="none"; ans.style.display=open?"block":"none"; rev.textContent=open?"Hide answer":"Reveal answer"; rev.setAttribute("aria-expanded",open?"true":"false"); });
+      const got=el("button",{class:"ghost"},"I have it now");
+      got.addEventListener("click",()=>{ markQuiz(m.chId,m.qi,true); row.remove();
+        const left=missedQuestions().length; const c=rv.querySelector(".meta"); if(c) c.textContent=`${left} marked missed`;
+        toast("info","Cleared from your revisit list"); drawToasts(); });
+      ans.append(got);
+      row.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},rev,
+        el("button",{class:"ghost",onclick:go},m.sec!=null?`Reread "${m.ch.sections[m.sec].t}"`:"Open the chapter")),ans);
       rv.append(row);
     });
     if(missed.length>8) rv.append(el("p",{class:"meta",style:"margin-top:8px"},`and ${missed.length-8} more, in book order`));
