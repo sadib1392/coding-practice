@@ -193,15 +193,21 @@ S = {
   solid{lang:[concepts]}, shaky{...},
   queue[],                          // Python submissions awaiting a runtime
                                     // entries carry book:chId|null for credit
-  highlights{ key: [[start,end],...] },  // key: "python|loops|r0" or "book|ch01|s2|b1"
+  draft:{k,lang,book,t,code}|null,  // unsubmitted code for one exercise (k = taskKey)
+  solutions{ "lang|book|title": code }, // last passing code per exercise; drills have book ""
+  lessonsRead{ "lang|concept": date },  // "Mark lesson as read" (pays XP.lesson once)
+  highlights{ key: [[start,end,text?],...] },  // key: "python|loops|r0" or "book|ch01|s2|b1";
+                                    // text (newer ranges) lets a highlight re-find its words
   book{ last:{ch,sec}|null, read:{ch01:{0:true,...}}, ex:{ch01:["Exercise title",...]},
         ans:{ch01:{0:"the learner's written answer",...}},     // write-in question answers
         quiz:{ch01:{0:true,1:false,...}} },                    // self-check marks (no XP)
   game{ xp, day, todayXp, goal, hearts, heartTs, freezes, combo, bestCombo,
         quests:{day,items[]}, badges:{id:date}, hist:{date:xp}, goalDays,
-        lastGoalDay, opts:{hearts,sound,motion} }
+        lastGoalDay, opts:{hearts,sound,motion,text} }   // text: "s"|"m"|"l" reading size
 }
 ```
+Day keys (`today()`) are the device's **local** date since 2026-12-12; older
+UTC keys that run ahead are folded into today by `fixFutureDays()`.
 `ensureGame()` backfills and rolls the day over; every game mutation still
 routes through `persist()`.
 `blank` defines defaults; a top-level backfill loop migrates old stored states.
@@ -424,8 +430,19 @@ Python for offline" on wifi.
 - Pyodide cache is evictable (iOS ~7 weeks unused); the cache button
   reappearing is intended.
 - Progress is device-local; "Export progress" is the backup.
-- `runJS` uses `new Function` — acceptable only because the sole author of the
-  code is the person running it. Never feed it code from any other source.
+- `runJS` runs `jsRunCore` (new Function) inside a Web Worker with a 5 s
+  limit, so a runaway loop is stopped and drill code cannot touch the app;
+  without Worker support it falls back to the page. Still only for code the
+  learner wrote. Python still runs on the main thread: a Python infinite
+  loop still freezes the page.
+- Graded Python runs use a fresh globals dict (`runPython(code,{fresh:true})`);
+  free runners share state. stderr is kept apart (`exec.warnings`).
+- Grading compares line by line (`sameOutput`): leading spaces and line
+  breaks count, trailing spaces and end blank lines do not. `norm()` remains
+  only to detect "right text, wrong spacing".
+- WebR is pinned to v0.6.0 and Mermaid to 11.17.2; bump them together with a
+  full verify run. Drill worked solutions live in `drill_solutions.js`
+  (checked by `tests/drill_verify.mjs`).
 - JS runner waits a fixed 700 ms for async output; keep drill delays < 500 ms.
 
 ### Pyodide runtime facts (verified by real testing during the book build)
