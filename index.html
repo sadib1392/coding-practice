@@ -2761,6 +2761,10 @@ function renderTask(app){
   wireEditor(ta,S.lang,()=>{ if(!busy) submit(); });
   c.append(ta);
   c.append(el("button",{class:"primary",disabled:busy?"":null,onclick:submit},busy||(LANGS[S.lang].runs?"Run and grade":"Check and grade")));
+  // Python runs on the page itself, so a loop that never ends cannot be
+  // stopped from here. Say so before the run starts: the draft is saved, so
+  // reloading loses nothing.
+  if(busy&&S.lang==="python"&&pyodide) c.append(el("p",{class:"note",style:"margin-top:8px"},"If this never finishes, the code may be looping forever. Reload the app to stop it; your code is saved."));
   app.append(c);
 }
 
