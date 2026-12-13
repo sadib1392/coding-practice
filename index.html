@@ -1161,9 +1161,22 @@ function ensureGame(){
   if(!S.game.opts) S.game.opts=clone(blank.game.opts);
   for(const k in blank.game.opts) if(S.game.opts[k]===undefined) S.game.opts[k]=blank.game.opts[k];
   const d=today();
+  fixFutureDays(d);
   if(S.game.day!==d){ S.game.day=d; S.game.todayXp=0; S.game.combo=0; }
   rollQuests(d);
   regenHearts();
+}
+// Day keys used to be UTC dates, which run a day ahead of local time in the
+// evening. A key later than today can only come from that, so fold it back
+// into today: nothing is dropped, and a streak is not broken by the switch.
+function fixFutureDays(d){
+  const g=S.game;
+  if(g.day&&g.day>d) g.day=d;
+  if(g.lastGoalDay&&g.lastGoalDay>d) g.lastGoalDay=d;
+  if(g.quests&&g.quests.day&&g.quests.day>d) g.quests.day=d;
+  for(const k of Object.keys(g.hist||{})) if(k>d){ g.hist[d]=(g.hist[d]||0)+g.hist[k]; delete g.hist[k]; }
+  if(S.streak&&S.streak.last&&S.streak.last>d) S.streak.last=d;
+  for(const x of (S.sessions||[])) if(x.date>d) x.date=d;
 }
 // Quests are picked from the date, so a reload never reshuffles the day's work.
 function rollQuests(d){
@@ -1202,38 +1215,64 @@ function loseHeart(){
   if(!S.game.heartTs) S.game.heartTs=Date.now();
   persist();
 }
+// Every XP gain lands in the total, today's count and the weekly chart.
+function gainXP(n,countToday){
+  const d=today();
+  S.game.xp+=n; if(countToday!==false) S.game.todayXp+=n;
+  S.game.hist[d]=(S.game.hist[d]||0)+n;
+}
+// The level shown last, kept in memory so one level-up toasts exactly once,
+// whichever reward (exercise, quest or daily goal) carried you over.
+let levelSeen=null;
+function settleXP(){
+  const d=today();
+  if(S.game.todayXp>=S.game.goal&&S.game.lastGoalDay!==d){
+    S.game.lastGoalDay=d; S.game.goalDays=(S.game.goalDays||0)+1;
+    gainXP(XP.goal,false);
+    toast("goal",`Daily goal met +${XP.goal} XP`); sfx("goal");
+  }
+  const l=levelInfo(S.game.xp).level;
+  if(levelSeen!==null&&l>levelSeen){ toast("level",`Level ${l}`); sfx("level"); }
+  levelSeen=l;
+  checkBadges();
+}
 function bumpQuest(id,n){
   ensureGame();
+  if(levelSeen===null) levelSeen=levelInfo(S.game.xp).level;
   let changed=false;
   for(const q of (S.game.quests.items||[])){
     if(q.id!==id||q.done) continue;
     q.have=id==="combo"?Math.max(q.have,n):q.have+n;
     if(q.have>=q.need){ q.done=true; changed=true;
-      S.game.xp+=XP.quest; S.game.todayXp+=XP.quest;
+      // Quest XP is not fed back into the "Earn N XP" quest.
+      gainXP(XP.quest);
       toast("quest",`Quest done: ${q.label} +${XP.quest} XP`); }
   }
-  if(changed) persist();
+  if(changed){ settleXP(); persist(); }
 }
 function awardXP(n,reason){
   ensureGame();
-  const before=levelInfo(S.game.xp).level;
-  S.game.xp+=n; S.game.todayXp+=n;
-  const d=today();
-  S.game.hist[d]=(S.game.hist[d]||0)+n;
+  if(levelSeen===null) levelSeen=levelInfo(S.game.xp).level;
+  gainXP(n);
   bumpQuest("xp",n);
-  const after=levelInfo(S.game.xp).level;
-  if(after>before){ toast("level",`Level ${after}`); sfx("level"); }
-  // Daily goal, counted once per day.
-  if(S.game.todayXp>=S.game.goal&&S.game.lastGoalDay!==d){
-    S.game.lastGoalDay=d; S.game.goalDays=(S.game.goalDays||0)+1;
-    S.game.xp+=XP.goal; S.game.hist[d]=(S.game.hist[d]||0)+XP.goal;
-    toast("goal",`Daily goal met +${XP.goal} XP`); sfx("goal");
-  }
   if(reason) lastXpReason=reason;
-  checkBadges();
+  settleXP();
   persist();
 }
 let lastXpReason=null;
+// The streak you have now: a stored count goes stale once a whole day passes
+// with no practice, so it reads 0 until you practise again.
+function liveStreak(){
+  const s=S.streak||{}; if(!s.last) return 0;
+  return dayGap(s.last,today())>1?0:(s.count||0);
+}
+// Longest run of consecutive practice days, from the dates in the sessions list.
+function bestStreak(){
+  const days=[...new Set((S.sessions||[]).map(x=>x.date).filter(Boolean))].sort();
+  let best=0,run=0,prev=null;
+  for(const d of days){ run=prev&&dayGap(prev,d)===1?run+1:1; best=Math.max(best,run); prev=d; }
+  return Math.max(best,liveStreak());
+}
 const exercisesPassed=()=>Object.values((S.book&&S.book.ex)||{}).reduce((a,v)=>a+v.length,0);
 function badgeEarned(id){
   if(S.game.badges[id]) return;
@@ -1293,7 +1332,10 @@ const $=(s)=>document.querySelector(s);
 const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);
   for(const[k,v]of Object.entries(attrs)){ if(k==="class")n.className=v; else if(k.startsWith("on"))n.addEventListener(k.slice(2),v); else if(v!==null&&v!==undefined)n.setAttribute(k,v); }
   kids.flat().forEach(c=>c!=null&&n.append(c.nodeType?c:document.createTextNode(c))); return n;};
-const today=()=>new Date().toISOString().slice(0,10);
+// Day keys use the phone's own calendar, so the day turns over at local
+// midnight, not at UTC midnight (7 or 8 PM in New York).
+const ymd=(t)=>{ const x=new Date(t); return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); };
+const today=()=>ymd(Date.now());
 const dayGap=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
 const norm=(s)=>String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()).join("\n").replace(/\s+/g," ").trim();
 const online=()=>navigator.onLine;
@@ -2117,7 +2159,7 @@ function renderStats(app){
   const g=S.game, li=levelInfo(g.xp);
   const bar=el("div",{class:"stats"});
   bar.append(el("div",{class:"stat",title:"Day streak"},
-    el("span",{class:"flame"},"◆"), el("span",{class:"n"},String(S.streak.count||0))));
+    el("span",{class:"flame"},"◆"), el("span",{class:"n"},String(liveStreak()))));
   bar.append(el("div",{class:"stat",title:"Total XP"},
     el("span",{class:"gem"},"✦"), el("span",{class:"n"},String(g.xp))));
   const hearts=el("div",{class:"stat",title:g.opts.hearts?(heartsLeft()<HEART_MAX?("Next heart in "+heartETA()):"Hearts full"):"Hearts are off"});
@@ -2656,7 +2698,7 @@ function renderLedger(app,solid,shaky){
   }
 
   const wkCard=el("div",{class:"card"},el("span",{class:"lab"},"Last 7 days"));
-  const days=[]; for(let i=6;i>=0;i--){ const d=new Date(Date.now()-i*864e5).toISOString().slice(0,10); days.push([d,(g.hist||{})[d]||0]); }
+  const days=[]; for(let i=6;i>=0;i--){ const n=new Date(); const d=ymd(new Date(n.getFullYear(),n.getMonth(),n.getDate()-i)); days.push([d,(g.hist||{})[d]||0]); }
   const peak=Math.max(10,...days.map(d=>d[1]));
   const wk=el("div",{class:"wk"});
   days.forEach(([d,v])=>wk.append(el("div",{title:`${d}: ${v} XP`,"aria-label":`${d}: ${v} XP`},
@@ -2664,7 +2706,7 @@ function renderLedger(app,solid,shaky){
     el("i",{style:`height:${Math.round(v/peak*100)}%;background:${v<=0?"var(--rule)":v>=g.goal?"var(--teal)":"var(--gold)"}`}),
     el("span",{},d.slice(8)))));
   wkCard.append(wk);
-  wkCard.append(el("p",{class:"note",style:"margin-top:8px"},`Best streak ${plural(Math.max(S.streak.count||0,0),"day")} · best run of correct answers ${g.bestCombo||0}.`));
+  wkCard.append(el("p",{class:"note",style:"margin-top:8px"},`Best streak ${plural(bestStreak(),"day")} · best run of correct answers ${g.bestCombo||0}.`));
   app.append(wkCard);
 
   // Badges
