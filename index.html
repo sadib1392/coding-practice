@@ -2761,7 +2761,7 @@ function renderTask(app){
   const hints=el("div",{style:"margin-top:14px"});
   const drawHints=()=>{
     hints.innerHTML="";
-    task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"TIER "+(i+1)),el("br"),h)));
+    task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"HINT "+(i+1)+" OF "+task.h.length),el("br"),h)));
     if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;drawHints();}},hintTier===0?"I'm stuck: nudge me":"Next hint"));
   };
   drawHints();
