@@ -393,6 +393,9 @@ setTimeout(async () => {
     check(w.eval('staleConcepts("python")').length === 1, 'a concept passed long ago is due for review');
     const t = w.eval('pickTask()');
     check(t._review && t.c === w.eval('LADDER.python[0]'), 'the third drill of the day reviews it');
+    w.eval('view="ledger"; render();');
+    const lads = [...d16.window.document.querySelectorAll('.lad')].map(x => x.textContent);
+    check(/due for review/.test(lads[0]) && !lads.slice(1).some(x => /due for review/.test(x)), 'the ledger ladder marks only the due concept');
     w.eval('secs=0; startTimer(); tickAt=Date.now()-5000; tick(); stopTimer();');
     check(w.eval('secs') >= 5, 'the clock counts elapsed wall time, not ticks');
   }
