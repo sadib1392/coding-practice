@@ -1,5 +1,5 @@
 /* Practice Log service worker */
-const SHELL = "shell-v13";
+const SHELL = "shell-v14";
 const RUNTIME = "pyodide-v1";
 
 const APP_FILES = [
@@ -84,8 +84,9 @@ self.addEventListener("activate", (e) => {
 });
 
 // Language runtimes: Pyodide (Python), WebR (R), and Mermaid (diagram
-// rendering). All are immutable versioned downloads, so they live in their
-// own cache and are kept forever.
+// rendering). They live in their own cache and are kept forever, so only a
+// complete, successful response is stored: never an error page, a redirect
+// (a wifi login page), or an opaque response other than a script's.
 const isRuntime = (url) =>
   url.includes("pyodide") || url.includes("webr.r-wasm.org") ||
   url.includes("/npm/mermaid") ||
@@ -104,7 +105,10 @@ self.addEventListener("fetch", (e) => {
         if (hit) return hit;
         try {
           const res = await fetch(req);
-          if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
+          // pyodide.js arrives through a plain <script> tag, so its response is
+          // opaque; that one case is still cached, for scripts only.
+          const good = res && ((res.ok && !res.redirected) || (res.type === "opaque" && req.destination === "script"));
+          if (good) cache.put(req, res.clone());
           return res;
         } catch (err) {
           return new Response("", { status: 504, statusText: "offline, runtime not cached" });
@@ -119,6 +123,11 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
+          // A 404, a server error or a captive-portal redirect must not
+          // replace the good offline copy. Serve the cached copy instead.
+          if (!res || !res.ok || res.redirected) {
+            return caches.match(req).then((hit) => hit || res);
+          }
           const copy = res.clone();
           caches.open(SHELL).then((c) => c.put(req, copy)).catch(() => {});
           return res;

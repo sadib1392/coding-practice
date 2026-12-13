@@ -179,6 +179,10 @@
   /* ---- quests, badges ---- */
   .quest{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--rule)}
   .quest:last-child{border-bottom:0}
+  .qmark{flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:2px solid var(--soft);
+    display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;box-sizing:border-box}
+  .qdone .qmark{background:var(--teal);border-color:var(--teal);color:var(--onAccent)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .qbar{height:7px;background:var(--deep);border-radius:4px;overflow:hidden;flex:1}
   .qbar > i{display:block;height:100%;background:var(--gold);border-radius:4px;transition:width .5s ease}
   .qdone .qbar > i{background:var(--teal)}
@@ -220,6 +224,14 @@
     .tab{font-size:13px}
     .ghost{font-size:14px}
     #hlbtn{min-height:44px;padding:10px 18px}
+  }
+  /* Small phones (320 to 360 wide): narrower gutters and card padding give
+     code about 30px more line width before it wraps. Safe areas still win. */
+  @media (max-width:360px){
+    body{padding-left:max(10px, env(safe-area-inset-left));padding-right:max(10px, env(safe-area-inset-right))}
+    .card{padding:14px}
+    textarea{padding-left:10px;padding-right:10px}
+    pre{padding-left:10px;padding-right:10px}
   }
 
   /* Re-assert the light palette if the container or OS forces dark mode.
@@ -1788,7 +1800,9 @@ async function submit(){
     passedCode=grade.mastered&&grade.scores.correctness>=4?{k,code}:null;
   }
   busy=null; render();
-  setTimeout(()=>{const n=$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
+  setTimeout(()=>{const n=$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
+    // Screen readers: move focus to the result so it is read out.
+    if(n&&n.focus){ n.setAttribute("tabindex","-1"); try{ n.focus({preventScroll:true}); }catch(e){} }},60);
 }
 function touchStreak(d){
   const gap=S.streak.last?dayGap(S.streak.last,d):null;
@@ -1849,7 +1863,7 @@ function logSession(g){
 async function drainQueue(){
   if(!S.queue.length) return;
   busy="Grading queued submissions…"; render();
-  const still=[];
+  const still=[]; let graded=0, passed=0;
   for(const q of S.queue){
     const kind=(LANGS[q.lang]||{}).runs;
     if(kind!=="pyodide"&&kind!=="webr"){ still.push(q); continue; }
@@ -1858,6 +1872,7 @@ async function drainQueue(){
       const g=gradeIt(q.lang,q.code,ex,{o:q.expected});
       const solid=S.solid[q.lang]||[], shaky=S.shaky[q.lang]||[];
       const pass=g.mastered;
+      graded++; if(pass) passed++;
       S.sessions.unshift({date:q.date,lang:q.lang,mins:Math.max(1,Math.round(q.secs/60)),topic:q.concept,score:g.scores.correctness,verdict:"(queued) "+g.verdict});
       S.solid[q.lang]=pass?[...new Set([...solid,q.concept])]:solid;
       S.shaky[q.lang]=pass?shaky.filter(c=>c!==q.concept):[...new Set([...shaky,q.concept])];
@@ -1876,6 +1891,7 @@ async function drainQueue(){
     }catch(e){ still.push(q); }
   }
   S.queue=still; persist();
+  if(graded) toast("info",`${graded} queued answer${graded>1?"s":""} graded: ${passed} passed`);
   busy=null; banner=still.length?`${still.length} still pending — the runtime is still unreachable.`:"Queue cleared. Results are in the ledger.";
   render();
 }
@@ -1953,10 +1969,33 @@ function startBookExercise(chId,i){
   setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
 
-function exportData(){
-  const blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
-  const a=el("a",{href:URL.createObjectURL(blob),download:"practice-log.json"});
+// Dated file name, so one backup never overwrites another. On a phone the
+// share sheet (Save to Files, AirDrop) is more reliable than a download link,
+// which a home-screen app may open as a preview instead of saving.
+async function exportData(){
+  const json=JSON.stringify(S,null,2), name=`practice-log-${today()}.json`;
+  try{
+    if(typeof File==="function"&&navigator.canShare&&navigator.share){
+      const f=new File([json],name,{type:"application/json"});
+      if(navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:"Practice Log progress"}); return; }
+    }
+  }catch(e){ if(e&&e.name==="AbortError") return; }
+  const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
+  const a=el("a",{href:url,download:name});
   document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(e){} },4000);
+}
+// Ask the browser to exempt this site's storage from automatic cleanup.
+// Asked once real progress exists; the answer shows in the ledger.
+let storageKept=null;
+function askPersist(){
+  try{
+    if(!navigator.storage||!navigator.storage.persist) return;
+    navigator.storage.persisted().then(p=>{
+      if(p||!(S.sessions.length||S.game.xp)) return p;
+      return navigator.storage.persist();
+    }).then(p=>{ if(typeof p==="boolean"&&p!==storageKept){ storageKept=p; if(view==="ledger") render(); } }).catch(()=>{});
+  }catch(e){}
 }
 
 
@@ -1965,7 +2004,7 @@ let swReg=null, cachedFiles=0;
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").then(r=>{swReg=r; askRuntime();}).catch(()=>{});
   navigator.serviceWorker.addEventListener("message",e=>{
-    if(e.data&&e.data.type==="runtime-status"){ cachedFiles=e.data.files; render(); }
+    if(e.data&&e.data.type==="runtime-status"){ cachedFiles=e.data.files; softRefresh(); }
   });
 }
 function askRuntime(){ if(navigator.serviceWorker&&navigator.serviceWorker.controller)
@@ -2127,7 +2166,7 @@ function render(){
   nav.append(langs,views);
   app.append(nav);
 
-  if(banner) app.append(el("div",{class:"card banner"},banner));
+  if(banner) app.append(el("div",{class:"card banner",role:"status"},banner));
   if(S.queue.length) app.append(el("div",{class:"card"},
     el("span",{class:"lab"},`${S.queue.length} submission${S.queue.length>1?"s":""} awaiting real execution`),
     el("button",{class:"ghost",style:"margin-top:10px",onclick:drainQueue},"Grade queued")));
@@ -2192,6 +2231,8 @@ function render(){
   if(!ready) acts.append(el("button",{class:"ghost",onclick:cacheRuntime},"Cache Python for offline (~12 MB)"));
   if(!webR) acts.append(el("button",{class:"ghost",onclick:cacheR},"Cache R for offline"));
   acts.append(el("button",{class:"ghost",onclick:exportData},"Export progress"));
+  if(storageKept!==null) acts.append(el("p",{class:"note",style:"margin-top:8px;width:100%"},
+    storageKept?"This browser has agreed to keep your progress when it clears space.":"This browser may clear your progress after weeks without use. Export it now and then."));
   foot.append(acts);
   if(!standalone()) foot.append(el("div",{style:"margin-top:14px"},
     "Not installed yet. iOS: Share \u2192 Add to Home Screen. Android: menu \u2192 Install app."));
@@ -2224,7 +2265,7 @@ function renderStats(app){
 
 function drawToasts(){
   let host=$("#toasts");
-  if(!host){ host=el("div",{id:"toasts"}); document.body.appendChild(host); }
+  if(!host){ host=el("div",{id:"toasts",role:"status","aria-live":"polite"}); document.body.appendChild(host); }
   host.innerHTML="";
   if(!fx.length) return;
   fx.forEach(t=>host.append(el("div",{class:"toast "+(t.kind==="badge"?"badge-t":t.kind==="level"?"level-t":"")},t.text)));
@@ -2713,7 +2754,8 @@ function renderLedger(app,solid,shaky){
   (g.quests.items||[]).forEach(item=>{
     const pct=Math.min(100,Math.round(item.have/item.need*100));
     q.append(el("div",{class:"quest"+(item.done?" qdone":"")},
-      el("span",{style:"width:15px"},item.done?"✓":"·"),
+      el("span",{class:"qmark","aria-hidden":"true"},item.done?"✓":""),
+      el("span",{class:"sr"},item.done?"Done: ":"Not done: "),
       el("span",{style:"flex:1;font-size:14px"},item.label),
       el("span",{class:"qbar",style:"max-width:74px"},el("i",{style:`width:${pct}%`})),
       el("span",{class:"meta",style:"width:44px;text-align:right"},`${Math.min(item.have,item.need)}/${item.need}`)));
@@ -2807,8 +2849,18 @@ function renderLedger(app,solid,shaky){
   app.append(ses);
 }
 
-window.addEventListener("online",render);
-window.addEventListener("offline",render);
+// A connection change only touches the status line, so the field you are
+// typing in keeps its focus, cursor and keyboard. A full redraw waits until
+// no field has focus. Back online with queued answers, grade them.
+function softRefresh(){
+  const a=document.activeElement;
+  const typing=a&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT");
+  if(!typing){ render(); return; }
+  const m=$("header .meta");
+  if(m) m.textContent=`${S.sessions.reduce((x,s)=>x+s.mins,0)} MIN · ${online()?"ONLINE":"OFFLINE"}`;
+}
+window.addEventListener("online",()=>{ softRefresh(); if(S.queue.length&&!busy) drainQueue(); });
+window.addEventListener("offline",softRefresh);
 wireHighlighting();
 applyTheme(); watchSystemTheme();
 window.addEventListener("error",function(e){
@@ -2819,6 +2871,9 @@ window.addEventListener("error",function(e){
   }
 });
 try{ restoreDraftTask(); }catch(e){}
+askPersist();
+// Launched online with answers still queued: grade them now.
+setTimeout(()=>{ if(S.queue.length&&online()&&!busy) drainQueue(); },1500);
 try{ render(); }
 catch(e){
   document.getElementById("app").innerHTML=
