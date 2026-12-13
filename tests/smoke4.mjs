@@ -370,6 +370,19 @@ setTimeout(async () => {
     const r = await d14.window.eval('jsRunCore("const a = 1;\\nconst b = a.foo.bar;")');
     check(r.ok === false && r.line === 2, 'a JS error names line 2 (got ' + r.line + ')');
   }
+
+  // --- highlights follow their words when a paragraph is edited ---
+  {
+    const d15 = makeDom(null); await wait(60);
+    const w = d15.window;
+    w.eval('S.highlights={k:[[4,9,"quick"]]};');
+    const marks = (txt) => w.eval(`hlSpans("k", ${JSON.stringify(txt)})`).filter(n => n.nodeType).map(n => n.textContent);
+    check(marks('The quick fox').join() === 'quick', 'a highlight draws on its words');
+    check(marks('Now the quick fox').join() === 'quick', 'it follows the words after text is added before them');
+    check(marks('The slow fox runs').length === 0, 'it is not drawn on other words once its text is gone');
+    w.eval('S.highlights={k:[[4,9]]};');
+    check(marks('The quick fox').join() === 'quick', 'older highlights without text keep their offsets');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
