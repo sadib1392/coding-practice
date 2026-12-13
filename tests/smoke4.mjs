@@ -268,6 +268,40 @@ setTimeout(async () => {
     w8.eval('toast("info","x"); drawToasts();');
     check(d.querySelector('#toasts').getAttribute('aria-live') === 'polite', 'toast host announces to screen readers');
   }
+
+  // --- drills batch 2: language lock, run lock, review, hearts toggle, JS fmt ---
+  {
+    const d9 = makeDom(null); await wait(60);
+    const w9 = d9.window, d = w9.document;
+    w9.eval('S.lang="javascript"; Math.random=()=>0; newTask();');
+    w9.eval('openBook("r01"); view="practice"; render();');
+    check(!d.querySelector('#taskcard') && /still open/.test(d.querySelector('#app').textContent), 'a JS exercise is not shown under the R tab after a jump to the R book');
+    const n0 = w9.eval('S.sessions.length');
+    await w9.eval('submit()');
+    check(w9.eval('S.sessions.length') === n0, 'it cannot be graded as R');
+    w9.eval('S.lang="javascript"; render();');
+    check(!!d.querySelector('#taskcard'), '"Back to it" view shows the exercise again under its own tab');
+    // While a run is in flight, the tabs and Next exercise are disabled.
+    w9.eval('busy="Running your code…"; render();');
+    const tabs = [...d.querySelectorAll('nav .navgrp')[0].querySelectorAll('button')];
+    check(tabs.every(b => b.disabled), 'language tabs are disabled during a run');
+    const nx = [...d.querySelectorAll('button')].find(b => /Next exercise/.test(b.textContent));
+    check(nx && nx.disabled, 'Next exercise is disabled during a run');
+    w9.eval('busy=null; render();');
+    // Review mode prefers shaky concepts and skips the last drill shown.
+    w9.eval('S.solid.javascript=[...LADDER.javascript]; S.shaky.javascript=["arrays"]; Math.random=()=>0;');
+    const t1 = w9.eval('pickTask()'), t2 = w9.eval('pickTask()');
+    check(t1.c === 'arrays' && t1._review, 'review picks a shaky concept first');
+    const nArr = w9.eval('BANK.javascript.filter(x=>x.c==="arrays").length');
+    check(nArr < 2 || t1.t !== t2.t, 'review does not repeat the drill just shown');
+    // Hearts: switching off and on again does not refill them.
+    w9.eval('S.game.opts.hearts=true; S.game.hearts=1; S.game.heartTs=Date.now(); S.game.opts.hearts=false; ensureGame(); S.game.opts.hearts=true; ensureGame();');
+    check(w9.eval('S.game.hearts') === 1, 'toggling hearts off and on keeps the count');
+    // JS runner prints values the way a console does.
+    const r = await w9.eval('runJS("console.log(undefined, NaN, [1,2])")');
+    check(r.output === 'undefined NaN [1,2]', 'JS runner prints undefined and NaN (got ' + r.output + ')');
+    check(w9.eval('explainError("  File \\"<exec>\\", line 1\\nKeyError: \'x\'")[0]') === 'KeyError' && w9.eval('explainError("Boom")') === null, 'known errors get a sentence, unknown ones do not');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }

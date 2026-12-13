@@ -135,7 +135,19 @@ console.log(fns.map(f => f()));`],
 // faithful replica of the app's runJS
 async function runJS(code) {
   const out = [];
-  const fmt = v => typeof v === "string" ? v : (() => { try { return JSON.stringify(v); } catch (e) { return String(v); } })();
+  // Same as the app's runJS fmt (index.html). Keep the two in step.
+  const fmt = v => {
+    if (typeof v === "string") return v;
+    if (v === undefined) return "undefined";
+    if (typeof v === "number") return Object.is(v, -0) ? "0" : String(v);
+    if (typeof v === "bigint") return v + "n";
+    if (typeof v === "symbol") return v.toString();
+    if (typeof v === "function") return `[Function: ${v.name || "(anonymous)"}]`;
+    if (v instanceof Error) return `${v.name}: ${v.message}`;
+    if (v instanceof Map) return `Map(${v.size}) {${[...v].map(([k, x]) => fmt(k) + " => " + fmt(x)).join(", ")}}`;
+    if (v instanceof Set) return `Set(${v.size}) {${[...v].map(fmt).join(", ")}}`;
+    try { const j = JSON.stringify(v); return j === undefined ? String(v) : j; } catch (e) { return String(v); }
+  };
   const shim = { log: (...a) => out.push(a.map(fmt).join(" ")), error: (...a) => out.push(a.map(fmt).join(" ")), warn: () => {}, info: (...a) => out.push(a.map(fmt).join(" ")) };
   try {
     const fn = new Function("console", `return (async()=>{\n${code}\n})()`);
