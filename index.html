@@ -2572,7 +2572,8 @@ function render(){
           : "JavaScript runs fully offline. Python needs its runtime cached once while connected. R needs a connection to start for now."));
   const acts=el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"});
   if(!ready) acts.append(el("button",{class:"ghost",onclick:cacheRuntime},"Cache Python for offline (~12 MB)"));
-  if(!webR) acts.append(el("button",{class:"ghost",onclick:cacheR},"Cache R for offline"));
+  // R's files are cached once fetched; the button only shows until then.
+  if(!webR&&!cachedR) acts.append(el("button",{class:"ghost",onclick:cacheR},"Download R ahead of time"));
   acts.append(el("button",{class:"ghost",onclick:exportData},"Export progress"));
   const picker=el("input",{type:"file",accept:"application/json,.json",style:"display:none","aria-label":"Choose an exported progress file"});
   picker.addEventListener("change",()=>{ const f=picker.files&&picker.files[0]; if(f) importData(f); picker.value=""; });
