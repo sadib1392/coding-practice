@@ -432,6 +432,17 @@ setTimeout(async () => {
     w.eval('markRead("ch03",0)');
     check(w.eval('S.game.quests.items[0].have') === w.eval('secMinutes(chapterById("ch03").sections[0])'), 'marking it again adds nothing');
   }
+
+  // --- revealing a hint keeps the Playground's code ---
+  {
+    const d20 = makeDom(null); await wait(60);
+    const w = d20.window, d = w.document;
+    w.eval('S.lang="python"; Math.random=()=>0; newTask();');
+    const boxes = () => [...d.querySelectorAll('textarea.runbox')];
+    const play = boxes()[boxes().length - 1]; play.value = 'x = 41';
+    [...d.querySelectorAll('#taskcard button')].find(b => /nudge/.test(b.textContent)).click();
+    check(boxes()[boxes().length - 1].value === 'x = 41' && /TIER 1/.test(d.querySelector('#taskcard').textContent), 'a hint shows without emptying the Playground');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
