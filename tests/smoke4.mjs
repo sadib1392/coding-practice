@@ -255,6 +255,19 @@ setTimeout(async () => {
     const c7 = d6.window.document.querySelector('#code');
     check(d6.window.eval('task.t') === w5.eval('task.t') || c7.value === '', 'a different exercise opens with an empty code box');
   }
+
+  // --- connection changes keep the field you are typing in ---
+  {
+    const d8 = makeDom(null); await wait(60);
+    const w8 = d8.window, d = w8.document;
+    w8.eval('S.lang="python"; Math.random=()=>0; newTask();');
+    const ta = d.querySelector('#code'); ta.focus(); ta.value = 'abc';
+    w8.dispatchEvent(new w8.Event('offline'));
+    check(d.activeElement === ta && d.querySelector('#code') === ta, 'going offline does not rebuild the focused code box');
+    check(d.querySelector('#toasts') === null || d.querySelector('#toasts').getAttribute('aria-live') === 'polite', 'toasts are a polite live region');
+    w8.eval('toast("info","x"); drawToasts();');
+    check(d.querySelector('#toasts').getAttribute('aria-live') === 'polite', 'toast host announces to screen readers');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
