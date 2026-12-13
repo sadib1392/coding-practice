@@ -441,7 +441,7 @@ setTimeout(async () => {
     const boxes = () => [...d.querySelectorAll('textarea.runbox')];
     const play = boxes()[boxes().length - 1]; play.value = 'x = 41';
     [...d.querySelectorAll('#taskcard button')].find(b => /nudge/.test(b.textContent)).click();
-    check(boxes()[boxes().length - 1].value === 'x = 41' && /TIER 1/.test(d.querySelector('#taskcard').textContent), 'a hint shows without emptying the Playground');
+    check(boxes()[boxes().length - 1].value === 'x = 41' && /HINT 1 OF 3/.test(d.querySelector('#taskcard').textContent), 'a hint shows without emptying the Playground');
   }
 
   // --- Playground and Try it keep their code through a full redraw ---
