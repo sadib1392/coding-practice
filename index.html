@@ -1860,9 +1860,10 @@ function lint(lang,code){
   if(longest>95) f.push({k:"readability",m:`A line runs ${longest} characters. Break it up.`});
   // Only assignments that start a line count, so a keyword argument such as
   // round(x, n=1) is not read as a name. The short names the books use
-  // themselves (f for a file, wb for a workbook, df for a data frame) pass.
+  // themselves (f for a file, wb for a workbook, df for a data frame, ss for a
+  // Google spreadsheet, im for a Pillow image) pass.
   const names=[...code.matchAll(/^\s*([a-zA-Z_][\w.]*)\s*=[^=]/gm)].map(m=>m[1]);
-  const SHORT_OK=["i","j","k","n","x","y","f","e","fn","fh","wb","ws","df","mo","db","id","ok"];
+  const SHORT_OK=["i","j","k","n","x","y","f","e","fn","fh","wb","ws","df","mo","db","id","ok","ss","im"];
   const terse=names.filter(n=>n.length<=2&&!SHORT_OK.includes(n));
   if(terse.length) f.push({k:"readability",m:`Names like "${terse[0]}" say nothing. Spell them out.`});
   if(lang==="python"){
