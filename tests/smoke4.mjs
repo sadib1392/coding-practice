@@ -138,7 +138,8 @@ setTimeout(async () => {
   w.eval('S.game.xp=500; S.game.todayXp=120; S.game.day="2000-01-01"; persist(); ensureGame(); persist();');
   s = state(w);
   check(s.game.todayXp === 0 && s.game.xp === 500, 'new day resets todayXp and keeps total XP');
-  check(s.game.day === new Date().toISOString().slice(0, 10), 'day stamp updated');
+  { const n = new Date(); const local = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+    check(s.game.day === local, 'day stamp is the local calendar date, not UTC'); }
 
   // --- chapter completion celebration ---
   const dom2 = makeDom(null);
@@ -208,6 +209,52 @@ setTimeout(async () => {
   await wait(60);
   check(dom4.window.document.documentElement.getAttribute('data-theme') === 'dark', 'dark theme restored on reload');
 
+
+  // --- local day boundary, streaks, XP path, hearts, repeat runs (2026-12-12) ---
+  {
+    const d5 = makeDom(null); await wait(60);
+    const w5 = d5.window, d = w5.document;
+    const T = w5.eval('today()');
+    const tomorrow = w5.eval('(()=>{const n=new Date();return ymd(new Date(n.getFullYear(),n.getMonth(),n.getDate()+1));})()');
+    // A UTC-era key one day ahead folds back into today, losing nothing.
+    w5.eval(`S.game.day="${tomorrow}"; S.game.todayXp=30; S.game.hist={"${tomorrow}":30,"${T}":5}; S.streak={count:4,last:"${tomorrow}"}; ensureGame();`);
+    let s5 = state(w5);
+    check(s5.game.todayXp === 30 && s5.game.hist[T] === 35 && !s5.game.hist[tomorrow], 'a future (UTC) day key folds into today without losing XP');
+    check(s5.streak.last === T && s5.streak.count === 4, 'the switch to local days keeps the streak');
+    // A lapsed streak reads 0; the best streak comes from session dates.
+    w5.eval(`S.streak={count:6,last:"2000-01-10"}; S.sessions=[{date:"2000-01-01"},{date:"2000-01-02"},{date:"2000-01-03"},{date:"2000-01-05"}];`);
+    check(w5.eval('liveStreak()') === 0, 'a streak with no practice yesterday or today shows 0');
+    check(w5.eval('bestStreak()') === 3, 'best streak is the longest run of session days (3)');
+    // Quest XP lands in the weekly chart.
+    w5.eval(`S.game.xp=0; S.game.todayXp=0; S.game.hist={}; S.game.goal=100; S.game.lastGoalDay=null; S.game.quests={day:"${T}",items:[{id:"ex",label:"Pass 1",need:1,have:0,done:false}]}; bumpQuest("ex",1);`);
+    s5 = state(w5);
+    check(s5.game.xp === 20 && s5.game.hist[T] === 20, 'quest XP is counted in the weekly chart');
+    // The daily-goal bonus that crosses a level boundary still toasts the level.
+    w5.eval(`fx=[]; S.game.xp=90; S.game.todayXp=0; S.game.goal=5; S.game.lastGoalDay=null; S.game.quests.items=[]; levelSeen=null; awardXP(5);`);
+    check(w5.eval('S.game.xp') === 110 && w5.eval('fx.some(t=>/Level 2/.test(t.text))'), 'a level reached through the goal bonus is announced');
+    // Mermaid never runs, so its grade never costs a heart.
+    w5.eval(`S.game.opts.hearts=true; S.game.hearts=5; S.lang="mermaid"; Math.random=()=>0; newTask();`);
+    d.querySelector('#code').value = 'flowchart TD\n  A --> B';
+    await w5.eval('submit()');
+    check(w5.eval('S.game.hearts') === 5, 'a Mermaid grade costs no heart');
+    // Re-running code that already passed pays nothing the second time.
+    w5.eval(`S.lang="javascript"; Math.random=()=>0; newTask();`);
+    const code = "let a = 1, b = 2;\n[a, b] = [b, a];\nconsole.log(a, b);";
+    d.querySelector('#code').value = code;
+    await w5.eval('submit()'); await wait(900);
+    const xp1 = w5.eval('S.game.xp'), n1 = w5.eval('S.sessions.length');
+    check(w5.eval('grade&&grade.mastered') === true, 'JS drill passes');
+    await w5.eval('submit()'); await wait(900);
+    check(w5.eval('S.game.xp') === xp1 && w5.eval('S.sessions.length') === n1, 'running the same passing code again pays no XP and logs no session');
+    // The draft belongs to its exercise and survives a reload.
+    w5.eval('saveDraft("// half done"); persist();');
+    const d6 = makeDom(w5.eval('persist(); localStorage.getItem("' + KEY + '")')); await wait(80);
+    const c6 = d6.window.document.querySelector('#code');
+    check(!!c6 && c6.value === '// half done', 'the unsubmitted draft and its exercise come back after a reload');
+    d6.window.eval('Math.random=()=>0.99; newTask();');
+    const c7 = d6.window.document.querySelector('#code');
+    check(d6.window.eval('task.t') === w5.eval('task.t') || c7.value === '', 'a different exercise opens with an empty code box');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
