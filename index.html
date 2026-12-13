@@ -1204,7 +1204,9 @@ function rollQuests(d){
   S.game.quests={day:d,items};
 }
 function regenHearts(){
-  if(!S.game.opts.hearts){ S.game.hearts=HEART_MAX; return; }
+  // Off means not counted. The count is kept as it was, so switching hearts
+  // off and on again does not refill them; they still come back with time.
+  if(!S.game.opts.hearts) return;
   if(S.game.hearts>=HEART_MAX){ S.game.heartTs=null; return; }
   if(!S.game.heartTs){ S.game.heartTs=Date.now(); return; }
   const gained=Math.floor((Date.now()-S.game.heartTs)/HEART_MS);
@@ -1375,21 +1377,42 @@ async function bootPython(){
   pyTried=true;
   throw new Error(online()?"Python runtime unreachable":"no connection");
 }
-async function runPython(code){
-  const py=await bootPython(); const out=[];
-  py.setStdout({batched:s=>out.push(s)}); py.setStderr({batched:s=>out.push(s)});
-  try{ await py.runPythonAsync(code); return {ok:true,output:out.join("\n")}; }
+// Graded runs (fresh:true) get their own globals, so a name defined in an
+// earlier run or a Try it box cannot make a wrong answer pass. Free runners
+// share state on purpose. stderr (warnings) is kept apart from the graded
+// stdout and shown in its own block.
+async function runPython(code,opts){
+  const py=await bootPython(); const out=[], warn=[];
+  py.setStdout({batched:s=>out.push(s)}); py.setStderr({batched:s=>warn.push(s)});
+  let g=null;
+  if(opts&&opts.fresh){ try{ g=py.globals.get("dict")(); g.set("__name__","__main__"); }catch(e){ g=null; } }
+  const done=(r)=>{ if(warn.length) r.warnings=warn.join("\n"); if(g&&g.destroy){ try{g.destroy();}catch(e){} } return r; };
+  try{ await py.runPythonAsync(code,g?{globals:g}:undefined); return done({ok:true,output:out.join("\n")}); }
   // Show the learner's own frames: everything from the first File "<exec>"
   // line (capped at 6), else the last 3 lines. Pyodide's internal frames and
   // caret-only lines (one unbroken run that overflows a phone) are dropped.
   catch(e){
     const ls=String(e.message||e).split("\n").filter(l=>l.trim()&&!/^\s*\^+\s*$/.test(l));
     const i=ls.findIndex(l=>l.includes('File "<exec>"'));
-    return {ok:false,output:out.join("\n"),error:(i>=0?ls.slice(i).slice(-6):ls.slice(-3)).join("\n")};
+    return done({ok:false,output:out.join("\n"),error:(i>=0?ls.slice(i).slice(-6):ls.slice(-3)).join("\n")});
   }
 }
 async function runJS(code){
-  const out=[]; const fmt=v=>typeof v==="string"?v:(()=>{try{return JSON.stringify(v)}catch(e){return String(v)}})();
+  // Print values the way a JavaScript console does for the cases JSON gets
+  // wrong (undefined, NaN, Infinity, BigInt, functions, Map, Set, Error).
+  // Plain arrays and objects keep JSON, so existing expected outputs hold.
+  const out=[]; const fmt=v=>{
+    if(typeof v==="string") return v;
+    if(v===undefined) return "undefined";
+    if(typeof v==="number") return Object.is(v,-0)?"0":String(v);
+    if(typeof v==="bigint") return v+"n";
+    if(typeof v==="symbol") return v.toString();
+    if(typeof v==="function") return `[Function: ${v.name||"(anonymous)"}]`;
+    if(v instanceof Error) return `${v.name}: ${v.message}`;
+    if(v instanceof Map) return `Map(${v.size}) {${[...v].map(([k,x])=>fmt(k)+" => "+fmt(x)).join(", ")}}`;
+    if(v instanceof Set) return `Set(${v.size}) {${[...v].map(fmt).join(", ")}}`;
+    try{ const j=JSON.stringify(v); return j===undefined?String(v):j; }catch(e){ return String(v); }
+  };
   const shim={log:(...a)=>out.push(a.map(fmt).join(" ")),error:(...a)=>out.push(a.map(fmt).join(" ")),warn:()=>{},info:(...a)=>out.push(a.map(fmt).join(" "))};
   try{
     const fn=new Function("console",`return (async()=>{\n${code}\n})()`);
@@ -1404,6 +1427,9 @@ async function runJS(code){
 let webR=null, webRTried=false;
 const WEBR_BASE="https://webr.r-wasm.org/latest/";
 const rInstalled=new Set();
+// Set by whoever is waiting on R, to say which packages are downloading.
+let onRInstall=null;
+const pkgPhrase=(ps)=>`Installing ${ps.length>1?ps.slice(0,-1).join(", ")+" and "+ps[ps.length-1]:ps[0]}, first time only…`;
 async function bootR(){
   if(webR) return webR;
   try{
@@ -1425,6 +1451,7 @@ async function ensureRPkgs(pkgs){
   const want=(pkgs||[]).filter(p=>!rInstalled.has(p));
   if(!want.length) return;
   const w=await bootR();
+  if(typeof onRInstall==="function"){ try{ onRInstall(want); }catch(e){} }
   for(const p of want.filter(p=>R_UNIVERSE[p]))
     await w.installPackages([p],{repos:[R_UNIVERSE[p],"https://repo.r-wasm.org/"],quiet:true});
   const rest=want.filter(p=>!R_UNIVERSE[p]);
@@ -1630,12 +1657,14 @@ function runnerEl(lang,opts){
       }else{
         let res;
         if(lang==="javascript") res=await runJS(code);
-        else if(lang==="python") res=await runPython(code);
+        else if(lang==="python"){ res=await runPython(code); if(res.warnings) res.output=[res.output,res.warnings].filter(Boolean).join("\n"); }
         else if(lang==="r"){
           // library()/require() calls name the packages the code needs — install
           // them like a chapter's pkgs list so scratch code matches chapter code.
           const detected=[...code.matchAll(/\b(?:library|require)\(\s*["']?([A-Za-z][A-Za-z0-9.]*)["']?\s*\)/g)].map(m=>m[1]);
-          res=await runR(code,[...new Set([...(opts&&opts.pkgs||[]),...detected])]);
+          onRInstall=(ps)=>{ btn.textContent=pkgPhrase(ps); };
+          try{ res=await runR(code,[...new Set([...(opts&&opts.pkgs||[]),...detected])]); }
+          finally{ onRInstall=null; }
         }else res={ok:false,output:"",error:"This language does not execute in the app."};
         outLab.textContent=res.ok?"Output":res.runtime?"Could not load a package":"Output · error";
         if(res.runtime) res.error=(res.error||"")+"\n\nThat is a fault in the WebR runtime, not in your code. Reload the app before running more R.";
@@ -1713,12 +1742,24 @@ function gradeIt(lang,code,ex,t){
 
 /* ============ actions ============ */
 function nextConcept(){ const solid=S.solid[S.lang]||[]; return LADDER[S.lang].find(c=>!solid.includes(c))||"review"; }
+let lastTaskT=null;
 function pickTask(){
   const solid=S.solid[S.lang]||[], target=nextConcept(), pool=BANK[S.lang]||[];
   const matches=pool.filter(x=>x.c===target);
   const unseen=pool.filter(x=>!solid.includes(x.c));
-  const set = matches.length?matches : (unseen.length?unseen:pool);
-  return set[Math.floor(Math.random()*set.length)]||null;
+  let set = matches.length?matches : (unseen.length?unseen:pool), review=false;
+  if(target==="review"){
+    // Review drills the concepts you have failed first, and never repeats
+    // the drill just shown when there is another to pick.
+    const shaky=S.shaky[S.lang]||[];
+    const weak=pool.filter(x=>shaky.includes(x.c));
+    set=weak.length?weak:pool; review=true;
+    const fresh=set.filter(x=>x.t!==lastTaskT); if(fresh.length) set=fresh;
+  }
+  const t=set[Math.floor(Math.random()*set.length)]||null;
+  if(!t) return null;
+  const c=clone(t); c._lang=S.lang; if(review) c._review=true; lastTaskT=c.t;
+  return c;
 }
 function teach(){
   lesson=nextConcept(); task=null; exec=null; grade=null; banner=null;
@@ -1741,7 +1782,7 @@ function restoreDraftTask(){
   if(d.book){ const ch=chapterById(d.book); const i=ch?ch.exercises.findIndex(x=>x.t===d.t):-1;
     if(i>=0){ t=clone(ch.exercises[i]); t.book=d.book; if(ch.pkgs&&ch.pkgs.length) t.pkgs=clone(ch.pkgs); } }
   else t=(BANK[d.lang]||[]).find(x=>x.t===d.t)||null;
-  if(t){ task=t; secs=0; loggedSecs=0; }
+  if(t){ t._lang=d.lang; task=t; secs=0; loggedSecs=0; }
 }
 function newTask(){
   task=pickTask(); lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null;
@@ -1749,9 +1790,18 @@ function newTask(){
   startTimer(); render();
   setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
+// One run at a time. The exercise is held for the whole run, the controls
+// that would swap it are disabled, and busy always clears, even on an error.
 async function submit(){
-  const code=$("#code").value;
+  if(busy) return;
+  try{ await submitRun(); }
+  catch(e){ busy=null; banner="Grading stopped on an app error: "+(e&&e.message||e)+". Nothing was recorded."; render(); }
+}
+async function submitRun(){
+  const ta=$("#code"); const code=ta?ta.value:"";
   if(!code.trim()||!task) return;
+  if(task._lang&&task._lang!==S.lang) return;
+  const held=task;
   ensureGame();
   // Hearts gate graded attempts only. Reading and lessons are never blocked.
   if(heartsLeft()<=0){
@@ -1765,7 +1815,7 @@ async function submit(){
   if(kind==="native"){ exec=await runJS(code); }
   else if(kind==="pyodide"){
     busy = pyodide?"Running your code…":(online()?"Booting Python — one-time ~20s download":"Checking for the Python runtime…"); render();
-    try{ exec=await runPython(code); }
+    try{ exec=await runPython(code,{fresh:true}); }
     catch(e){
       S.queue.push({date:today(),lang:S.lang,concept:task.c,title:task.t,code,expected:task.o,secs,book:task.book||null}); persist();
       banner=`Python could not run (${e.message}). Your submission is queued — reconnect and tap "Grade queued" to run it for real. Static checks below still apply.`;
@@ -1773,11 +1823,13 @@ async function submit(){
   }
   else if(kind==="webr"){
     busy = webR?"Running your code…":(online()?"Booting R — one-time download":"Checking for the R runtime…"); render();
-    try{ exec=await runR(code,task.pkgs); }
+    onRInstall=(ps)=>{ busy=pkgPhrase(ps); render(); };
+    try{ exec=await runR(code,task.pkgs); busy="Running your code…"; }
     catch(e){
       S.queue.push({date:today(),lang:S.lang,concept:task.c,title:task.t,code,expected:task.o,secs,book:task.book||null,pkgs:task.pkgs||null}); persist();
       banner=`R could not run (${e.message}). Your submission is queued — reconnect and tap "Grade queued" to run it for real. Static checks below still apply.`;
     }
+    onRInstall=null;
   }
   if(exec&&exec.runtime){
     // Not the learner's fault, so no grade, no session, no heart.
@@ -1785,6 +1837,7 @@ async function submit(){
     banner=`R could not load ${pkg?"the "+pkg+" package":"a package"} this code needs. That is a fault in the WebR runtime, not in your code: nothing was graded and no heart was lost. Reload the app before running more R; if it keeps happening, this exercise cannot run in the app for now.`;
     exec=null; grade=null; busy=null; render(); return;
   }
+  if(task!==held){ exec=null; grade=null; busy=null; render(); return; }
   if(exec) exec.code=code;
   grade=gradeIt(S.lang,code,exec,task);
   const k=taskKey(task);
@@ -1868,7 +1921,7 @@ async function drainQueue(){
     const kind=(LANGS[q.lang]||{}).runs;
     if(kind!=="pyodide"&&kind!=="webr"){ still.push(q); continue; }
     try{
-      const ex = kind==="webr" ? await runR(q.code,q.pkgs) : await runPython(q.code);
+      const ex = kind==="webr" ? await runR(q.code,q.pkgs) : await runPython(q.code,{fresh:true});
       const g=gradeIt(q.lang,q.code,ex,{o:q.expected});
       const solid=S.solid[q.lang]||[], shaky=S.shaky[q.lang]||[];
       const pass=g.mastered;
@@ -1961,7 +2014,7 @@ function startBookExercise(chId,i){
   const ch=chapterById(chId); if(!ch||!ch.exercises[i]) return;
   const lang=bookLangOf(chId);
   if(S.lang!==lang){ S.lang=lang; persist(); }
-  task=clone(ch.exercises[i]); task.book=chId;
+  task=clone(ch.exercises[i]); task.book=chId; task._lang=lang;
   // R exercises declare the packages WebR must install before grading.
   if(ch.pkgs&&ch.pkgs.length) task.pkgs=clone(ch.pkgs);
   lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null; view="practice";
@@ -2159,7 +2212,7 @@ function render(){
   const nav=el("nav",{});
   const langs=el("div",{class:"navgrp",role:"group","aria-label":"Language"});
   for(const[k,v]of Object.entries(LANGS))
-    langs.append(el("button",{class:"tab"+(S.lang===k?" on":""),"aria-pressed":S.lang===k?"true":"false","aria-label":v.label,onclick:()=>{S.lang=k;persist();task=null;lesson=null;exec=null;grade=null;stopTimer();render();}},v.tag+(v.star?" ★":"")));
+    langs.append(el("button",{class:"tab"+(S.lang===k?" on":""),"aria-pressed":S.lang===k?"true":"false","aria-label":v.label,disabled:busy?"":null,onclick:()=>{if(busy)return;S.lang=k;persist();task=null;lesson=null;exec=null;grade=null;stopTimer();render();}},v.tag+(v.star?" ★":"")));
   const views=el("div",{class:"navgrp",role:"group","aria-label":"View"});
   [["practice","PRACTICE"],["book","BOOK"],["ledger","LEDGER"]].forEach(([v,label])=>
     views.append(el("button",{class:"tab"+(view===v?" on":""),"aria-pressed":view===v?"true":"false",onclick:()=>{view=v;render();}},label)));
@@ -2204,13 +2257,22 @@ function render(){
         `${solid.length} / ${LADDER[S.lang].length} cleared · ${runs==="native"?"graded by running your code":(runs==="pyodide"||runs==="webr")?"graded by running your code (needs runtime)":"static checks only"}`));
     if(LESSONS[S.lang]&&LESSONS[S.lang][nc])
       mile.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:teach},"Teach me this"));
-    mile.append(el("button",{class:"primary",onclick:newTask},task?"Next exercise":"Give me an exercise"));
+    mile.append(el("button",{class:"primary",disabled:busy?"":null,onclick:()=>{ if(!busy) newTask(); }},task?"Next exercise":"Give me an exercise"));
     app.append(mile);
 
     if(lesson) renderLesson(app);
-    if(task) renderTask(app);
-    if(exec) renderRun(app);
-    if(grade) renderGrade(app);
+    // An exercise opened in another language (say, before a jump to the other
+    // book) is never shown, or graded, under this tab.
+    const away=task&&task._lang&&task._lang!==S.lang;
+    if(away){
+      const home=task._lang;
+      app.append(el("div",{class:"card"},el("span",{class:"lab"},"Open exercise"),
+        el("p",{class:"note"},`Your ${LANGS[home].label} exercise "${task.t}" is still open.`),
+        el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{S.lang=home;persist();render();}},`Back to it in ${LANGS[home].label}`)));
+    }
+    if(task&&!away) renderTask(app);
+    if(exec&&!away) renderRun(app);
+    if(grade&&!away) renderGrade(app);
 
     // playground: free-run scratch for the current language tab
     const pg=el("div",{class:"card"});
@@ -2390,7 +2452,7 @@ function renderLesson(app){
 function renderTask(app){
   const c=el("div",{class:"card",id:"taskcard"});
   const chOfTask=task.book&&chapterById(task.book);
-  c.append(el("span",{class:"lab"},chOfTask?`Book exercise · Chapter ${chOfTask.n} · ${task.c}`:task.c),el("h2",{},task.t),el("p",{class:"brief"},task.b));
+  c.append(el("span",{class:"lab"},chOfTask?`Book exercise · Chapter ${chOfTask.n} · ${task.c}`:task._review?`Reviewing: ${task.c}`:task.c),el("h2",{},task.t),el("p",{class:"brief"},task.b));
   c.append(el("div",{style:"margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)"},
     el("span",{class:"lab"},task.o!=null?"Expected output · checked automatically":"Expected result · not auto-checkable"),
     el("pre",{},task.o??"—")));
@@ -2424,14 +2486,45 @@ function renderRun(app){
       c.append(el("p",{class:"note diffnote"},`Line ${at.n} of your code raised it: `,el("code",{},at.src)));
       c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>selectLine(at.n)},`Show line ${at.n} in the editor`));
     }
+    const why=explainError(exec.error);
+    if(why){
+      c.append(el("p",{class:"note",style:"margin-top:10px"},el("b",{},why[0]+": "),why[1]));
+      if(S.lang==="python"&&chapterById("ch05")) c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>{
+        openBook("ch05",1);
+        setTimeout(()=>showBackPill("Back to your exercise",()=>{ view="practice"; render();
+          setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }),80);
+      }},"How to read a traceback"));
+    }
     c.append(el("span",{class:"lab",style:"margin-top:10px"},"Traceback"),el("pre",{class:"sig"},exec.error));
   }
+  if(exec.warnings) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Python warned (not graded)"),el("pre",{class:"gold"},exec.warnings));
   c.append(el("span",{class:"lab",style:"margin-top:10px"},"Your output"),el("pre",{},exec.output||"(nothing printed)"));
   if(task.o!=null&&!pass) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Expected"),el("pre",{class:"teal"},task.o));
   if(exec.ok&&task.o!=null&&!pass){ const d=firstDiff(exec.output,task.o); if(d) c.append(d); }
   app.append(c);
 }
 
+// One sentence per common error, phrased as the mistake that usually causes
+// it. Never the fix for a particular exercise.
+const ERROR_NOTES={
+  NameError:"Python met a name it has never seen. Usually a typo, a variable used before the line that creates it, or a string missing its quotes.",
+  IndentationError:"The spaces at the start of a line do not match the block around it. Every line inside one block needs the same indent.",
+  TabError:"Tabs and spaces are mixed in the indentation. Use spaces only.",
+  SyntaxError:"Python could not read the line as code. Look for a missing colon, bracket or quote on that line or the one above it.",
+  TypeError:"An operation got a value of the wrong type, such as adding a number to a string, or calling a function with the wrong number of arguments.",
+  IndexError:"The code asked for a position past the end of a list or string. Positions start at 0, so the last one is len() minus 1.",
+  KeyError:"The code looked up a dictionary key that is not in it. Check the spelling and case of the key.",
+  ValueError:"The type was right but the value was not, such as int() on text that is not a whole number.",
+  ZeroDivisionError:"The code divided by zero. Find where the divisor became 0.",
+  AttributeError:"The value has no method or attribute by that name. Check its type and the spelling.",
+  UnboundLocalError:"A function assigns to a name, which makes it local, then reads it before that assignment runs.",
+  ModuleNotFoundError:"That module is not available here. Check the spelling; some desktop libraries cannot run in this app.",
+};
+function explainError(err){
+  const last=String(err||"").trim().split("\n").pop()||"";
+  const m=last.match(/^(\w+(?:Error|Exception))\b/);
+  return m&&ERROR_NOTES[m[1]]?[m[1],ERROR_NOTES[m[1]]]:null;
+}
 // Python tracebacks name the failing line as  File "<exec>", line N.
 // Returns {n, src} for the last such line that exists in the code, else null.
 function errorLine(err,code){
@@ -2470,6 +2563,19 @@ function firstDiff(got,want){
   }
   return null;
 }
+// What comes after a pass: the next exercise in the same chapter, the next
+// chapter after the last one, or the next ladder drill.
+function nextStep(){
+  if(task.book){
+    const ch=chapterById(task.book); if(!ch) return null;
+    const i=ch.exercises.findIndex(x=>x.t===task.t);
+    if(i>=0&&i+1<ch.exercises.length) return {label:`Exercise ${i+2} of ${ch.exercises.length}`,go:()=>startBookExercise(task.book,i+1)};
+    const order=(bookFor(bookLangOf(task.book))||{order:[]}).order, j=order.indexOf(task.book);
+    if(j>=0&&j+1<order.length&&chapterById(order[j+1])) return {label:"Next chapter",go:()=>{ task=null; exec=null; grade=null; openBook(order[j+1],0); }};
+    return null;
+  }
+  return {label:"Next exercise",go:newTask};
+}
 function renderGrade(app){
   const c=el("div",{class:"card thick",id:"gradecard"});
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Graded"),
@@ -2485,6 +2591,10 @@ function renderGrade(app){
       pips, el("p",{class:"note"},grade.notes[k])));
   });
   c.append(el("p",{class:"verdict"},grade.verdict));
+  if(task&&grade.mastered&&grade.scores.correctness>=4){
+    const step=nextStep();
+    if(step) c.append(el("button",{class:"primary",style:"margin-top:14px",onclick:step.go},step.label));
+  }
 
   // A wrong book exercise points back at the reading it came from.
   // Only when execution proved it wrong — a queued/static grade proves nothing.
@@ -2814,7 +2924,7 @@ function renderLedger(app,solid,shaky){
     st.append(el("div",{class:"row",style:"margin-top:10px"},
       el("span",{style:"font-size:14.5px"},label),
       el("button",{class:"ghost",style:on?"border-color:var(--teal);color:var(--teal)":"",
-        onclick:()=>{S.game.opts[key]=!on; if(key==="hearts"&&!S.game.opts[key]) S.game.hearts=HEART_MAX; persist(); render();}},on?"On":"Off")));
+        onclick:()=>{S.game.opts[key]=!on; persist(); render();}},on?"On":"Off")));
     if(note) st.append(el("p",{class:"note",style:"margin:4px 0 0"},note));
   };
   st.append(el("div",{class:"row",style:"margin-top:10px"},
