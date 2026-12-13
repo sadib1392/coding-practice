@@ -2536,7 +2536,7 @@ function render(){
       el("span",{class:"lab"},"Next milestone"),
       el("div",{style:"font-size:18px;font-weight:400;margin-top:6px"},nc),
       el("div",{class:"meta",style:"margin-top:4px"},
-        `${solid.length} / ${LADDER[S.lang].length} cleared · ${runs==="native"?"graded by running your code":(runs==="pyodide"||runs==="webr")?"graded by running your code (needs runtime)":"static checks only"}`));
+        `${solid.length} / ${LADDER[S.lang].length} cleared · ${runs==="native"?"graded by running your code":(runs==="pyodide"||runs==="webr")?`graded by running your code (${runs==="pyodide"?"Python":"R"} loads on your first run)`:"static checks only"}`));
     if(LESSONS[S.lang]&&LESSONS[S.lang][nc])
       mile.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:teach},"Teach me this"));
     mile.append(el("button",{class:"primary",disabled:busy?"":null,onclick:()=>{ if(!busy) newTask(); }},task?"Next exercise":"Give me an exercise"));
