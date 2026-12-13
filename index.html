@@ -77,6 +77,7 @@
       radial-gradient(farthest-side at 0 50%,rgba(20,25,22,.22),transparent) left center/10px 100% no-repeat scroll,
       radial-gradient(farthest-side at 100% 50%,rgba(20,25,22,.22),transparent) right center/10px 100% no-repeat scroll,
       var(--deep)}
+  pre.sig{white-space:pre-wrap}   /* error messages read as sentences: wrap them */
   button{font-family:var(--sans);cursor:pointer}
   .tab{font-size:12px;font-weight:500;letter-spacing:.05em;background:transparent;color:var(--soft);
     border:1px solid var(--rule);border-radius:6px;padding:7px 12px}
@@ -1446,7 +1447,11 @@ async function runPython(code,opts){
     return done({ok:false,output:out.join("\n"),error:(i>=0?ls.slice(i).slice(-6):ls.slice(-3)).join("\n")});
   }
 }
-async function runJS(code){
+// The JavaScript runner core. It is self-contained so the same source runs
+// in a Worker (see runJS) or, where Workers are missing, on the page.
+// Returns {ok, output, error, line}: line is the line of your code that
+// threw, when the engine's stack trace says so.
+async function jsRunCore(code){
   // Print values the way a JavaScript console does for the cases JSON gets
   // wrong (undefined, NaN, Infinity, BigInt, functions, Map, Set, Error).
   // Plain arrays and objects keep JSON, so existing expected outputs hold.
@@ -1463,12 +1468,43 @@ async function runJS(code){
     try{ const j=JSON.stringify(v); return j===undefined?String(v):j; }catch(e){ return String(v); }
   };
   const shim={log:(...a)=>out.push(a.map(fmt).join(" ")),error:(...a)=>out.push(a.map(fmt).join(" ")),warn:()=>{},info:(...a)=>out.push(a.map(fmt).join(" "))};
+  const wrap=(c)=>new Function("console",`return (async()=>{\n${c}\n})()`);
+  // Line numbers in a stack differ by engine, so measure the offset with a
+  // probe that throws on its own first line.
+  const lineOf=(err)=>{ const st=String(err&&err.stack||"");
+    const m=st.match(/<anonymous>:(\d+):\d+/)||st.match(/> Function:(\d+):\d+/)||st.match(/(?:^|\n)[^\n@]*@(?![^\n]*(?:https?|blob):)[^\n]*?:(\d+):\d+/);
+    return m?+m[1]:null; };
+  let line=null;
   try{
-    const fn=new Function("console",`return (async()=>{\n${code}\n})()`);
+    const fn=wrap(code);
     await fn(shim);
     await new Promise(r=>setTimeout(r,700));
     return {ok:true,output:out.join("\n")};
-  }catch(e){ return {ok:false,output:out.join("\n"),error:String(e.message||e)}; }
+  }catch(e){
+    try{ await wrap("throw new Error('probe')")({}); }catch(p){ const a=lineOf(p), b=lineOf(e); if(a!=null&&b!=null){ const n=b-a+1; if(n>=1&&n<=String(code).split("\n").length) line=n; } }
+    return {ok:false,output:out.join("\n"),error:String(e&&e.name&&e.name!=="Error"?e.name+": "+e.message:(e&&e.message)||e),line};
+  }
+}
+// JavaScript runs in a Worker: a loop that never ends is stopped after 5
+// seconds instead of freezing the app, and the code cannot reach the app's
+// own variables. Without Worker support it runs on the page as before.
+const JS_LIMIT_MS=5000;
+let jsWorkerURL=null;
+async function runJS(code){
+  let w=null;
+  try{
+    if(typeof Worker==="function"&&typeof Blob==="function"&&typeof URL!=="undefined"&&URL.createObjectURL){
+      if(!jsWorkerURL) jsWorkerURL=URL.createObjectURL(new Blob([`const jsRunCore=${jsRunCore.toString()};\nself.onmessage=async e=>{ self.postMessage(await jsRunCore(e.data)); };`],{type:"text/javascript"}));
+      w=new Worker(jsWorkerURL);
+    }
+  }catch(e){ w=null; }
+  if(!w) return jsRunCore(code);
+  return new Promise(resolve=>{
+    const t=setTimeout(()=>{ try{w.terminate();}catch(e){} resolve({ok:false,output:"",error:`Stopped after ${JS_LIMIT_MS/1000} seconds. The code may be stuck in a loop that never ends.`}); },JS_LIMIT_MS+700);
+    w.onmessage=e=>{ clearTimeout(t); try{w.terminate();}catch(x){} resolve(e.data); };
+    w.onerror=e=>{ clearTimeout(t); try{w.terminate();}catch(x){} if(e&&e.preventDefault) e.preventDefault(); resolve({ok:false,output:"",error:String(e&&e.message||"The code could not run.")}); };
+    w.postMessage(code);
+  });
 }
 
 /* R runs on WebR (R compiled to WASM). It needs no cross-origin isolation, so
@@ -2688,12 +2724,12 @@ function renderRun(app){
   if(!exec.ok){
     // Lead with where it broke: the line number and the line itself, then the
     // error, with a button that selects that line in the editor.
-    const at=errorLine(exec.error,exec.code);
+    const at=errorLine(exec.error,exec.code)||(exec.line&&exec.code!=null?{n:exec.line,src:String(exec.code).split("\n")[exec.line-1].trim()||"(blank line)"}:null);
     if(at){
       c.append(el("p",{class:"note diffnote"},`Line ${at.n} of your code raised it: `,el("code",{},at.src)));
       c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>selectLine(at.n)},`Show line ${at.n} in the editor`));
     }
-    const why=explainError(exec.error);
+    const why=S.lang==="python"?explainError(exec.error):null;
     if(why){
       c.append(el("p",{class:"note",style:"margin-top:10px"},el("b",{},why[0]+": "),why[1]));
       if(S.lang==="python"&&chapterById("ch05")) c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>{
@@ -2702,7 +2738,7 @@ function renderRun(app){
           setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }),80);
       }},"How to read a traceback"));
     }
-    c.append(el("span",{class:"lab",style:"margin-top:10px"},"Traceback"),el("pre",{class:"sig"},exec.error));
+    c.append(el("span",{class:"lab",style:"margin-top:10px"},S.lang==="python"?"Traceback":"Error"),el("pre",{class:"sig"},exec.error));
   }
   if(exec.warnings) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Python warned (not graded)"),el("pre",{class:"gold"},exec.warnings));
   c.append(el("span",{class:"lab",style:"margin-top:10px"},"Your output"),el("pre",{},exec.output||"(nothing printed)"));
