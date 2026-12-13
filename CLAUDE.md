@@ -145,7 +145,7 @@ Everything below is merged to `main` and deployed:
   cache so rendering works offline after first use. Rendering is display
   only — Mermaid **grading** is still static and still capped, as disclosed.
 - Nav is three tabs: PRACTICE / BOOK / LEDGER, plus language tabs.
-- Service worker `SHELL` is at `shell-v11`.
+- Service worker `SHELL` is bumped with every shell change; `tests/sw_check.mjs` enforces it.
 - **Themes**: Light (default) / Dark / System, chosen in the ledger. See the
   theme constraint under "Hard constraints".
 
@@ -352,6 +352,13 @@ would apply. Until verified, keep writing original text.
   gotchas phrased as the mistake the learner will actually make.
 
 ## Testing
+
+**One command runs everything:** `node tests/run_all.mjs` (add `--fast` to
+skip the WebR suites). It finds Python 3.12 and prints one pass/fail table.
+`tests/hint_check.mjs` fails if a tier-3 hint prints its exercise's answer;
+`tests/sw_check.mjs` fails if a book file is missing from one of the three
+lists, or shell files changed since origin/main without a SHELL bump. WebR
+and Mermaid are pinned (0.6.0, 11.17.2): install `webr@0.6.0` to match.
 
 No framework; jsdom harnesses in `tests/`. Setup: `npm install jsdom webr`
 (both dev-only and gitignored; `webr` drives the R verify scripts). Run the
