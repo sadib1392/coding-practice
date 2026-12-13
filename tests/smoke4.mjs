@@ -383,6 +383,19 @@ setTimeout(async () => {
     w.eval('S.highlights={k:[[4,9]]};');
     check(marks('The quick fox').join() === 'quick', 'older highlights without text keep their offsets');
   }
+
+  // --- spaced review and the wall-clock timer ---
+  {
+    const d16 = makeDom(null); await wait(60);
+    const w = d16.window;
+    const T = w.eval('today()');
+    w.eval(`S.lang="python"; S.solid.python=[LADDER.python[0]]; S.sessions=[{date:"2000-01-01",lang:"python",mins:1,topic:LADDER.python[0],score:5,verdict:"v"},{date:"${T}",lang:"python",mins:1,topic:"x",score:2,verdict:"v"},{date:"${T}",lang:"python",mins:1,topic:"x",score:2,verdict:"v"}];`);
+    check(w.eval('staleConcepts("python")').length === 1, 'a concept passed long ago is due for review');
+    const t = w.eval('pickTask()');
+    check(t._review && t.c === w.eval('LADDER.python[0]'), 'the third drill of the day reviews it');
+    w.eval('secs=0; startTimer(); tickAt=Date.now()-5000; tick(); stopTimer();');
+    check(w.eval('secs') >= 5, 'the clock counts elapsed wall time, not ticks');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
