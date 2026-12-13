@@ -97,7 +97,13 @@ setTimeout(async () => {
     check(fd('a\nb\nc', 'a\nB\nc') === 'First difference is line 2. You printed b where the expected line is B', 'firstDiff names a changed line');
     check((fd('a', 'a\nb') || '').startsWith('Line 2 is missing'), 'firstDiff names a missing line');
     check((fd('a\nb', 'a') || '').startsWith('Line 2 is extra'), 'firstDiff names an extra line');
-    check(fd('x  y\n\n', 'x y') === null, 'firstDiff ignores whitespace norm() ignores');
+    check(fd('x y  \n\n', 'x y') === null, 'firstDiff ignores trailing spaces and end blank lines');
+    check(/different spacing/.test(fd('x  y', 'x y') || ''), 'firstDiff names a spacing-only difference');
+    // Layout counts: an indent-free answer to an indented expected output fails.
+    const gSp = w.eval('gradeIt')('python', 'print(1)', { ok: true, output: 'Intro\nSetup' }, { o: 'Intro\n  Setup' });
+    check(gSp.scores.correctness === 3 && !(gSp.mastered && gSp.scores.correctness >= 4), 'missing indent is not a pass (correctness 3)');
+    const gSp2 = w.eval('gradeIt')('python', 'print(1)', { ok: true, output: 'Intro  \n  Setup\n' }, { o: 'Intro\n  Setup' });
+    check(gSp2.scores.correctness === 5, 'trailing spaces and a final newline still pass');
     check(!!d.querySelector('.diffnote code'), 'MISMATCH card shows the first-difference note');
 
     // 7b. a Python crash names the learner's failing line (innermost <exec> frame)

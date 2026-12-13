@@ -6,7 +6,7 @@
 // the reference solutions live here, in REFS, keyed by "lang|title". Drift in
 // either direction fails: a drill with o != null and no reference, a reference
 // with no drill, or a reference whose output does not match the stored o under
-// the app's own norm().
+// the app's own grading comparison, sameOutput().
 //
 // Python runs on Python 3.12 (the version Pyodide 0.26.4 ships), found the same
 // way as tests/run_all.mjs. Each Python solution runs isolated (-I) in a fresh
@@ -305,7 +305,7 @@ const dom = new JSDOM(html, {
   },
 });
 const w = dom.window;
-const norm = w.eval('norm');
+const same = w.eval('sameOutput');
 const BANK = w.eval('BANK');
 
 function runPy(code) {
@@ -361,7 +361,7 @@ const results = await Promise.all(jobs.map(async j => ({ ...j, r: j.lang === 'py
 for (const { key, x, r } of results) {
   ran++;
   if (!r.ok) { console.log(`  FAIL: ${key} reference solution errored:\n${r.out}`); fails++; continue; }
-  if (norm(r.out) !== norm(x.o)) {
+  if (!same(r.out, x.o)) {
     console.log(`  FAIL: ${key}\n    expected: ${JSON.stringify(x.o)}\n    got:      ${JSON.stringify(r.out.replace(/\n$/, ''))}`);
     fails++;
   }
