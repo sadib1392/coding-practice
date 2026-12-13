@@ -1401,8 +1401,14 @@ const online=()=>navigator.onLine;
 let task=null, lesson=null, hintTier=0, secs=0, loggedSecs=0, passedCode=null, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
 
 function flash(msg){ banner=msg; render(); }
-function startTimer(){ if(timer)clearInterval(timer); running=true; timer=setInterval(()=>{secs++; const t=todaySecs(), c=$("#clock"),b=$("#bar"); if(c){c.textContent=fmtClock(); c.className="clock "+(t>=900?"teal":"");} if(b){b.style.width=Math.min(100,t/900*100)+"%"; b.style.background=t>=900?"var(--teal)":"var(--gold)";}},1000); }
-function stopTimer(){ running=false; if(timer)clearInterval(timer); }
+// The clock adds real elapsed time (Date.now), not one second per tick, so
+// throttled timers do not lose time; it stops while the page is hidden
+// (phone locked or app in the background), so that time is not counted.
+let tickAt=0;
+function tick(){ const now=Date.now(); if(tickAt&&!document.hidden){ secs+=Math.max(0,Math.round((now-tickAt)/1000)); } tickAt=now; }
+try{ document.addEventListener("visibilitychange",()=>{ if(!running) return; if(document.hidden){ tick(); } else { tickAt=Date.now(); } }); }catch(e){}
+function startTimer(){ if(timer)clearInterval(timer); running=true; tickAt=Date.now(); timer=setInterval(()=>{tick(); const t=todaySecs(), c=$("#clock"),b=$("#bar"); if(c){c.textContent=fmtClock(); c.className="clock "+(t>=900?"teal":"");} if(b){b.style.width=Math.min(100,t/900*100)+"%"; b.style.background=t>=900?"var(--teal)":"var(--gold)";}},1000); }
+function stopTimer(){ if(running) tick(); running=false; tickAt=0; if(timer)clearInterval(timer); }
 // Today's clock: minutes already logged today plus the exercise running now
 // (only the part not yet logged).
 const todaySecs=()=>{ const d=today(); return (S.sessions||[]).filter(x=>x.date===d).reduce((a,x)=>a+(x.mins||0)*60,0)+Math.max(0,secs-loggedSecs); };
@@ -1896,11 +1902,23 @@ function gradeIt(lang,code,ex,t){
 /* ============ actions ============ */
 function nextConcept(){ const solid=S.solid[S.lang]||[]; return LADDER[S.lang].find(c=>!solid.includes(c))||"review"; }
 let lastTaskT=null;
+function staleConcepts(lang){
+  const solid=S.solid[lang]||[], last={};
+  for(const x of (S.sessions||[])) if(x.lang===lang&&x.score>=4&&(!last[x.topic]||x.date>last[x.topic])) last[x.topic]=x.date;
+  return solid.filter(c=>last[c]&&dayGap(last[c],today())>=10);
+}
 function pickTask(){
   const solid=S.solid[S.lang]||[], target=nextConcept(), pool=BANK[S.lang]||[];
   const matches=pool.filter(x=>x.c===target);
   const unseen=pool.filter(x=>!solid.includes(x.c));
   let set = matches.length?matches : (unseen.length?unseen:pool), review=false;
+  // Spaced review: a concept last passed 10 or more days ago comes back as
+  // every third drill of the day, so it is practised before it fades.
+  // Worked out from the sessions list; nothing new is stored.
+  if(target!=="review"&&set===matches){
+    const stale=staleConcepts(S.lang), doneToday=(S.sessions||[]).filter(x=>x.date===today()&&x.lang===S.lang).length;
+    if(stale.length&&doneToday%3===2){ const st=pool.filter(x=>stale.includes(x.c)); if(st.length){ set=st; review=true; } }
+  }
   if(target==="review"){
     // Review drills the concepts you have failed first, and never repeats
     // the drill just shown when there is another to pick.
