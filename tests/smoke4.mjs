@@ -363,6 +363,13 @@ setTimeout(async () => {
     check(d13.window.eval('view') === 'book' && d13.window.eval('bookCh') === 'r02' && d13.window.eval('S.lang') === 'r', 'an address for an R chapter opens it under the R tab');
     check(d13.window.eval('getComputedStyle(document.querySelector("pre")||document.body).whiteSpace') !== 'pre-wrap', 'code blocks keep whole lines');
   }
+
+  // --- JS runner names the line that threw ---
+  {
+    const d14 = makeDom(null); await wait(60);
+    const r = await d14.window.eval('jsRunCore("const a = 1;\\nconst b = a.foo.bar;")');
+    check(r.ok === false && r.line === 2, 'a JS error names line 2 (got ' + r.line + ')');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
