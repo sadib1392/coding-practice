@@ -350,6 +350,19 @@ setTimeout(async () => {
     w.eval(`importData(new File([${JSON.stringify(good.replace('777', '5'))}], "p.json"))`); await wait(150);
     check(w.eval('S.game.xp') === 777, 'declining the confirm changes nothing');
   }
+
+  // --- screens have addresses; a reload returns to the same chapter ---
+  {
+    const d12 = makeDom(null); await wait(60);
+    const w = d12.window;
+    w.eval('openBook("ch05")');
+    check(w.location.hash === '#book/ch05', 'opening a chapter sets #book/ch05');
+    const d13 = makeDom(w.eval('persist(); localStorage.getItem("' + KEY + '")'));
+    await wait(30);
+    d13.window.history.replaceState(null, '', '#book/r02'); d13.window.eval('routing=true; readHash(); routing=false; render();');
+    check(d13.window.eval('view') === 'book' && d13.window.eval('bookCh') === 'r02' && d13.window.eval('S.lang') === 'r', 'an address for an R chapter opens it under the R tab');
+    check(d13.window.eval('getComputedStyle(document.querySelector("pre")||document.body).whiteSpace') !== 'pre-wrap', 'code blocks keep whole lines');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }
