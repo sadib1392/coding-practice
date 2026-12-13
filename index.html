@@ -1755,6 +1755,10 @@ if(window.visualViewport){
   });
 }
 
+// What you typed in a Playground or Try it box, kept in memory per box so a
+// redraw (a lesson opening, a setting changing) does not empty it. Not
+// stored: these boxes are scratch space.
+const runnerMem={};
 function runnerEl(lang,opts){
   const wrap=el("div",{});
   const ta=el("textarea",{class:"runbox",spellcheck:"false",autocapitalize:"off",autocorrect:"off",
@@ -1763,6 +1767,10 @@ function runnerEl(lang,opts){
   // Python code that calls input() reads its answers from here, one per line.
   const stdinBox=lang==="python"?el("textarea",{class:"runbox",rows:"2",style:"min-height:0;margin-top:8px",spellcheck:"false",autocapitalize:"off",autocorrect:"off",
     placeholder:"Input lines for input(), one per line (optional)","aria-label":"Input lines for input()"}):null;
+  const mk=opts&&opts.key;
+  if(mk&&runnerMem[mk]){ ta.value=runnerMem[mk].code||""; if(stdinBox) stdinBox.value=runnerMem[mk].stdin||""; }
+  const remember=()=>{ if(mk) runnerMem[mk]={code:ta.value,stdin:stdinBox?stdinBox.value:""}; };
+  ta.addEventListener("input",remember); if(stdinBox) stdinBox.addEventListener("input",remember);
   const outWrap=el("div",{style:"display:none;margin-top:10px"});
   const outLab=el("span",{class:"lab"},"Output");
   const outPre=el("pre",{style:"margin-top:6px"});
@@ -2551,7 +2559,7 @@ function render(){
     pg.append(el("p",{class:"note",style:"margin-top:4px"},
       S.lang==="mermaid"?"Write Mermaid source and render the diagram in place. Rendering is display only: graded correctness for Mermaid is still capped, as the footer says."
                         :`Run any ${LANGS[S.lang].label} with nothing on the line: no grading, no hearts, no log.`));
-    pg.append(runnerEl(S.lang,{}));
+    pg.append(runnerEl(S.lang,{key:"play|"+S.lang}));
     app.append(pg);
   }
 
@@ -3034,6 +3042,7 @@ function runInTry(code){
   const box=document.querySelector("#btry textarea.runbox"), btn=document.querySelector("#btry button");
   if(!box||!btn) return;
   box.value=code;
+  try{ box.dispatchEvent(new Event("input")); }catch(e){}
   const t=document.getElementById("btry"); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:scrollMode(),block:"start"});
   btn.click();
 }
@@ -3175,7 +3184,7 @@ function renderChapter(app,chId,ch){
   tr.append(el("span",{class:"lab"},"Try it yourself"));
   tr.append(el("p",{class:"note",style:"margin-top:4px"},
     `Scratch space: run any ${LANGS[tryLang].label} here while you work through the chapter. Nothing is graded and nothing is saved.`));
-  tr.append(runnerEl(tryLang,{pkgs:ch.pkgs}));
+  tr.append(runnerEl(tryLang,{pkgs:ch.pkgs,key:"try|"+chId}));
   c.append(tr);
 
   // Way on at the end of a long chapter: previous and next chapter.
