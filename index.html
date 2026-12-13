@@ -2206,7 +2206,9 @@ function markRead(chId,i){
   S.book.read[chId][i]=true;
   const ch=chapterById(chId);
   S.book.last={ch:chId,sec:Math.min(i+1,(ch?ch.sections.length:1)-1)};
-  if(fresh){ ensureGame(); bumpQuest("read",1); awardXP(XP.section,"section"); sfx("right"); buzz(10);
+  // Reading counts as practice time: a section's estimated reading minutes
+  // go to the "Practise for N minutes" quest the first time it is marked.
+  if(fresh){ ensureGame(); bumpQuest("read",1); if(ch&&ch.sections[i]) bumpQuest("mins",secMinutes(ch.sections[i])); awardXP(XP.section,"section"); sfx("right"); buzz(10);
     if(chapterDone(chId)){ awardXP(XP.chapter,"chapter"); badgeEarned("chapter");
       party={title:"Chapter complete",sub:ch?`${ch.n}. ${ch.title}`:"",xp:XP.section+XP.chapter,
              lines:["Every section read","Every exercise passed"]}; sfx("done"); } }
@@ -2509,7 +2511,7 @@ function render(){
         el("span",{class:"lab"},"Today's 15 minutes"),
         el("span",{id:"clock",class:"clock"+(tsec>=900?" teal":"")},fmtClock())),
       el("div",{class:"bar"},bar),
-      el("p",{class:"note",style:"margin-top:6px"},"Counts exercise time logged today plus the one open now. Reading time is not counted."));
+      el("p",{class:"note",style:"margin-top:6px"},"Counts exercise time logged today plus the one open now. Reading counts toward the daily minutes quest instead."));
     if(task) tcard.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{running?stopTimer():startTimer();render();}},running?"Pause":"Resume"));
     app.append(tcard);
 
