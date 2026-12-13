@@ -1092,7 +1092,7 @@ const chapterById=(chId)=>{ const b=bookFor(bookLangOf(chId)); return b?b.chapte
 
 /* ============ storage ============ */
 const KEY="practicelog.offline.v1";
-const blank={lang:"python",theme:"light",sessions:[],streak:{count:0,last:null},solid:{},shaky:{},queue:[],draft:null,highlights:{},book:{last:null,read:{},ex:{},ans:{},quiz:{}},
+const blank={lang:"python",theme:"light",sessions:[],streak:{count:0,last:null},solid:{},shaky:{},queue:[],draft:null,solutions:{},lessonsRead:{},highlights:{},book:{last:null,read:{},ex:{},ans:{},quiz:{}},
   game:{xp:0,day:null,todayXp:0,goal:50,hearts:5,heartTs:null,freezes:2,combo:0,bestCombo:0,
         quests:{day:null,items:[]},badges:{},hist:{},goalDays:0,lastGoalDay:null,
         opts:{hearts:true,sound:true,motion:true,text:"m"}}};
@@ -1159,7 +1159,7 @@ function levelInfo(xp){
 const QUEST_POOL=[
   {id:"xp",   label:(n)=>`Earn ${n} XP`,               need:()=>40},
   {id:"ex",   label:(n)=>`Pass ${n} graded exercises`, need:()=>3},
-  {id:"read", label:(n)=>`Read ${n} book sections`,    need:()=>4},
+  {id:"read", label:(n)=>`Read ${n} sections or lessons`,    need:()=>4},
   {id:"combo",label:(n)=>`Get ${n} correct in a row`,  need:()=>3},
   {id:"mins", label:(n)=>`Practise for ${n} minutes`,  need:()=>10},
 ];
@@ -1372,9 +1372,12 @@ const online=()=>navigator.onLine;
 let task=null, lesson=null, hintTier=0, secs=0, loggedSecs=0, passedCode=null, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
 
 function flash(msg){ banner=msg; render(); }
-function startTimer(){ if(timer)clearInterval(timer); running=true; timer=setInterval(()=>{secs++; const c=$("#clock"),b=$("#bar"); if(c){c.textContent=fmtClock(); c.className="clock "+(secs>=900?"teal":"");} if(b){b.style.width=Math.min(100,secs/900*100)+"%"; b.style.background=secs>=900?"var(--teal)":"var(--gold)";}},1000); }
+function startTimer(){ if(timer)clearInterval(timer); running=true; timer=setInterval(()=>{secs++; const t=todaySecs(), c=$("#clock"),b=$("#bar"); if(c){c.textContent=fmtClock(); c.className="clock "+(t>=900?"teal":"");} if(b){b.style.width=Math.min(100,t/900*100)+"%"; b.style.background=t>=900?"var(--teal)":"var(--gold)";}},1000); }
 function stopTimer(){ running=false; if(timer)clearInterval(timer); }
-const fmtClock=()=>String(Math.floor(secs/60)).padStart(2,"0")+":"+String(secs%60).padStart(2,"0");
+// Today's clock: minutes already logged today plus the exercise running now
+// (only the part not yet logged).
+const todaySecs=()=>{ const d=today(); return (S.sessions||[]).filter(x=>x.date===d).reduce((a,x)=>a+(x.mins||0)*60,0)+Math.max(0,secs-loggedSecs); };
+const fmtClock=()=>{ const t=todaySecs(); return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); };
 
 /* ============ execution ============ */
 let pyodide=null, pyTried=false;
@@ -1907,6 +1910,8 @@ async function submitRun(){
   }else{
     logSession(grade);
     passedCode=grade.mastered&&grade.scores.correctness>=4?{k,code}:null;
+    // Keep the last passing code per exercise, to look back at later.
+    if(passedCode){ if(!S.solutions) S.solutions={}; S.solutions[k]=code; persist(); }
   }
   busy=null; render();
   setTimeout(()=>{const n=$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
@@ -2117,6 +2122,28 @@ async function exportData(){
   document.body.append(a); a.click(); a.remove();
   setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(e){} },4000);
 }
+// Restore from an exported file. The file must look like this app's export;
+// you confirm first, the current progress is replaced, and missing fields are
+// backfilled exactly as on load, so an older export restores cleanly.
+function importData(file){
+  const r=new FileReader();
+  r.onload=()=>{
+    let d=null;
+    try{ d=JSON.parse(String(r.result)); }catch(e){}
+    const looks=d&&typeof d==="object"&&!Array.isArray(d)&&Array.isArray(d.sessions)&&d.streak&&typeof d.streak==="object";
+    if(!looks){ banner="That file is not a Practice Log export. Nothing changed."; render(); return; }
+    const xp=(d.game&&d.game.xp)||0;
+    const msg=`Replace this device's progress with the file? It holds ${d.sessions.length} session${d.sessions.length===1?"":"s"} and ${xp} XP. Your current progress (${S.sessions.length} sessions, ${S.game.xp} XP) will be overwritten.`;
+    let ok=false; try{ ok=window.confirm?window.confirm(msg):false; }catch(e){ ok=false; }
+    if(!ok) return;
+    for(const k in blank) if(d[k]===undefined) d[k]=clone(blank[k]);
+    S=d; ensureGame(); ensureBook(); persist(); applyTheme(); applyTextSize();
+    task=null; exec=null; grade=null; lesson=null;
+    banner=`Progress restored: ${S.sessions.length} sessions, ${S.game.xp} XP.`; render();
+  };
+  r.onerror=()=>{ banner="The file could not be read. Nothing changed."; render(); };
+  r.readAsText(file);
+}
 // Ask the browser to exempt this site's storage from automatic cleanup.
 // Asked once real progress exists; the answer shows in the ledger.
 let storageKept=null;
@@ -2317,12 +2344,14 @@ function render(){
         el("button",{class:"ghost",style:"margin-top:12px",onclick:()=>openBook(lastB.ch)},"Continue reading")));
     }
     // timer
-    const bar=el("i",{id:"bar",style:`width:${Math.min(100,secs/900*100)}%`});
+    const tsec=todaySecs();
+    const bar=el("i",{id:"bar",style:`width:${Math.min(100,tsec/900*100)}%`+(tsec>=900?";background:var(--teal)":"")});
     const tcard=el("div",{class:"card"},
       el("div",{class:"row",style:"margin-bottom:8px"},
         el("span",{class:"lab"},"Today's 15 minutes"),
-        el("span",{id:"clock",class:"clock"+(secs>=900?" teal":"")},fmtClock())),
-      el("div",{class:"bar"},bar));
+        el("span",{id:"clock",class:"clock"+(tsec>=900?" teal":"")},fmtClock())),
+      el("div",{class:"bar"},bar),
+      el("p",{class:"note",style:"margin-top:6px"},"Counts exercise time logged today plus the one open now. Reading time is not counted."));
     if(task) tcard.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{running?stopTimer():startTimer();render();}},running?"Pause":"Resume"));
     app.append(tcard);
 
@@ -2372,6 +2401,9 @@ function render(){
   if(!ready) acts.append(el("button",{class:"ghost",onclick:cacheRuntime},"Cache Python for offline (~12 MB)"));
   if(!webR) acts.append(el("button",{class:"ghost",onclick:cacheR},"Cache R for offline"));
   acts.append(el("button",{class:"ghost",onclick:exportData},"Export progress"));
+  const picker=el("input",{type:"file",accept:"application/json,.json",style:"display:none","aria-label":"Choose an exported progress file"});
+  picker.addEventListener("change",()=>{ const f=picker.files&&picker.files[0]; if(f) importData(f); picker.value=""; });
+  acts.append(picker, el("button",{class:"ghost",onclick:()=>picker.click()},"Restore from a file"));
   if(storageKept!==null) acts.append(el("p",{class:"note",style:"margin-top:8px;width:100%"},
     storageKept?"This browser has agreed to keep your progress when it clears space.":"This browser may clear your progress after weeks without use. Export it now and then."));
   foot.append(acts);
@@ -2526,6 +2558,17 @@ function renderLesson(app){
     c.append(pr);
   }
 
+  const lk=S.lang+"|"+lesson, wasRead=!!(S.lessonsRead&&S.lessonsRead[lk]);
+  c.append(el("button",{class:"ghost",style:"margin:0 0 10px"+(wasRead?";color:var(--teal);border-color:var(--teal)":""),onclick:(e)=>{
+    if(S.lessonsRead&&S.lessonsRead[lk]) return;
+    if(!S.lessonsRead) S.lessonsRead={};
+    S.lessonsRead[lk]=today();
+    // Pays once per lesson, and counts toward the reading quest.
+    bumpQuest("read",1); awardXP(XP.lesson,"lesson"); sfx("right"); buzz(10);
+    const b=e.currentTarget; b.textContent="Lesson read ✓"; b.style.color="var(--teal)"; b.style.borderColor="var(--teal)";
+    refreshStats(); drawToasts();
+  }},wasRead?"Lesson read ✓":`Mark lesson as read (+${XP.lesson} XP)`));
+  c.append(el("br"));
   if(task) c.append(el("button",{class:"primary",onclick:()=>{
     const n=$("#taskcard"); if(n&&n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"});
   }},"Back to your exercise"));
@@ -2543,6 +2586,11 @@ function renderTask(app){
   task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"TIER "+(i+1)),el("br"),h)));
   if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;render();}},hintTier===0?"I'm stuck — nudge me":"Next hint"));
   c.append(hints);
+  const sol=S.solutions&&S.solutions[taskKey(task)];
+  if(sol){
+    const d=el("details",{class:"seclist",style:"margin-top:12px"},el("summary",{},"Your passing solution"),el("pre",{},sol));
+    c.append(d);
+  }
   const ta=el("textarea",{id:"code",spellcheck:"false",autocapitalize:"off",autocorrect:"off",placeholder:`Write your ${LANGS[S.lang].label} here…`});
   ta.value = draftFor(task);
   // Editing after a run restarts the clock, so time spent fixing code counts.
