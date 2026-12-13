@@ -69,7 +69,14 @@
     color:var(--soft);display:block}
   .brief{font-family:var(--serif);font-size:17px;line-height:1.65;margin:0;white-space:pre-wrap}
   pre{font-family:var(--mono);font-size:14px;background:var(--deep);border:1px solid var(--rule);
-    border-radius:6px;padding:12px;margin:8px 0 0;white-space:pre-wrap;line-height:1.55;overflow-x:auto}
+    border-radius:6px;padding:12px;margin:8px 0 0;white-space:pre;line-height:1.55;overflow-x:auto;
+    /* Lines stay whole (tables keep their columns, indentation stays put) and
+       the block scrolls sideways. A shadow at an edge says there is more. */
+    background:linear-gradient(to right,var(--deep) 30%,transparent) left center/32px 100% no-repeat local,
+      linear-gradient(to left,var(--deep) 30%,transparent) right center/32px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%,rgba(20,25,22,.22),transparent) left center/10px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%,rgba(20,25,22,.22),transparent) right center/10px 100% no-repeat scroll,
+      var(--deep)}
   button{font-family:var(--sans);cursor:pointer}
   .tab{font-size:12px;font-weight:500;letter-spacing:.05em;background:transparent;color:var(--soft);
     border:1px solid var(--rule);border-radius:6px;padding:7px 12px}
@@ -1457,11 +1464,16 @@ let onRInstall=null;
 const pkgPhrase=(ps)=>`Installing ${ps.length>1?ps.slice(0,-1).join(", ")+" and "+ps[ps.length-1]:ps[0]}, first time only…`;
 async function bootR(){
   if(webR) return webR;
+  // A start that never finishes (offline with part of R cached) gives up
+  // after a minute instead of spinning forever.
+  const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error("timeout")),ms))]);
   for(const base of WEBR_BASES){
     try{
-      const mod=await import(base+"webr.mjs");
-      const w=new mod.WebR({interactive:false,baseUrl:base});
-      await w.init();
+      const w=await limit((async()=>{
+        const mod=await import(base+"webr.mjs");
+        const w=new mod.WebR({interactive:false,baseUrl:base});
+        await w.init(); return w;
+      })(),online()?180000:60000);
       webR=w; return webR;
     }catch(e){}
   }
@@ -2160,11 +2172,11 @@ function askPersist(){
 
 
 /* ============ PWA: install + offline runtime ============ */
-let swReg=null, cachedFiles=0;
+let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0;
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").then(r=>{swReg=r; askRuntime();}).catch(()=>{});
   navigator.serviceWorker.addEventListener("message",e=>{
-    if(e.data&&e.data.type==="runtime-status"){ cachedFiles=e.data.files; softRefresh(); }
+    if(e.data&&e.data.type==="runtime-status"){ cachedFiles=e.data.files; cachedPy=e.data.py||0; cachedR=e.data.r||0; softRefresh(); }
   });
 }
 function askRuntime(){ if(navigator.serviceWorker&&navigator.serviceWorker.controller)
@@ -2193,7 +2205,7 @@ async function cacheR(){
   try{
     await bootR();
     await runR("cat('ready')");
-    banner="R runtime cached. It will now work with no signal.";
+    banner="R is downloaded and will start faster next time. It still needs a connection to start: offline R is not reliable yet, and packages download on first use.";
   }catch(e){ banner="Could not cache R: "+e.message; }
   busy=null; askRuntime(); render();
 }
@@ -2301,6 +2313,24 @@ function wireHighlighting(){
 }
 
 /* ============ render ============ */
+// Screens get addresses (#practice, #book, #book/ch05, #ledger), so the
+// phone's back gesture moves between them and a reload returns to the same
+// screen. Guarded: history and location can be missing or locked.
+let routing=false;
+function screenHash(){ return view==="book"?(bookCh?"#book/"+bookCh:"#book"):"#"+view; }
+function syncHash(){
+  if(routing) return;
+  try{ if(location.hash!==screenHash()&&history.pushState) history.pushState(null,"",screenHash()); }catch(e){}
+}
+function readHash(){
+  const h=String((typeof location!=="undefined"&&location.hash)||"").replace(/^#/,"");
+  const [v,ch]=h.split("/");
+  if(!["practice","book","ledger"].includes(v)) return false;
+  view=v; bookCh=null;
+  if(v==="book"&&ch&&chapterById(ch)){ bookCh=ch; const l=bookLangOf(ch); if(S.lang!==l){ S.lang=l; persist(); } }
+  return true;
+}
+window.addEventListener("popstate",()=>{ routing=true; try{ if(!readHash()){ view="practice"; bookCh=null; } render(); } finally{ routing=false; } });
 function render(){
   ensureGame();
   const bq=$("#backq"); if(bq&&(view!=="book"||bq.dataset.ch!==bookCh)) bq.remove();
@@ -2394,10 +2424,12 @@ function render(){
   }
 
   const foot=el("footer",{});
-  const ready = cachedFiles>0 || !!pyodide;
+  // Each runtime is judged on its own files, so caching R no longer reads as
+  // Python being ready.
+  const ready = cachedPy>0 || !!pyodide;
   foot.append(el("div",{},
-    ready ? "Python and R runtimes are cached once downloaded — they run with no signal. JavaScript always has."
-          : "JavaScript runs fully offline. Python and R each need their runtime cached once while connected."));
+    ready ? "Python is cached and runs with no signal. JavaScript always does. R needs a connection to start for now."
+          : "JavaScript runs fully offline. Python needs its runtime cached once while connected. R needs a connection to start for now."));
   const acts=el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"});
   if(!ready) acts.append(el("button",{class:"ghost",onclick:cacheRuntime},"Cache Python for offline (~12 MB)"));
   if(!webR) acts.append(el("button",{class:"ghost",onclick:cacheR},"Cache R for offline"));
@@ -2411,7 +2443,7 @@ function render(){
   if(!standalone()) foot.append(el("div",{style:"margin-top:14px"},
     "Not installed yet. iOS: Share \u2192 Add to Home Screen. Android: menu \u2192 Install app."));
   app.append(foot);
-  drawToasts(); drawParty();
+  drawToasts(); drawParty(); syncHash();
 }
 
 /* The always-visible scoreboard: streak, XP, level, hearts, daily goal. */
@@ -3200,6 +3232,8 @@ window.addEventListener("error",function(e){
   }
 });
 try{ restoreDraftTask(); }catch(e){}
+try{ routing=true; readHash(); }catch(e){} finally{ routing=false; }
+try{ if(history.replaceState&&!location.hash) history.replaceState(null,"",screenHash()); }catch(e){}
 askPersist();
 // Launched online with answers still queued: grade them now.
 setTimeout(()=>{ if(S.queue.length&&online()&&!busy) drainQueue(); },1500);

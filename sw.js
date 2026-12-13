@@ -1,5 +1,5 @@
 /* Practice Log service worker */
-const SHELL = "shell-v20";
+const SHELL = "shell-v21";
 const RUNTIME = "pyodide-v1";
 
 const APP_FILES = [
@@ -88,7 +88,8 @@ self.addEventListener("activate", (e) => {
 // complete, successful response is stored: never an error page, a redirect
 // (a wifi login page), or an opaque response other than a script's.
 const isRuntime = (url) =>
-  url.includes("pyodide") || url.includes("webr.r-wasm.org") ||
+  url.includes("pyodide") || url.includes("webr.r-wasm.org") || url.includes("repo.r-wasm.org") ||
+  url.includes(".r-universe.dev") ||
   url.includes("/npm/mermaid") ||
   url.endsWith(".wasm") || url.endsWith(".zip") || url.endsWith(".data");
 
@@ -118,22 +119,31 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // App shell: network-first so edits show up, cache as the offline fallback.
+  // App shell: network-first so edits show up, cache as the offline
+  // fallback. On a weak signal the network gets 3 seconds; after that the
+  // cached copy is served and the network answer still refreshes the cache.
   if (url.startsWith(self.location.origin)) {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          // A 404, a server error or a captive-portal redirect must not
-          // replace the good offline copy. Serve the cached copy instead.
-          if (!res || !res.ok || res.redirected) {
-            return caches.match(req).then((hit) => hit || res);
-          }
-          const copy = res.clone();
-          caches.open(SHELL).then((c) => c.put(req, copy)).catch(() => {});
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("./index.html")))
-    );
+    const net = fetch(req).then((res) => {
+      // A 404, a server error or a captive-portal redirect must not replace
+      // the good offline copy.
+      if (res && res.ok && !res.redirected) {
+        const copy = res.clone();
+        caches.open(SHELL).then((c) => c.put(req, copy)).catch(() => {});
+      }
+      return res;
+    });
+    e.waitUntil(net.catch(() => {}));
+    e.respondWith(new Promise((resolve) => {
+      let done = false;
+      const finish = (r) => { if (!done && r) { done = true; resolve(r); } };
+      const fallback = () => caches.match(req).then((hit) => hit || caches.match("./index.html"));
+      const timer = setTimeout(() => caches.match(req).then(finish), 3000);
+      net.then((res) => {
+        clearTimeout(timer);
+        if (res && res.ok && !res.redirected) finish(res);
+        else caches.match(req).then((hit) => finish(hit || res));
+      }).catch(() => { clearTimeout(timer); fallback().then((r) => finish(r || Response.error())); });
+    }));
   }
 });
 
@@ -142,6 +152,9 @@ self.addEventListener("message", async (e) => {
   if (e.data === "runtime-status") {
     const cache = await caches.open(RUNTIME);
     const keys = await cache.keys();
-    e.source.postMessage({ type: "runtime-status", files: keys.length });
+    const urls = keys.map((k) => k.url);
+    e.source.postMessage({ type: "runtime-status", files: keys.length,
+      py: urls.filter((u) => u.includes("pyodide")).length,
+      r: urls.filter((u) => u.includes("r-wasm.org")).length });
   }
 });
