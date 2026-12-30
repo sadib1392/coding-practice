@@ -55,6 +55,23 @@ try {
   check(flood.stopped && flood.output.split('\n').length === 400, 'a loop that prints forever is stopped too, with its first 400 lines');
   const both = await page.evaluate(() => Promise.all([runPython('print(1)'), runPython('print(2)')]).then((a) => a.map((x) => x.output).join()));
   check(both === '1,2', 'two runs asked for at once both answer, in order');
+  // Text with no newline at the end is part of this run, not the next one.
+  const tail = await page.evaluate(async () => {
+    const o = [], go = async (c, x) => { const r = await runPython(c, { fresh: true, ...x }); o.push([r.ok, r.output, r.warnings || '']); };
+    await go("for i in range(3): print(i, end=' ')"); await go("print('next')"); await go("import sys\nsys.stdout.write('x')\n1 / 0");
+    await go("print('a')\nprint()"); await go("import sys\nsys.stderr.write('w')\nprint('b')"); await go('pass');
+    await go("print('mine')", { before: [{ code: "print('unseen', end='')" }] });
+    return o;
+  });
+  check(JSON.stringify(tail) === JSON.stringify([[true, '0 1 2 ', ''], [true, 'next', ''], [false, 'x', ''], [true, 'a\n', ''], [true, 'b', 'w'], [true, '', ''], [true, 'mine', '']]), 'text printed without a final newline is kept, and stays out of the next run ' + JSON.stringify(tail));
+  const gone = await browser.newPage({ serviceWorkers: 'block' });
+  await gone.route(/sqlite3/, (q) => q.abort()); await tryPyodide(gone, url); await gone.goto(url);
+  const noSql = await gone.evaluate(async () => {
+    const r = await runPython('import sqlite3', { fresh: true }), typo = await runPython('import sqlit', { fresh: true });
+    S.lang = 'python'; newTask(); S.game.hearts = 5; document.querySelector('#code').value = 'import sqlite3\nprint(1)'; await submit();
+    return [r.missing, typo.missing, S.queue.length, S.game.hearts, S.sessions.length];
+  });
+  check(JSON.stringify(noSql) === '[true,null,1,5,0]', 'a part of Python that did not download queues the answer and costs no heart ' + JSON.stringify(noSql));
   const repl = await page.evaluate(() => runPython("spam = 40\nspam + 2\n'Alice' + 42\nfor i in range(2):\n    print(i)\n\nif spam > 50:\n    'big'\nelse:\n    'small'\nspam", { repl: true, fresh: true }));
   check(repl.ok && repl.output === ">>> spam = 40\n>>> spam + 2\n42\n>>> 'Alice' + 42\nTypeError: can only concatenate str (not \"int\") to str\n>>> for i in range(2):\n...     print(i)\n0\n1\n>>> if spam > 50:\n...     'big'\n... else:\n...     'small'\n'small'\n>>> spam\n40", 'prompt mode echoes each statement and prints bare values' + (repl.ok ? '' : ' ' + repl.error));
   if (repl.output && !/'small'\n>>> spam\n40$/.test(repl.output)) console.log(repl.output);

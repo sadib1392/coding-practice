@@ -787,6 +787,46 @@ setTimeout(async () => {
     [...dc().querySelectorAll('button')][0].click(); await wait(20);
     check(w.eval('view') === 'practice' && w.eval('task && task.c') === 'loops', 'Review now opens a drill on that concept');
   }
+  // --- a run, and what you do while it is going ---
+  {
+    const dom = makeDom(null); await wait(60);
+    const w = dom.window, d = w.document;
+    w.eval(`var go; runPython=(c)=>new Promise(r=>{ go=(out,x)=>r({ok:true,output:out,...x}); }); S.lang="python"; Math.random=()=>0; newTask(); S.game.opts.hearts=true;`);
+    const c = w.eval('task.c'), t = w.eval('task.t'), o = w.eval('task.o');
+    d.querySelector('#code').value = 'answer'; const run = w.eval('submit()'); await wait(30);
+    w.eval('openBook("r01",0)'); w.eval('S.lang="r"');
+    w.eval('startBookExercise("r01",0); newTask(); teach();');
+    check(w.eval('task.t') === t && w.eval('fx.some(x=>/still running/.test(x.text))||/still running/.test(document.querySelector("#toasts").textContent)'), 'nothing replaces an exercise while it runs, and a line says why');
+    w.eval(`go(${JSON.stringify(o)})`); await run; await wait(80);
+    check(w.eval('S.solid.python').includes(c) && !(w.eval('S.solid.r') || []).length && w.eval('S.sessions[0].lang') === 'python' && w.eval(`!!S.solutions["python||${t}"]`), 'a pass is credited to the language it was run in, not the one on screen');
+    // The ladder's Lesson button after a graded run in the other language.
+    w.eval('openLessonFor'); w.eval('S.lang="r"; view="book"; bookCh=null; render(); view="ledger"; render();');
+    const les = [...d.querySelectorAll('button')].find(b => b.textContent === 'Lesson'); les.click(); await wait(30);
+    check(!!d.querySelector('#lessoncard') && !!d.querySelector('footer'), 'opening a lesson after a run in another language draws the whole page');
+
+    // The queue: one tap, one payment; saved as it goes; faults stay queued.
+    w.eval(`S.lang="python"; S.sessions=[]; S.game.xp=0; S.queue=[1,2].map(n=>({date:today(),lang:"python",concept:"loops",title:"q"+n,code:"c"+n,expected:"ok",secs:60,book:null})); render();`);
+    const a = w.eval('drainQueue(true)'), b = w.eval('drainQueue(true)'); await b; await wait(20);
+    w.eval('go("ok")'); await wait(30);
+    const saved = JSON.parse(w.localStorage.getItem('practicelog.offline.v1'));
+    check(saved.sessions.length === 1 && saved.queue.length === 1 && saved.queue[0].title === 'q2', 'a graded entry leaves the saved queue at once, so closing the app cannot pay twice');
+    w.eval('go("",{ok:false,error:"x",missing:true})'); await a;
+    check(w.eval('S.sessions.length') === 1 && w.eval('S.queue.length') === 1 && w.eval('S.game.xp') === saved.game.xp, 'a second tap pays nothing, and an entry that could not run stays queued');
+    w.eval('S.queue=[{date:today(),lang:"r",concept:"joins",title:"q3",code:"c",expected:"ok",secs:60,book:null}]; runR=async()=>({ok:false,output:"",error:"e",runtime:true});');
+    await w.eval('drainQueue()');
+    check(w.eval('S.queue.length') === 1 && !(w.eval('S.shaky.r') || []).includes('joins'), 'a package fault leaves a queued R answer queued');
+  }
+  // --- R runs take turns ---
+  {
+    const dom = makeDom(null); await wait(60);
+    const w = dom.window;
+    w.eval(`var boots=0, on=0, most=0, has=[];
+      bootRNow=async()=>{ boots++; await new Promise(r=>setTimeout(r,20)); return webR={Shelter:class{ constructor(){ return Promise.resolve({purge(){},captureR:async(c)=>{ most=Math.max(most,++on); await new Promise(r=>setTimeout(r,/slow/.test(c)?60:5)); on--; return {output:[{type:"stdout",data:/system.file/.test(c)?has.join("\\n"):c}]}; }}); }}, installPackages:async()=>{}, close(){}}; };`);
+    const r = await w.eval('Promise.all([runR("slow"),runR("b"),runR("c",["dplyr"],true).then(x=>x,e=>e.message),runR("d",["dplyr"])])');
+    check(w.eval('boots') === 1 && w.eval('most') === 1 && r[0].output === 'slow' && r[1].output === 'b', 'R starts once and runs one thing at a time');
+    check(r[2] === 'dplyr could not be downloaded' && r[3].output === 'd', 'a graded run without its package is refused, a free one goes ahead: ' + r[2]);
+    w.eval('has=["dplyr"]'); check((await w.eval('runR("e",["dplyr"],true)')).output === 'e' && w.eval('rInstalled.has("dplyr")'), 'and it is asked for again next time');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }

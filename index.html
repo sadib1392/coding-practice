@@ -1594,10 +1594,22 @@ pl_repl`;
   // stdout and shown in its own block.
   return async function(code,opts){
     const out=[], warn=[], MAX=20000;
-    py.setStdout({batched:s=>{ if(muted) return; if(out.length<MAX) out.push(s); if(onOut) onOut(s); }}); py.setStderr({batched:s=>{ if(warn.length<MAX) warn.push(s); }});
+    const listen=()=>{ py.setStdout({batched:s=>{ if(muted) return; if(out.length<MAX) out.push(s); if(onOut) onOut(s); }}); py.setStderr({batched:s=>{ if(warn.length<MAX) warn.push(s); }}); };
+    listen();
+    // Text printed without a final newline waits in Python's own buffer, where
+    // it would be missing here and turn up in the next run. One more newline
+    // pushes it out; when nothing was waiting that leaves an empty line, dropped.
+    const flush=()=>{
+      let tail=null;
+      const hear=(list,py_)=>{ tail=null;
+        try{ py.runPython(`print(file=__import__("sys").__${py_}__)`,{globals:py.globals.get("dict")()}); }catch(e){}
+        if(tail&&!muted){ list.push(tail); if(py_==="stdout"&&onOut) onOut(tail); } };
+      try{ py.setStdout({batched:s=>{ tail=s; }}); py.setStderr({batched:s=>{ tail=s; }}); }catch(e){ return; }
+      hear(out,"stdout"); hear(warn,"stderr");
+    };
     let g=null;
     if(opts&&opts.fresh){ try{ g=py.globals.get("dict")(); g.set("__name__","__main__"); }catch(e){ g=null; } }
-    const done=(r)=>{ if(warn.length) r.warnings=warn.join("\n"); if(g&&g.destroy){ try{g.destroy();}catch(e){} } try{ py.setStdin({error:true}); }catch(e){} return r; };
+    const done=(r)=>{ flush(); r.output=out.join("\n"); if(warn.length) r.warnings=warn.join("\n"); if(g&&g.destroy){ try{g.destroy();}catch(e){} } try{ py.setStdin({error:true}); }catch(e){} return r; };
     // Some stdlib modules (sqlite3) are separate downloads in Pyodide. Load
     // whatever the code imports; offline and uncached, the import error shows.
     try{ await py.loadPackagesFromImports([...((opts&&opts.before)||[]).map(b=>b.code),code].join("\n")); }catch(e){}
@@ -1620,7 +1632,7 @@ pl_repl`;
       // logging keeps its first configuration for good; a program that
       // configures it starts clean, as it would on its own.
       if(opts&&(opts.before||opts.fresh)&&/basicConfig/.test(code)) py.runPython("import sys as _s\n_l = _s.modules.get('logging')\nif _l:\n    _l.disable(0)\n    [_l.root.removeHandler(h) for h in _l.root.handlers[:]]\n    _l.root.setLevel(30)",{globals:py.globals.get("dict")()});
-    }catch(e){} finally{ muted=false; warn.length=0; }
+    }catch(e){} finally{ if(muted){ flush(); listen(); } muted=false; warn.length=0; }
     if(onStart) onStart();
     try{
       if(opts&&opts.repl) prompt(code,g||py.globals);
@@ -1639,7 +1651,10 @@ pl_repl`;
       // library's, so the app can still say which line of theirs led there.
       const own=mine.filter(l=>l.includes('File "<exec>"')).slice(-3);
       const shown=mine.length<=6?mine:[...own,"  \u2026",...mine.slice(-3).filter(l=>!own.includes(l))];
-      return done({ok:false,output:out.join("\n"),error:shown.join("\n")});
+      // A part of Python that is a separate download and is not here yet:
+      // nothing the learner wrote is wrong.
+      const missing=/ModuleNotFoundError/.test(ls.join("\n"))&&/loadPackage/.test(ls.join("\n"));
+      return done(Object.assign({ok:false,output:"",error:shown.join("\n")},missing?{missing:true}:{}));
     }
   };
 }
@@ -1823,8 +1838,13 @@ function resetR(){
 // Set by whoever is waiting on R, to say which packages are downloading.
 let onRInstall=null;
 const pkgPhrase=(ps)=>`Installing ${ps.length>1?ps.slice(0,-1).join(", ")+" and "+ps[ps.length-1]:ps[0]}, first time only…`;
-async function bootR(){
-  if(webR) return webR;
+let rBoot=null;
+function bootR(){
+  if(webR) return Promise.resolve(webR);
+  if(!rBoot) rBoot=bootRNow().finally(()=>{ rBoot=null; });   // two callers share one start
+  return rBoot;
+}
+async function bootRNow(){
   // A start that never finishes (offline with part of R cached) gives up
   // after a minute instead of spinning forever.
   const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error("timeout")),ms))]);
@@ -1848,17 +1868,22 @@ async function bootR(){
 // DBI comes from there too: that RSQLite needs DBI 1.4, and the default repo's
 // 1.3, once installed, blocks it. dbplyr would bring in the old one.
 const R_UNIVERSE={DBI:"https://r-dbi.r-universe.dev",RSQLite:"https://r-dbi.r-universe.dev"};
+// Returns the packages that did not arrive. installPackages() never complains,
+// so R is asked afterwards which ones it can find.
 async function ensureRPkgs(pkgs){
   const want=(pkgs||[]).filter(p=>!rInstalled.has(p));
   if(want.includes("dbplyr")&&!want.includes("DBI")&&!rInstalled.has("DBI")) want.unshift("DBI");
-  if(!want.length) return;
+  if(!want.length) return [];
   const w=await bootR();
   if(typeof onRInstall==="function"){ try{ onRInstall(want); }catch(e){} }
   for(const p of want.filter(p=>R_UNIVERSE[p]))
     await w.installPackages([p],{repos:[R_UNIVERSE[p],"https://repo.r-wasm.org/"],quiet:true});
   const rest=want.filter(p=>!R_UNIVERSE[p]);
   if(rest.length) await w.installPackages(rest,true);
-  want.forEach(p=>rInstalled.add(p));
+  const have=await runRNow(w,`cat(Filter(function(p) nzchar(system.file(package = p)), c(${want.map(p=>JSON.stringify(p)).join(",")})), sep = "\\n")`,s=>{ setTimeout(()=>{ try{ s.purge(); }catch(e){} },5000); });
+  const here=have.ok?have.output.split("\n").map(x=>x.trim()):[];
+  want.filter(p=>here.includes(p)).forEach(p=>rInstalled.add(p));
+  return want.filter(p=>!here.includes(p));
 }
 // Every package the R chapters, lessons and drills ask for.
 function rPkgsUsed(){
@@ -1890,9 +1915,21 @@ async function rPkgFiles(){
 }
 // R code gets longer than Python: a first plot takes a phone several seconds.
 const R_LIMIT_MS=30000;
-async function runR(code,pkgs){
+// One R run at a time, in the order they were asked for, so a loop in a Try it
+// box cannot use up a graded run's time. graded: a package that could not be
+// downloaded throws, and the submission is queued instead of marked wrong.
+let rChain=Promise.resolve();
+function runR(code,pkgs,graded){
+  const go=()=>runRTurn(code,pkgs,graded), p=rChain.then(go,go);
+  rChain=p.catch(()=>{});
+  return p;
+}
+async function runRTurn(code,pkgs,graded){
   const w=await bootR();
-  if(pkgs&&pkgs.length) await ensureRPkgs(pkgs);
+  if(pkgs&&pkgs.length){
+    const missing=await ensureRPkgs(pkgs);
+    if(graded&&missing.length) throw new Error(`${missing.join(", ")} could not be downloaded`);
+  }
   // The first library() call for a package unpacks it into memory, which can
   // take most of 30 seconds on a slow phone. That is not the learner's loop.
   const loads=[...String(code).matchAll(/\b(?:library|require)\(\s*["']?([\w.]+)/g)].map(m=>m[1]).concat(pkgs||[]);
@@ -1902,6 +1939,8 @@ async function runR(code,pkgs){
     const late=new Promise((_,no)=>{ timer=setTimeout(()=>{ stopped=true; no(new Error("stopped")); },limit); }), t0=Date.now();
     const res=await Promise.race([runRNow(w,code,(s)=>{ shelter=s; }),late]);
     clearTimeout(timer); loads.forEach(p=>rLoaded.add(p));
+    // A package fault ruins this copy of R. The next run starts a new one.
+    if(res.runtime){ shelter=null; if(webR===w) resetR(); }
     if(!res.ok&&!res.runtime&&!res.line&&Date.now()-t0<limit/3) {
       // Bounded: code that fails once could still loop the second time round.
       const d=await Promise.race([rDetail(shelter,code),new Promise(r=>setTimeout(()=>r(false),rDetail.limit||8000))]);
@@ -2296,7 +2335,7 @@ function runnerEl(lang,opts){
           try{ res=await runR(code,[...new Set([...(opts&&opts.pkgs||[]),...detected])]); }
           finally{ onRInstall=null; }
         }else res={ok:false,output:"",error:"This language does not execute in the app."};
-        if(res.runtime){ resetR(); res.error=(res.error||"")+"\n\nThat is a fault in the WebR runtime, not in your code. R restarts on your next run."; }
+        if(res.runtime){ res.error=(res.error||"")+"\n\nThat is a fault in the WebR runtime, not in your code. R restarts on your next run."; }
         // R prints its error into the transcript, so it is already in the output.
         const inOut=!res.ok&&res.error&&(res.output||"").includes(res.error), err=res.ok||inOut?"":res.error;
         if(inOut&&res.detail) res.output=res.output.replace(res.error,()=>"Error: "+res.detail);
@@ -2460,16 +2499,17 @@ function pickTask(concept){
   return c;
 }
 function teach(){
+  if(runGoing()) return;
   lesson=nextConcept(); task=null; exec=null; grade=null; banner=null;
   render();
   setTimeout(()=>{const n=$("#lessoncard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
 // One key per exercise, so the code box keeps a draft for the exercise it
 // was written for and starts empty on any other.
-const taskKey=(t)=>t?[S.lang,t.book||"",t.t].join("|"):"";
+const taskKey=(t)=>t?[t._lang||S.lang,t.book||"",t.t].join("|"):"";
 function saveDraft(code){
   if(!task) return;
-  S.draft={k:taskKey(task),lang:S.lang,book:task.book||null,t:task.t,code};
+  S.draft={k:taskKey(task),lang:task._lang||S.lang,book:task.book||null,t:task.t,code};
   clearTimeout(saveDraft._t); saveDraft._t=setTimeout(persist,400);
 }
 function draftFor(t){ return S.draft&&S.draft.k===taskKey(t)?S.draft.code:""; }
@@ -2482,7 +2522,13 @@ function restoreDraftTask(){
   else t=(BANK[d.lang]||[]).find(x=>x.t===d.t)||null;
   if(t){ t._lang=d.lang; task=t; secs=0; loggedSecs=0; }
 }
+// Nothing may replace the exercise while its run is still going.
+function runGoing(){
+  if(!busy) return false;
+  toast("info","Your code is still running. Try again when it finishes."); drawToasts(); return true;
+}
 function newTask(concept){
+  if(runGoing()) return;
   failRuns=0; showSol=false;
   task=pickTask(typeof concept==="string"?concept:null); lesson=null;
   // A finished drill comes back empty: its draft is the answer that passed.
@@ -2502,7 +2548,9 @@ async function submitRun(){
   const ta=$("#code"); const code=ta?ta.value:"";
   if(!code.trim()||!task) return;
   if(task._lang&&task._lang!==S.lang) return;
-  const held=task;
+  // The search box and the back gesture can change the language tab during a
+  // run, so the result goes to the language and exercise it was started for.
+  const held=task, lang=S.lang;
   saveDraft(code);
   ensureGame();
   // Hearts gate graded attempts only. Reading and lessons are never blocked.
@@ -2511,42 +2559,44 @@ async function submitRun(){
     sfx("wrong"); render(); revealNotice(); return;
   }
   stopTimer(); busy="Running your code…"; banner=null; render();
-  const kind=LANGS[S.lang].runs;
-  exec=null;
+  const kind=LANGS[lang].runs;
+  exec=null; grade=null;
   if(kind==="native"){ exec=await runJS(code); }
   else if(kind==="pyodide"){
     busy = pyReady()?"Running your code…":(online()?"Booting Python (one-time download, about 20 s)":"Checking for the Python runtime…"); render();
-    try{ exec=await runPython(code,{fresh:true}); }
+    try{
+      exec=await runPython(code,{fresh:true});
+      if(exec.missing){ exec=null; throw new Error("part of it is not downloaded yet"); }
+    }
     catch(e){
-      S.queue.push({date:today(),lang:S.lang,concept:task.c,title:task.t,code,expected:task.o,secs,book:task.book||null}); persist();
+      S.queue.push({date:today(),lang,concept:held.c,title:held.t,code,expected:held.o,secs,book:held.book||null}); persist();
       banner=`Python could not run (${e.message}). Your submission is queued. It is graded for real as soon as you are back online, or tap "Grade queued". Static checks below still apply.`;
     }
   }
   else if(kind==="webr"){
     busy = webR?"Running your code…":(online()?"Booting R (one-time download)":"Checking for the R runtime…"); render();
     onRInstall=(ps)=>{ busy=pkgPhrase(ps); render(); };
-    try{ exec=await runR(code,task.pkgs); busy="Running your code…"; }
+    try{ exec=await runR(code,held.pkgs,true); busy="Running your code…"; }
     catch(e){
-      S.queue.push({date:today(),lang:S.lang,concept:task.c,title:task.t,code,expected:task.o,secs,book:task.book||null,pkgs:task.pkgs||null}); persist();
+      S.queue.push({date:today(),lang,concept:held.c,title:held.t,code,expected:held.o,secs,book:held.book||null,pkgs:held.pkgs||null}); persist();
       banner=`R could not run (${e.message}). Your submission is queued. It is graded for real as soon as you are back online, or tap "Grade queued". Static checks below still apply.`;
     }
     onRInstall=null;
   }
   else if(kind==="parser"){
     busy=mermaidMod?"Checking your diagram…":"Loading Mermaid's parser…"; render();
-    try{ exec=await runMermaid(code,task.t); }
+    try{ exec=await runMermaid(code,held.t); }
     catch(e){ banner="Mermaid's parser could not load, so this got static checks only. Connect once and it is kept for offline use."; }
   }
   if(exec&&exec.runtime){
     // Not the learner's fault, so no grade, no session, no heart.
     const pkg=(String(exec.output).match(/library\/([A-Za-z0-9.]+)\/libs/)||[])[1];
-    resetR();
     banner=`R could not load ${pkg?"the "+pkg+" package":"a package"} this code needs. That is a fault in the WebR runtime, not in your code: nothing was graded and no heart was lost. R restarts on your next run; if it keeps happening, this exercise cannot run in the app for now.`;
     exec=null; grade=null; busy=null; render(); revealNotice(); return;
   }
   if(task!==held){ exec=null; grade=null; busy=null; render(); return; }
   if(exec) exec.code=code;
-  grade=gradeIt(S.lang,code,exec,task);
+  grade=gradeIt(lang,code,exec,task);
   const k=taskKey(task);
   if(!exec&&(kind==="pyodide"||kind==="webr")){
     // Queued: nothing ran, so nothing is graded yet. The day still counts
@@ -2566,7 +2616,9 @@ async function submitRun(){
     // Keep the last passing code per exercise, to look back at later.
     if(passedCode){ if(!S.solutions) S.solutions={}; S.solutions[k]=code; persist(); }
   }
-  busy=null; render();
+  busy=null;
+  if(exec&&(view!=="practice"||S.lang!==lang)) toast("info",`${task.t}: ${grade.mastered?"passed":"not right yet"}. The result is under Practice, ${LANGS[lang].label}.`);
+  render();
   // A pass goes to the grade and the next step. Anything else goes to the run,
   // which says what broke or where the output first differs.
   setTimeout(()=>{const n=$("#notice")||(exec&&!grade.mastered&&$("#runcard"))||$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
@@ -2580,6 +2632,7 @@ function touchStreak(d){
   if(S.streak.count>prevStreak&&S.streak.count>1) toast("streak",`${S.streak.count}-day streak`);
 }
 function logSession(g){
+  const lang=task._lang||S.lang;
   ensureGame();
   // Minutes since the previous run of this exercise, so retries are not
   // counted again. The first run of an exercise logs at least one minute.
@@ -2588,14 +2641,14 @@ function logSession(g){
   loggedSecs=secs;
   touchStreak(d);
   if(mins>0) bumpQuest("mins",mins);
-  S.sessions.unshift({date:d,lang:S.lang,mins,topic:task.c,score:g.scores.correctness,verdict:g.verdict});
-  const solid=S.solid[S.lang]||[], shaky=S.shaky[S.lang]||[];
+  S.sessions.unshift({date:d,lang,mins,topic:task.c,score:g.scores.correctness,verdict:g.verdict});
+  const solid=S.solid[lang]||[], shaky=S.shaky[lang]||[];
   const viewed=!!task._sawSolution;
   if(viewed&&S.sessions[0]) S.sessions[0].verdict+=" (after viewing the solution)";
   const pass=g.mastered&&g.scores.correctness>=4&&!viewed;
   if(viewed&&g.mastered&&g.scores.correctness>=4){ persist(); return; }
-  S.solid[S.lang]=pass?[...new Set([...solid,task.c])]:solid;
-  S.shaky[S.lang]=pass?shaky.filter(c=>c!==task.c):[...new Set([...shaky,task.c])];
+  S.solid[lang]=pass?[...new Set([...solid,task.c])]:solid;
+  S.shaky[lang]=pass?shaky.filter(c=>c!==task.c):[...new Set([...shaky,task.c])];
 
   let firstTime=true, finishedChapter=false;
   if(task.book&&pass){
@@ -2632,15 +2685,21 @@ function logSession(g){
   }
   persist();
 }
-async function drainQueue(){
-  if(!S.queue.length) return;
+// asked: you pressed the button, so the outcome scrolls into view. At start-up
+// and on reconnecting it runs by itself and leaves your place alone.
+async function drainQueue(asked){
+  if(busy||!S.queue.length) return;
   busy="Grading queued submissions…"; render();
-  const still=[]; let graded=0, passed=0;
-  for(const q of S.queue){
+  let graded=0, passed=0;
+  for(const q of [...S.queue]){
     const kind=(LANGS[q.lang]||{}).runs;
-    if(kind!=="pyodide"&&kind!=="webr"){ still.push(q); continue; }
+    if(kind!=="pyodide"&&kind!=="webr") continue;
     try{
-      const ex = kind==="webr" ? await runR(q.code,q.pkgs) : await runPython(q.code,{fresh:true});
+      const ex = kind==="webr" ? await runR(q.code,q.pkgs,true) : await runPython(q.code,{fresh:true});
+      if(ex.runtime||ex.missing) continue;   // not the learner's fault: it stays queued
+      // Out of the queue before anything is credited, so closing the app part
+      // way through cannot pay for the same answer twice.
+      S.queue=S.queue.filter(x=>x!==q);
       const g=gradeIt(q.lang,q.code,ex,{o:q.expected});
       const solid=S.solid[q.lang]||[], shaky=S.shaky[q.lang]||[];
       const pass=g.mastered;
@@ -2662,12 +2721,13 @@ async function drainQueue(){
         bumpQuest("ex",1);
         awardXP(XP.drill,"Queued drill");
       }
-    }catch(e){ still.push(q); }
+      persist();
+    }catch(e){}
   }
-  S.queue=still; persist();
+  const still=S.queue;
   if(graded) toast("info",`${graded} queued answer${graded>1?"s":""} graded: ${passed} passed`);
-  busy=null; banner=still.length?`${still.length} still pending: the runtime is still unreachable.`:"Queue cleared. Results are in the ledger."; revealNotice();
-  render();
+  busy=null; banner=still.length?`${still.length} still pending: the runtime is still unreachable.`:"Queue cleared. Results are in the ledger.";
+  render(); if(asked) revealNotice();
 }
 /* ============ book actions ============ */
 function ensureBook(){ if(!S.book||typeof S.book!=="object") S.book={last:null,read:{},ex:{},ans:{},quiz:{}};
@@ -2779,7 +2839,7 @@ function bookReviewPool(lang,concepts){
   return out;
 }
 function startBookExercise(chId,i){
-  const ch=chapterById(chId); if(!ch||!ch.exercises[i]) return;
+  const ch=chapterById(chId); if(!ch||!ch.exercises[i]||runGoing()) return;
   const lang=bookLangOf(chId);
   if(S.lang!==lang){ S.lang=lang; persist(); }
   task=bookTask(chId,i);
@@ -2816,6 +2876,7 @@ function backupAge(){
 // you confirm first, the current progress is replaced, and missing fields are
 // backfilled exactly as on load, so an older export restores cleanly.
 function importData(file){
+  if(runGoing()) return;
   const r=new FileReader();
   r.onload=()=>{
     let d=null;
@@ -2851,7 +2912,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v75";
+const APP_VERSION="shell-v76";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3215,7 +3276,7 @@ function render(){
   if(notice&&!nearby) app.append(notice);
   if(S.queue.length) app.append(el("div",{class:"card"},
     el("span",{class:"lab"},`${S.queue.length} submission${S.queue.length>1?"s":""} awaiting real execution`),
-    el("button",{class:"ghost",style:"margin-top:10px",onclick:drainQueue},"Grade queued")));
+    el("button",{class:"ghost",style:"margin-top:10px",disabled:busy?"":null,onclick:()=>drainQueue(true)},"Grade queued")));
 
   if(newVersion) app.append(versionCard());
   // Practice and Ledger open on a card, not a title, so they get a heading
@@ -3238,8 +3299,8 @@ function render(){
     }
     if(task&&!away) renderTask(app);
     if(nearby) app.append(notice);
-    if(exec&&!away) renderRun(app);
-    if(grade&&!away) renderGrade(app);
+    if(task&&exec&&!away) renderRun(app);
+    if(task&&grade&&!away) renderGrade(app);
 
     // milestone
     const runs=LANGS[S.lang].runs;
@@ -3808,7 +3869,7 @@ function nextStep(){
     const i=ch.exercises.findIndex(x=>x.t===task.t);
     if(i>=0&&i+1<ch.exercises.length) return {label:`Exercise ${i+2} of ${ch.exercises.length}`,go:()=>startBookExercise(task.book,i+1)};
     const order=(bookFor(bookLangOf(task.book))||{order:[]}).order, j=order.indexOf(task.book);
-    if(j>=0&&j+1<order.length&&chapterById(order[j+1])) return {label:"Next chapter",go:()=>{ task=null; exec=null; grade=null; openBook(order[j+1],0); }};
+    if(j>=0&&j+1<order.length&&chapterById(order[j+1])) return {label:"Next chapter",go:()=>{ if(runGoing()) return; task=null; exec=null; grade=null; openBook(order[j+1],0); }};
     return null;
   }
   return {label:"Next exercise",go:newTask};
@@ -3954,7 +4015,7 @@ function ladderCard(){
     lad.append(el("div",{class:"lad"},
       el("span",{class:done?"teal":weak?"sig":"",style:"width:16px"},done?"✓":weak?"!":"·"),
       el("span",{style:"flex:1;"+(done?"":"color:var(--soft)")},c+(read?" · lesson read":"")+(due.includes(c)?" · due for review":"")),
-      hasLesson?el("button",{class:"ghost",style:"padding:6px 12px","aria-label":`Open the ${c} lesson`,onclick:()=>{ view="practice"; task=task&&task._lang===S.lang?task:null; openLessonFor(c); }},"Lesson"):null));
+      hasLesson?el("button",{class:"ghost",style:"padding:6px 12px","aria-label":`Open the ${c} lesson`,onclick:()=>{ view="practice"; if(!busy&&task&&task._lang!==S.lang){ task=null; exec=null; grade=null; } openLessonFor(c); }},"Lesson"):null));
   });
   return lad;
 }
