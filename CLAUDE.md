@@ -19,8 +19,9 @@ Three things distinguish it from a flashcard app:
    runs on Pyodide, R runs on WebR, JavaScript runs in the browser engine — all
    WASM/native, CDN-loaded on demand. Output is diffed (via `norm()`) against an
    exact expected string.
-2. **It works offline.** Service worker precaches the shell; a button caches
-   the ~12 MB Pyodide runtime permanently.
+2. **It works offline.** Service worker precaches the shell; footer buttons
+   save the Python engine (~6 MB) and the R engine with every package the book
+   uses (~65 MB) for use with no signal.
 3. **Teaching comes before drilling.** Concept lessons with readings and
    warm-up problems, plus a chapter-by-chapter book course.
 4. **Progress is gamified.** XP, levels, a daily goal, streaks, hearts, daily
@@ -39,19 +40,20 @@ book/r01.js …r29.js     R book chapters (R for Data Science, 2e)
 sw.js                   service worker: shell precache + Pyodide/WebR runtime cache
 manifest.webmanifest    PWA manifest
 icon-*.png, apple-touch-icon.png
-tests/                  jsdom smoke suites, shape contract check, one self-checking
-                        chN_verify.py per Python chapter, one rchN_verify.mjs per R
-                        chapter, and rverify.mjs (the shared WebR harness)
+drill_solutions.js      one worked solution per drill, shown after grading
+book_solutions.js       one worked solution per book exercise (247)
+tests/                  see "Testing"; run_all.mjs runs everything
 .github/workflows/deploy-pages.yml   auto-deploy to GitHub Pages
 ```
 
-## Current state (as of 2026-07-28)
+## Current state (as of 2026-12-30)
 
-Everything below is merged to `main` and deployed:
+Work reaches `main` through one rolling PR; check `git log origin/main` for
+what is live. What the app does:
 
 - **Concept ladder practice** (original app): `LANGS` / `LADDER` / `BANK` /
   `LESSONS`, graded drills, streaks, ledger, offline queue for Python.
-- **Lessons** for all 33 ladder concepts (12 py / 10 js / 6 r / 5 mermaid):
+- **Lessons** for all 42 ladder concepts (12 py / 10 js / 15 r / 5 mermaid):
   intro `i`, syntax pairs `s`, gotchas `w`.
 - **Extended lessons cover all four languages** (42 concepts): every concept
   has `read` (3+ paragraphs) and `practice` (3 problems). Verification per
@@ -142,10 +144,24 @@ Everything below is merged to `main` and deployed:
   runner also auto-installs packages named in `library()`/`require()` calls.
   **Mermaid renders** via CDN-on-demand ESM import (`renderMermaid`, theme
   follows the app theme); the SW caches `/npm/mermaid` chunks in the RUNTIME
-  cache so rendering works offline after first use. Rendering is display
-  only — Mermaid **grading** is still static and still capped, as disclosed.
+  cache so rendering works offline after first use.
+- **Mermaid is graded by its own parser** (`mermaid.parse`), then by required
+  pieces of the diagram. A diagram that does not parse fails with the parser's
+  message. The mark tops out at 4/5, because a valid diagram can still say the
+  wrong thing. With no parser available the static checks apply, capped at 3/5.
+- **`>>>` prompt mode**: Python "Try it yourself" boxes can echo each
+  expression's value the way the book's prompt examples do.
+- **Try-it buttons on book examples**: a chapter may carry `files` (sample
+  files written before a run) and `noRun` (examples that cannot run in the
+  app). `tests/book_run_check.mjs` runs every other example in the app.
+- **Due for review** (`REVIEW_AFTER` = 10 days since the last pass, from
+  `reviewDates`): listed in the ledger and mixed into drills. The ledger also
+  shows 12 weeks of history and the date of the last export (`S.lastExport`).
+- **No em dashes in app text.** `shape_check` fails on one.
 - Nav is three tabs: PRACTICE / BOOK / LEDGER, plus language tabs.
-- Service worker `SHELL` is bumped with every shell change; `tests/sw_check.mjs` enforces it.
+- `SHELL` in `sw.js` and `APP_VERSION` in `index.html` move together with every
+  shell change; `tests/sw_check.mjs` enforces it. An open app that sees a newer
+  worker offers a reload.
 - **Themes**: Light (default) / Dark / System, chosen in the ledger. See the
   theme constraint under "Hard constraints".
 
@@ -156,7 +172,7 @@ Everything below is merged to `main` and deployed:
 | `LANGS` | per-language metadata; `runs` is `"native"`, `"pyodide"`, `"webr"`, or `false` |
 | `LADDER` | ordered concept list per language |
 | `BANK` | ladder exercises |
-| `LESSONS` | lessons (`i`, `s`, `w`, and for Python and R `read`, `practice`) |
+| `LESSONS` | lessons (`i`, `s`, `w`, `read`, `practice`) |
 | book consts | `BOOKS` (python + r), `curBook()`, `bookChapters()`, `chapterById()` |
 | storage | `S`, `persist()`, key `practicelog.offline.v1` |
 | theme | `applyTheme()`, `resolvedTheme()`, `setTheme()`, `watchSystemTheme()` |
@@ -189,7 +205,7 @@ asked for that explicitly. The next unfinished chapter pulses instead.
 
 ```js
 S = {
-  lang, sessions[], streak{count,last},
+  lang, sessions[], streak{count,last}, lastExport,
   solid{lang:[concepts]}, shaky{...},
   queue[],                          // Python submissions awaiting a runtime
                                     // entries carry book:chId|null for credit
@@ -222,6 +238,7 @@ window.BOOK.chapters.chNN = {
   sections: [ { t, body: [ ["p",text] | ["code",text] | ["note",text] ] } ],
   questions: [ { sec, q, a } ],        // reveal-style self-checks; sec is the
                                        // section that answers it ("Missed it")
+  files, noRun,                        // optional, see "Try-it buttons" above
   exercises: [ { c, t, b, o, h:[3], book:"chNN",
                  sec, fb } ]    // BANK-shaped, graded. sec is the index of the
                                 // section that teaches this exercise, fb one or
@@ -244,11 +261,16 @@ id in `BOOK_ORDER`, file in `APP_FILES` in sw.js, bump `SHELL`.
 
 ### R execution (WebR)
 
-`bootR()` dynamically imports `https://webr.r-wasm.org/latest/webr.mjs`;
+`bootR()` dynamically imports WebR 0.6.0 from `webr.r-wasm.org`;
 `runR(code, pkgs)` installs any missing packages then runs through `captureR`
 with **`captureConditions:false`**, which is deliberate: an R error then lands
 in the transcript as the `Error: ...` line R itself prints (matching a real
 console) instead of throwing, and `runR` flags it by spotting that line.
+
+Runs stop after 30 seconds (`R_LIMIT_MS`) and R restarts on the next run.
+Offline: WebR asks for `translations/DESCRIPTION` with a HEAD request before it
+starts, which a cache cannot answer, so `sw.js` answers it (`runtimeHead`).
+Package lists go network first, package files cache first.
 
 Verified facts, not assumptions:
 - WebR needs **no cross-origin isolation**, so it works on GitHub Pages. Tested
@@ -360,19 +382,32 @@ would apply. Until verified, keep writing original text.
 ## Testing
 
 **One command runs everything:** `node tests/run_all.mjs` (add `--fast` to
-skip the WebR suites). It finds Python 3.12 and prints one pass/fail table.
+skip the WebR and real-browser suites). It finds Python 3.12 and prints one pass/fail table.
 `tests/hint_check.mjs` fails if a tier-3 hint prints its exercise's answer;
 `tests/sw_check.mjs` fails if a book file is missing from one of the three
 lists, or shell files changed since origin/main without a SHELL bump. WebR
 and Mermaid are pinned (0.6.0, 11.17.2): install `webr@0.6.0` to match.
 
+**Checks in a real browser** (playwright-core plus Chrome, through
+`tests/browser.mjs`): `layout_check` (sideways scrolling, 44px targets, text
+size and contrast), `js_error_check`, `pyodide_check` (worker, 5 s stop, prompt
+mode), `mmd_grade_check`, `book_run_check` (every book example, lesson answer
+and solution in the app's own runner), `ch_pyodide_check` (the chapter verify
+scripts inside Pyodide) and `offline_check` (saves R and Python, cuts the
+network, runs both). `BROWSER=webkit` runs any of them on Safari's engine, the
+one on the owner's iPhone; run it after touching a runner or the service
+worker. `PYODIDE=<version>` tries a newer Pyodide without changing the app.
+Playwright's `setOffline` does not cut a service worker's requests, which is
+why `offline_check` uses its own proxy.
+
 No framework; jsdom harnesses in `tests/`. Setup: `npm install jsdom webr`
 (both dev-only and gitignored; `webr` drives the R verify scripts). Run the
 Python verifiers with Python 3.11+ (Pyodide is 3.12): on 3.9, ch4 and ch21
 fail on error-message wording that changed in 3.10/3.11, not on content.
-As of 2026-10-19, repo.r-wasm.org's RSQLite build does not load on WebR 0.6.0
+As of 2026-12-30, repo.r-wasm.org's RSQLite build does not load on WebR 0.6.0
 ("could not load dynamic lib"). The app and `tests/rverify.mjs` both install
-the packages in `R_UNIVERSE` (just RSQLite, from r-dbi.r-universe.dev) from
+the packages in `R_UNIVERSE` (DBI and RSQLite, from r-dbi.r-universe.dev;
+mixing sources breaks RSQLite) from
 R-universe instead, so R ch21 runs and `rch21_verify.mjs` passes all 74
 checks on 0.6.0. Keep the two `R_UNIVERSE` maps in step. If a package's
 compiled library ever fails to load, the app refuses to grade (no heart) and
@@ -413,28 +448,21 @@ Missed-it pointer per question.
 
 Push to `main` → workflow deploys to GitHub Pages automatically. The owner
 works on mobile and merges PRs from the GitHub app; branch-then-PR has been
-the pattern. iOS install: Safari only → Add to Home Screen; then "Cache
-Python for offline" on wifi.
+the pattern. iOS install: Safari only → Add to Home Screen; then "Save
+Python for offline" on wifi ("Save R for offline" too, for the R book).
 
 ## Known limitations — do not "fix" silently
 
-- `today()` is the **UTC** date, so the app's day (streak, daily goal,
-  quests, weekly chart) rolls over at 8 PM in New York (7 PM in winter).
-  Switching to local dates moves stored day keys (`S.game.hist`, `day`,
-  `streak.last`, quest days) and needs a migration plan; it is waiting on
-  the owner's call (raised 2026-10-19).
-
-- Mermaid **grading** never executes; correctness capped at 3/5 (disclosed in
-  footer). Mermaid does **render** in the free-run runners — display only, it
-  emits no text to diff, so the grading cap stands. R executes via WebR.
+- Mermaid marks stop at 4/5 (see "Mermaid is graded by its own parser").
 - Pyodide cache is evictable (iOS ~7 weeks unused); the cache button
   reappearing is intended.
 - Progress is device-local; "Export progress" is the backup.
 - `runJS` runs `jsRunCore` (new Function) inside a Web Worker with a 5 s
   limit, so a runaway loop is stopped and drill code cannot touch the app;
   without Worker support it falls back to the page. Still only for code the
-  learner wrote. Python still runs on the main thread: a Python infinite
-  loop still freezes the page.
+  learner wrote. Python runs in its own classic worker with the same limit:
+  `terminate()` and a restart, no cross-origin isolation. Pyodide 314 drops
+  classic workers, so an upgrade needs a module worker.
 - Graded Python runs use a fresh globals dict (`runPython(code,{fresh:true})`);
   free runners share state. stderr is kept apart (`exec.warnings`).
 - Grading compares line by line (`sameOutput`): leading spaces and line
@@ -466,8 +494,8 @@ Python for offline" on wifi.
    with lessons and drills. Future book work is edits, not additions.
 4. ~~Extend `read`/`practice` to JS and Mermaid~~ **DONE: all 42 concepts in
    all four languages carry the deep tier, outputs/verdicts verified.**
-5. More Python BANK drills (2-3 per concept; `while` loops and string
-   formatting underrepresented).
+5. More BANK drills. Python has the most; `while` loops and string
+   formatting were the thin spots the owner named.
 6. Gamification follow-ups the owner has NOT asked for, so do not add
    unprompted: locked chapter progression (the path deliberately does not gate),
    streak-freeze spending UI, and any leaderboard (there is no backend, and a
