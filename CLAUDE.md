@@ -66,6 +66,10 @@ what is live. What the app does:
 - **R ladder is 15 concepts** covering base R and the tidyverse, with 3 BANK
   drills each (45). Every R drill carries a real expected output captured from
   WebR — they were all `o:null` before R could execute.
+- **Predictions are checked**: under each lesson problem you write what the code
+  prints and `checkPrediction()` compares it (curly quotes from a phone keyboard,
+  spacing and R's `[1]` are forgiven). Mermaid problems have It parses / It fails.
+  Kept in memory (`predMem`), stored nowhere, no XP.
 - **Text highlighting**: select prose in lessons or book → floating Highlight
   button → saved as character-offset ranges in `S.highlights`, keyed per prose
   block; tap a highlight to remove. Survives reload.

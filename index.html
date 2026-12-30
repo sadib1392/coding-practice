@@ -94,6 +94,8 @@
   textarea.qans{min-height:68px;margin-top:10px;padding:10px 12px;
     font-family:var(--serif);font-size:15.5px}
   textarea.runbox{min-height:120px;margin-top:12px}
+  textarea.pred{min-height:64px;margin-top:10px}
+  .verd{margin:10px 0 12px;font-weight:500}
   .echorow{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:4px;font-size:14px;color:var(--soft);cursor:pointer}
   .echorow input{width:20px;height:20px;margin:0;flex:0 0 auto;accent-color:var(--teal)}
   .mmdout{background:var(--card);border:1px solid var(--rule);border-radius:8px;
@@ -2826,7 +2828,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v67";
+const APP_VERSION="shell-v68";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3410,9 +3412,9 @@ function renderLesson(app){
     const mmd=S.lang==="mermaid";
     pr.append(el("span",{class:"lab"},mmd?"Practice · predict the verdict":"Practice · predict the output"));
     pr.append(el("p",{class:"note",style:"margin-top:4px"},mmd
-      ?"Read the diagram source and decide whether Mermaid's parser accepts it, then reveal the verdict. All verdicts were captured from the real parser."
-      :"Read the code, decide what it prints, then reveal the answer. These are warm-ups; the graded exercise comes after."));
-    data.practice.forEach((p)=>{
+      ?"Read the diagram source and decide whether Mermaid's parser accepts it. All verdicts were captured from the real parser."
+      :"Read the code and write what it prints: the app checks it. These are warm-ups with nothing on the line; the graded exercise comes after."));
+    data.practice.forEach((p,pi)=>{
       const box=el("div",{class:"prob"});
       box.append(el("pre",{},p.code));
       const ans=el("div",{style:"display:none;margin-top:10px"});
@@ -3420,11 +3422,30 @@ function renderLesson(app){
       if(p.why) ans.append(el("p",{class:"why"},...codeSpans(p.why)));
       ans.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>runInTry(p.code,null,"playground")},mmd?"Draw it in the playground ▸":"Run it in the playground ▸"));
       const btn=el("button",{class:"ghost",style:"margin-top:10px"},"Reveal output");
+      const verd=el("p",{class:"note verd","aria-live":"polite",style:"display:none"}); ans.prepend(verd);
+      const say=(v)=>{ verd.textContent=v?(v[0]?"✓ ":"✗ ")+v[1]:""; verd.style.display=v?"":"none"; verd.style.color=v?`var(--${v[0]?"teal":"sig"})`:""; };
+      const mk=S.lang+"|"+lesson+"|"+pi, open=(on)=>{ ans.style.display=on?"block":"none"; };
+      const idle=()=>predMem[mk]&&!mmd&&predMem[mk].trim()?"Check my prediction":"Reveal output";
       btn.addEventListener("click",()=>{
         const shown=ans.style.display!=="none";
-        ans.style.display=shown?"none":"block";
-        btn.textContent=shown?"Reveal output":"Hide output";
+        if(!shown) say(!mmd&&(predMem[mk]||"").trim()?checkPrediction(predMem[mk],p.out,S.lang):null);
+        open(!shown); btn.textContent=shown?idle():"Hide output";
       });
+      if(mmd){
+        const valid=/^VALID/.test(p.out);
+        [["It parses",true],["It fails",false]].forEach(([t,v])=>box.append(el("button",{class:"ghost",style:"margin:10px 8px 0 0",onclick:()=>{
+          say(v===valid?[true,"Right."]:[false,"Not this one. The reason is below."]); open(true); btn.textContent="Hide output"; }},t)));
+      }else{
+        // What you wrote is kept while the app is open, and stored nowhere.
+        const ta=el("textarea",{class:"pred",rows:"2",spellcheck:"false",autocapitalize:"off",autocorrect:"off",autocomplete:"off",
+          placeholder:"It prints…","aria-label":`Your prediction for problem ${pi+1}`});
+        ta.value=predMem[mk]||"";
+        // Grows with the lines written, so the first one never scrolls away.
+        const fit=()=>{ ta.style.height="auto"; if(ta.scrollHeight) ta.style.height=ta.scrollHeight+2+"px"; };
+        ta.addEventListener("input",()=>{ predMem[mk]=ta.value; fit(); open(false); btn.textContent=idle(); });
+        if(ta.value) setTimeout(fit,0);
+        btn.textContent=idle(); box.append(ta);
+      }
       box.append(btn,ans);
       pr.append(box);
     });
@@ -3682,6 +3703,24 @@ function firstDiff(got,want){
     return p;
   }
   return null;
+}
+// A prediction typed into a lesson, against the captured output. Phones turn
+// ' and " into curly quotes in ordinary text boxes, so those count as straight.
+const predMem={};
+function checkPrediction(text,out,lang){
+  const t=String(text).replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"');
+  if(sameOutput(t,out)) return [true,"Right."];
+  if(norm(t)===norm(out)) return [true,"Right, apart from the spacing or line breaks."];
+  // R counts its values in the margin, as [1]. Leaving that out is not a mistake.
+  const plain=(s)=>norm(String(s).replace(/^\s*\[\d+\]/gm,""));
+  if(lang==="r"&&plain(t)===plain(out)) return [true,"Right. R also prints [1], the position of the first value on the line."];
+  const bare=(s)=>norm(s).replace(/['"]/g,"");
+  if(bare(t)===bare(out)) return [false,"Close: the quotes are not where the output has them."];
+  // Only the reasons that describe text, not the ones about fixing code.
+  const why=diffReason(t,out,lang);
+  if(why&&!/print|range|rounded|Check|short\.$/.test(why)) return [false,why];
+  const a=lines4grade(t).split("\n"), b=lines4grade(out).split("\n"), i=b.findIndex((l,j)=>l!==a[j]);
+  return [false,b.length>1&&i>=0?`Line ${i+1} is not right. Compare it with the output, then read why.`:"Not this one. Compare it with the output, then read why."];
 }
 // What comes after a pass: the next exercise in the same chapter, the next
 // chapter after the last one, or the next ladder drill.
