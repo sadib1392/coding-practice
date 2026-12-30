@@ -46,7 +46,7 @@ if (!fast) {
   }
   // Checks in a real browser: need playwright-core and Chrome.
   if (!has('playwright-core')) suites.push({ name: 'browser checks', skip: 'playwright-core missing (npm install playwright-core)' });
-  else for (const n of ['pyodide_check', 'mmd_grade_check', 'layout_check', 'offline_check', 'book_run_check', 'ch_pyodide_check'].filter((n) => T.includes(n + '.mjs'))) suites.push({ name: n, cmd: 'node', args: ['tests/' + n + '.mjs'] });
+  else for (const n of ['js_error_check', 'pyodide_check', 'mmd_grade_check', 'layout_check', 'offline_check', 'book_run_check', 'ch_pyodide_check'].filter((n) => T.includes(n + '.mjs'))) suites.push({ name: n, cmd: 'node', args: ['tests/' + n + '.mjs'] });
 }
 
 const rows = [];

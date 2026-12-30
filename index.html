@@ -1669,7 +1669,9 @@ async function jsRunCore(code){
   // probe that throws on its own first line.
   const lineOf=(err)=>{ const st=String(err&&err.stack||"");
     const m=st.match(/<anonymous>:(\d+):\d+/)||st.match(/> Function:(\d+):\d+/)||st.match(/(?:^|\n)[^\n@]*@(?![^\n]*(?:https?|blob):)[^\n]*?:(\d+):\d+/);
-    return m?+m[1]:null; };
+    // Safari leaves code made with Function out of its stacks, but puts the
+    // line on the error itself (tests/js_error_check.mjs, BROWSER=webkit).
+    return m?+m[1]:(err&&typeof err.line==="number"?err.line:null); };
   let line=null;
   try{
     const fn=wrap(code);
@@ -2660,7 +2662,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v55";
+const APP_VERSION="shell-v56";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], newVersion=false;
 if("serviceWorker" in navigator){
@@ -2718,12 +2720,12 @@ async function saveOffline(size,label,work,done){
   catch(e){ saveNote="That did not finish: "+String((e&&e.message)||e).split("\n").pop()+"."; }
   saving=null; softRefresh(); askRuntime();
 }
-const cacheRuntime=()=>saveOffline(12,"Downloading Python…",async()=>{
+const cacheRuntime=()=>saveOffline(6,"Downloading Python…",async()=>{
   // Chapter 16 needs sqlite3, which Pyodide ships as its own package, so the
   // import fetches and keeps that too.
   const r=await runPython("import sqlite3\nprint('ready')"); if(!r.ok) throw new Error(r.error);
 },"Python is saved. It runs with no signal.");
-const cacheR=()=>saveOffline(75,"Downloading R…",async(say)=>{
+const cacheR=()=>saveOffline(65,"Downloading R…",async(say)=>{
   const r=await runR("cat('ready')"); if(!r.ok) throw new Error(r.error);
   // The engine and the first file it asks for are listed too, so they are
   // fetched and confirmed even while an older service worker is being replaced.
@@ -3051,8 +3053,8 @@ function footEl(){
     (ready?"Python runs. ":"Python needs one download first. ")+
     (rAll?"R runs, with every package its chapters use.":cachedR?"R runs, but only with packages you have already used here.":"R needs one download first.")));
   const acts=el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"});
-  if(!ready) acts.append(el("button",{class:"ghost",disabled:saving?"":null,onclick:cacheRuntime},"Save Python for offline (~12 MB)"));
-  if(!rAll) acts.append(el("button",{class:"ghost",disabled:saving?"":null,onclick:cacheR},"Save R for offline (~75 MB)"));
+  if(!ready) acts.append(el("button",{class:"ghost",disabled:saving?"":null,onclick:cacheRuntime},"Save Python for offline (~6 MB)"));
+  if(!rAll) acts.append(el("button",{class:"ghost",disabled:saving?"":null,onclick:cacheR},"Save R for offline (~65 MB)"));
   acts.append(el("button",{class:"ghost",onclick:exportData},"Export progress"));
   const picker=el("input",{type:"file",accept:"application/json,.json",style:"display:none","aria-label":"Choose an exported progress file"});
   picker.addEventListener("change",()=>{ const f=picker.files&&picker.files[0]; if(f) importData(f); picker.value=""; });

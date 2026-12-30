@@ -56,7 +56,7 @@ This part matters and is easy to skip.
 
 1. Open the installed app while still on wifi
 2. Scroll to the bottom
-3. Tap **Save Python for offline (~12 MB)** (and **Save R for offline** if you use R)
+3. Tap **Save Python for offline (~6 MB)** (and **Save R for offline** if you use R)
 4. Wait for "Python is saved"
 
 Do this once. The service worker keeps those files permanently, so Python drills run underground.
