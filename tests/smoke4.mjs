@@ -588,12 +588,38 @@ setTimeout(async () => {
     const w = d28.window, d = w.document;
     const order = () => [...d.querySelectorAll('#app > .card')].map(c => c.id || (c.querySelector('.lab') || {}).textContent);
     w.eval('S.lang="python"; S.book={...S.book,last:{ch:"ch03",sec:2}}; view="practice"; task=null; render()');
-    check(order()[0] === 'Next milestone' && /^Book/.test(order()[1]) && d.querySelector('button.primary').textContent === 'Give me an exercise', 'with nothing open, the exercise button comes first: ' + order().join(', '));
+    check(order()[0] === 'Next milestone' && order()[1] === 'continue' && d.querySelector('button.primary').textContent === 'Give me an exercise', 'with nothing open, the exercise button comes first: ' + order().join(', '));
     w.eval('newTask()');
     check(order()[0] === 'taskcard' && order()[1] === 'Next milestone', 'an open exercise comes before everything else');
     check([...d.querySelectorAll('button.primary')].length === 1, 'and its own button is the only main one');
     w.eval('task=null; teach()');
     check(order()[0] === 'lessoncard', 'so does a lesson');
+  }
+
+  // --- the book tab opens on where you are, and is never a dead end ---
+  {
+    const d29 = makeDom(null); await wait(60);
+    const w = d29.window, d = w.document; const card = () => d.querySelector('#continue');
+    w.eval('ensureBook(); S.lang="python"; view="book"; bookCh=null; render()');
+    check(d.querySelector('#app > .card') === card() && /start here.*Chapter 1:.*Start reading/i.test(card().textContent), 'a new reader is offered chapter 1 first');
+    w.eval('S.book.last={ch:"ch03",sec:2}; S.book.read.ch03={0:true,1:true}; render()');
+    const third = w.eval('chapterById("ch03").sections[2].t');
+    check(card().textContent.includes('Chapter 3') && card().textContent.includes('next: ' + third), 'then the chapter you were in, naming the first unread section');
+    w.eval('S.lang="r"; render()');
+    check(/Chapter 1:/.test(card().textContent), 'the other book keeps its own place');
+    w.eval('S.lang="python"; chapterById("ch03").sections.forEach((x,i)=>S.book.read.ch03[i]=true); S.book.ex.ch03=[chapterById("ch03").exercises[0].t]; render()');
+    check(/3 exercises left.*Go to the exercises/.test(card().textContent), 'with every section read it points at the exercises');
+    card().querySelector('button').click(); await wait(130);
+    check(w.eval('bookCh') === 'ch03' && d.activeElement === d.querySelector('#bxs'), 'and lands on them');
+    w.eval('S.book.ex.ch03=chapterById("ch03").exercises.map(x=>x.t); bookCh=null; render()');
+    check(/Chapter 1:/.test(card().textContent), 'a finished chapter hands over to the next unfinished one');
+    for (const l of ['javascript', 'mermaid']) {
+      w.eval(`S.lang="${l}"; view="book"; bookCh=null; render()`);
+      const btns = [...d.querySelectorAll('.lad button')];
+      check(btns.length === w.eval(`LADDER["${l}"].length`), `${l} has no book, so its lessons are listed instead`);
+      btns[1].click(); await wait(80);
+      check(w.eval('view') === 'practice' && w.eval('lesson') === w.eval(`LADDER["${l}"][1]`), 'and open from there');
+    }
   }
 
   // --- status news and redraws leave a running example alone ---

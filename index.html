@@ -2766,7 +2766,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v61";
+const APP_VERSION="shell-v62";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3133,15 +3133,8 @@ function render(){
     app.append(mile);
 
     // continue-the-book card
-    const lastB=S.book&&S.book.last, lastCh=lastB&&chapterById(lastB.ch);
-    if(lastCh){
-      const r=chRead(lastB.ch), readN=Object.keys(r).filter(k=>r[k]).length;
-      app.append(el("div",{class:"card"},
-        el("span",{class:"lab"},"Book · pick up where you left off"),
-        el("div",{style:"font-size:17px;margin-top:6px"},`Chapter ${lastCh.n}: ${lastCh.title}`),
-        el("div",{class:"meta",style:"margin-top:4px"},`${readN} / ${lastCh.sections.length} sections read · next: ${lastCh.sections[Math.min(lastB.sec,lastCh.sections.length-1)].t}`+(chMinutesLeft(lastB.ch)?` · about ${chMinutesLeft(lastB.ch)} min left`:"")),
-        el("button",{class:"ghost",style:"margin-top:12px",onclick:()=>openBook(lastB.ch)},"Continue reading")));
-    }
+    const lastB=S.book&&S.book.last;
+    if(lastB&&chapterById(lastB.ch)) app.append(continueCard(lastB.ch,"ghost"));
     // timer
     const tsec=todaySecs();
     const bar=el("i",{id:"bar",style:`width:${Math.min(100,tsec/900*100)}%`+(tsec>=900?";background:var(--teal)":"")});
@@ -3596,12 +3589,47 @@ function openLessonFor(concept){
   setTimeout(()=>{const n=$("#lessoncard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
 }
 
+// Where you are in a chapter and one button back to it: the first section
+// you have not read, or the exercises once every section is read.
+function continueCard(chId,cls){
+  const ch=chapterById(chId), r=chRead(chId), total=ch.sections.length;
+  const readN=ch.sections.filter((x,i)=>r[i]).length, exLeft=ch.exercises.length-bookExDone(chId).length;
+  const fresh=!readN&&exLeft===ch.exercises.length, allRead=readN===total;
+  const next=allRead?(exLeft>0?`${plural(exLeft,"exercise")} left`:"all exercises passed"):`next: ${ch.sections[firstUnread(chId)].t} · about ${chMinutesLeft(chId)} min left`;
+  return el("div",{class:"card",id:"continue"},
+    el("span",{class:"lab"},fresh?"Book · start here":"Book · pick up where you left off"),
+    el("div",{style:"font-size:17px;margin-top:6px"},`Chapter ${ch.n}: ${ch.title}`),
+    el("div",{class:"meta",style:"margin-top:4px"},`${readN} / ${total} sections read · ${next}`),
+    el("button",{class:cls,style:cls==="ghost"?"margin-top:12px":null,onclick:()=>{
+      openBook(chId);
+      if(allRead) setTimeout(()=>{ const n=$("#bxs"); if(!n) return; if(n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"}); focusHeading(n.querySelector("h3")||n); },90);
+    }},fresh?"Start reading":allRead&&exLeft>0?"Go to the exercises":allRead?"Open the chapter":"Continue reading"));
+}
+// The ladder: every concept, where it stands, and its lesson.
+function ladderCard(){
+  const solid=S.solid[S.lang]||[], shaky=S.shaky[S.lang]||[];
+  const lad=el("div",{class:"card"},el("span",{class:"lab"},LANGS[S.lang].label+" ladder"));
+  const due=staleConcepts(S.lang);
+  LADDER[S.lang].forEach(c=>{
+    const done=solid.includes(c),weak=shaky.includes(c);
+    const hasLesson=!!(LESSONS[S.lang]&&LESSONS[S.lang][c]);
+    const read=!!(S.lessonsRead&&S.lessonsRead[S.lang+"|"+c]);
+    lad.append(el("div",{class:"lad"},
+      el("span",{class:done?"teal":weak?"sig":"",style:"width:16px"},done?"✓":weak?"!":"·"),
+      el("span",{style:"flex:1;"+(done?"":"color:var(--soft)")},c+(read?" · lesson read":"")+(due.includes(c)?" · due for review":"")),
+      hasLesson?el("button",{class:"ghost",style:"padding:6px 12px","aria-label":`Open the ${c} lesson`,onclick:()=>{ view="practice"; task=task&&task._lang===S.lang?task:null; openLessonFor(c); }},"Lesson"):null));
+  });
+  return lad;
+}
 function renderBook(app){
   const chs=bookChapters();
   if(bookCh&&chs[bookCh]){ renderChapter(app,bookCh,chs[bookCh]); return; }
 
   const bk=curBook();
-  if(!bk){ app.append(el("div",{class:"card"},el("p",{class:"note"},"No book for this language yet."))); return; }
+  if(!bk){
+    app.append(el("div",{class:"card"},el("h2",{},"No "+LANGS[S.lang].label+" book yet"),
+      el("p",{class:"note"},`Every ${LANGS[S.lang].label} concept has a lesson instead: a reading, examples and three practice problems. Pick one below.`)),ladderCard());
+    return; }
   const META=bk.meta, ORDER=bk.order;
 
   const any=ORDER.some(id=>chs[id]);
@@ -3609,6 +3637,9 @@ function renderBook(app){
 
   const loaded=ORDER.filter(id=>chs[id]);
   const doneCount=loaded.filter(id=>chapterDone(id)).length;
+  // Back to the chapter you were in, or on to the next unfinished one.
+  const lastId=((S.book&&S.book.last)||{}).ch, goId=ORDER.includes(lastId)&&chs[lastId]&&!chapterDone(lastId)?lastId:loaded.find(id=>!chapterDone(id));
+  if(goId&&!bookQuery) app.append(continueCard(goId,"primary"));
   const head=el("div",{class:"card"});
   head.append(el("span",{class:"lab"},"The book · "+LANGS[S.lang].label),
     el("h2",{},META.title),
@@ -4150,18 +4181,7 @@ function renderLedger(app,solid,shaky){
   st.append(el("p",{class:"meta",style:"margin:14px 0 0"},"App version "+APP_VERSION.replace("shell-v","")));
   app.append(st);
 
-  const lad=el("div",{class:"card"},el("span",{class:"lab"},LANGS[S.lang].label+" ladder"));
-  const due=staleConcepts(S.lang);
-  LADDER[S.lang].forEach(c=>{
-    const done=solid.includes(c),weak=shaky.includes(c);
-    const hasLesson=!!(LESSONS[S.lang]&&LESSONS[S.lang][c]);
-    const read=!!(S.lessonsRead&&S.lessonsRead[S.lang+"|"+c]);
-    lad.append(el("div",{class:"lad"},
-      el("span",{class:done?"teal":weak?"sig":"",style:"width:16px"},done?"✓":weak?"!":"·"),
-      el("span",{style:"flex:1;"+(done?"":"color:var(--soft)")},c+(read?" · lesson read":"")+(due.includes(c)?" · due for review":"")),
-      hasLesson?el("button",{class:"ghost",style:"padding:6px 12px","aria-label":`Open the ${c} lesson`,onclick:()=>{ view="practice"; task=task&&task._lang===S.lang?task:null; openLessonFor(c); }},"Lesson"):null));
-  });
-  app.append(lad);
+  app.append(ladderCard());
   const ses=el("div",{class:"card"},el("span",{class:"lab"},"Sessions"));
   const mine=S.sessions.filter(s=>s.lang===S.lang);
   if(!mine.length) ses.append(el("p",{class:"note"},"Nothing logged in "+LANGS[S.lang].label+" yet."));
