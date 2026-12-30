@@ -14,12 +14,12 @@ sections: [
 { t: "Why a factor is not a character vector",
   body: [
   ["p","A categorical variable has a fixed set of possible values, and those values often have an order that has nothing to do with the alphabet. Stored as a character vector, R knows neither fact: any string at all is allowed, and the only order available is alphabetical. A factor records both. It keeps the permitted values as its levels, in the order you give them, and stores the data as positions into that list."],
-  ["p","factor() itself is base R. forcats is the tidyverse package for working on a factor after it exists, and every one of its functions begins with fct_. tibble and dplyr appear from section 4 onward, where the examples move into a data frame."],
+  ["p","factor() itself is base R. forcats is the tidyverse package for working on a factor after it exists, and almost every one of its functions begins with fct_. tibble and dplyr appear from section 4 onward, where the examples move into a data frame."],
   ["code","library(forcats)\nlibrary(tibble)\nsuppressMessages(library(dplyr))"],
   ["p","Here are five garment sizes recorded as plain text, sorted the only way a character vector can be sorted."],
   ["code","sizes <- c(\"small\", \"large\", \"medium\", \"large\", \"small\")\n\nsort(sizes)"],
   ["code","[1] \"large\"  \"large\"  \"medium\" \"small\"  \"small\" "],
-  ["p","Alphabetical, which puts large first and medium in the middle: an order nobody asked for, and one that would rearrange itself if medium were ever renamed regular. Sorting a character vector answers a question about spelling."],
+  ["p","Alphabetical, which puts large first and medium in the middle: an order nobody asked for, and one that would rearrange itself if medium were ever renamed average. Sorting a character vector answers a question about spelling."],
   ["note","This is not only a display problem. A table, a grouped summary and a bar chart all take their order from the column, so an alphabetical order propagates into every output that touches it. Fixing the order once, where the column is created, is cheaper than fixing it in every summary that follows."]
 ]},
 { t: "Creating a factor",
@@ -86,7 +86,7 @@ sections: [
   ["code","levels(fct_rev(commutes$mode))"],
   ["code","[1] \"walk\" \"tram\" \"car\"  \"bus\"  \"bike\""],
   ["p","fct_rev() reverses the whole list. It exists because horizontal bar charts draw the first level at the bottom, so the ordering that reads correctly in a table reads upside down in a plot."],
-  ["note","None of these functions modify the factor in place. Each returns a new one, so a call written on its own line changes nothing at all: the result has to be assigned, or piped into mutate(), for the reorder to survive. fct_reorder() additionally wants the factor and the numbers as two vectors from the same rows, so neither argument can be summarised first."]
+  ["note","None of these functions modify the factor in place. Each returns a new one, so a call written on its own line changes nothing at all: the result has to be assigned, or piped into mutate(), for the reorder to survive. fct_reorder() additionally wants the factor and the numbers as two vectors from the same rows, so summarising only one of them first leaves the lengths mismatched. Taking both columns from the same summary table is fine."]
 ]},
 { t: "Modifying factor levels",
   body: [
@@ -193,7 +193,7 @@ exercises: [
   o:"[1] \"east\"  \"north\" \"south\"\n[1] \"north\" \"east\"  \"south\"\n# A tibble: 3 × 2\n  route     n\n  <fct> <int>\n1 east      4\n2 north     3\n3 south     2",
   h:["Two different forcats functions produce two different orders here, and the point of the exercise is that they disagree.",
      "One of them needs only the factor. The other needs the factor and the numbers as two separate vectors pulled from the same tibble. Wrap each call in levels() to print the order rather than the whole factor.",
-     "levels(fct_infreq(trips$route)) for the first line and levels(fct_reorder(trips$route, trips$km)) for the second. The third line is count() over the tibble, which follows the untouched level order."]},
+     "For the first line, wrap the frequency function around the route column and wrap levels() around that. The second line has the same shape, with the km column as a second argument to the other function. The third line is count() over the tibble, which follows the untouched level order."]},
 { c:"grouping & summaries", t:"Boxes per crew", book:"r16", sec:4,
   fb:"Both summaries belong in one summarise() call under the names the brief gives, after group_by(crew). The printed order comes from arrange() with desc() on the total, not from the factor levels.",
   b:"Attach forcats, tibble, and dplyr with its startup messages suppressed. Build a tibble named shifts with a factor column crew holding \"dawn\", \"dusk\", \"dawn\", \"night\", \"dusk\", \"night\", \"dawn\", \"night\", with the levels declared as dawn, then dusk, then night, and a double column boxes holding 40, 55, 44, 61, 52, 66, 38, 70. Group by crew and report two summaries per group, a column named total holding the sum of boxes and a column named mid holding the median, ordered from the largest total to the smallest.",

@@ -33,7 +33,7 @@ sections: [
   ["p","Names created while the body runs live and die with the call. They do not leak into your workspace, which is the whole point: a function can use a working variable called total without wondering whether you already had one."],
   ["code","bump <- function(x) {\n  running <- sum(x)\n  running * 2\n}\n\nbump(c(1, 2, 3))\nexists(\"running\")"],
   ["code","[1] 12\n[1] FALSE"],
-  ["note","The traffic runs one way only. A function cannot see names you made afterwards, but it can see names that already exist outside it, so a body that mentions a variable you forgot to make an argument will quietly use whatever is lying around in your workspace. It works while you test it and breaks in a fresh session. If a name in the body is not an argument and not created inside the body, it is a bug waiting."]
+  ["note","The traffic runs one way only. Code outside a function cannot see names made inside it, but the body can see any name that exists in your workspace when it is called, so a body that mentions a variable you forgot to make an argument will quietly use whatever is lying around in your workspace. It works while you test it and breaks in a fresh session. If a name in the body is not an argument and not created inside the body, it is a bug waiting."]
 ]},
 { t: "Arguments, defaults, and returning early",
   body: [

@@ -66,7 +66,7 @@ sections: [
   ["p","str() is the fastest way to see what you are actually holding: the class, the size, and one abbreviated line per column with its type. It is worth running on anything you did not build yourself."],
   ["code","str(crates)"],
   ["code","'data.frame':\t5 obs. of  3 variables:\n $ id     : chr  \"C1\" \"C2\" \"C3\" \"C4\" ...\n $ mass_kg: num  18.5 42 7.25 31.75 12\n $ hold   : chr  \"fore\" \"aft\" \"fore\" \"mid\" ..."],
-  ["note","Every dplyr verb you already know is one of these subsets with a name. Rows by condition is filter(), rows by position is slice(), columns by name is select(), a single column pulled out as a vector is pull(), and reordering rows is arrange() where base R uses order() inside the row index. The dplyr version never drops to a vector by accident, which is most of why it exists."]
+  ["note","The dplyr verbs that pick or reorder rows and columns are these subsets with names. Rows by condition is filter(), rows by position is slice(), columns by name is select(), a single column pulled out as a vector is pull(), and reordering rows is arrange() where base R uses order() inside the row index. The dplyr version never drops to a vector by accident, which is most of why it exists."]
 ]},
 { t: "Selecting one element with $ and [[",
   body: [

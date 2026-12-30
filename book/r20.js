@@ -112,7 +112,7 @@ sections: [
   ["p","Writing to a path that already holds a file replaces it. There is no prompt and no backup, and the old contents are not recoverable."],
   ["code","write_xlsx(orders[1:2, ], \"scratch.xlsx\")\n\nnrow(read_excel(\"scratch.xlsx\"))"],
   ["code","[1] 2"],
-  ["p","What writexl does not do is as important as what it does. It writes values. It does not write fonts, colours, column widths, merged cells, or frozen panes, and it does not write formulas: a string that begins with an equals sign is stored as that string, and comes back as text."],
+  ["p","What writexl does not do is as important as what it does. It writes values, and the only styling it adds by default is a bold, centred header row. It gives you no control over colours, merged cells, or frozen panes. A plain string that begins with an equals sign is stored as that string and comes back as text; to write a real formula you have to wrap it in xl_formula()."],
   ["code","formulas <- tibble(a = c(2, 3), b = c(\"=A2*2\", \"=A3*2\"))\n\nwrite_xlsx(formulas, \"formulas.xlsx\")\nread_excel(\"formulas.xlsx\")"],
   ["code","# A tibble: 2 × 2\n      a b    \n  <dbl> <chr>\n1     2 =A2*2\n2     3 =A3*2"],
   ["p","That restraint is deliberate, and for a data pipeline it is the right default: the output is a rectangle of values, and nothing about it can be wrong in a way you cannot see. When a report genuinely has to arrive formatted, other packages exist for it (openxlsx is the usual answer), and they are a separate skill from reading data, not covered here."],

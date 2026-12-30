@@ -137,7 +137,7 @@ exercises: [
   o:"The file outlives the program",
   h:["Two opens on the same filename: the first puts text in, the second gets it back out.",
      "'w' mode with write() creates the file; the default 'r' mode with read() returns its contents as one string.",
-     "with open('greeting.txt', 'w') as f: f.write('The file outlives the program\\n'), then a second with block that prints f.read()."]},
+     "Two with blocks: the first opens the file in write mode and writes the line with its newline, the second opens it again with no mode and prints what read() returns."]},
 { c:"file I/O", t:"The camping list, numbered", book:"ch10", sec:4,
   fb:"readlines() keeps the newline on each line, so printing items as they are leaves blank lines. strip() each line before numbering it.",
   b:"Write three lines to camping.txt (tent, lantern, rope), then read the file back with readlines() and print each item numbered with a colon, like 1: tent, one per line.",

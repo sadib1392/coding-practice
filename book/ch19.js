@@ -132,7 +132,7 @@ exercises: [
   o:"Days left: 155",
   h:["Subtracting one datetime from another gives a timedelta, and a timedelta knows its own length in days.",
      "Build datetime.datetime(2026, 7, 23) and datetime.datetime(2026, 12, 25); the subtraction's .days attribute is the number you need.",
-     "gap = due - opened, then print('Days left:', gap.days)."]},
+     "Store the later date minus the earlier one under a name, then print the label followed by that name's days attribute."]},
 { c:"strings", t:"The invitation line", book:"ch19", sec:4,
   fb:"strftime directives are case-sensitive: %M is minutes, %m is the month, and %I with %p gives the 12-hour clock. The constructor still wants the 24-hour hour, so afternoon times need 15, not 3.",
   b:"An open-studio night happens on September 12, 2026 at 3:30 in the afternoon. Build that moment with datetime.datetime, then print it through strftime in this shape: 'Friday 01 May 2026, 07:15 PM'; weekday name, zero-padded day, full month name, year, then a comma and the 12-hour time with AM or PM.",

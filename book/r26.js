@@ -62,7 +62,7 @@ sections: [
 ]},
 { t: "Lists and the map family",
   body: [
-  ["p","A data frame is a rectangle: every column the same length. A list has no such rule, so it is what you get when the pieces differ: three boats with different numbers of trips, for instance. Nothing about that fits in a column."],
+  ["p","A data frame is a rectangle: every column the same length. A list has no such rule, so it is what you get when the pieces differ: three boats with different numbers of trips, for instance. That does not fit in an ordinary column, though a list-column from chapter 23 could hold it."],
   ["code","hauls <- list(\n  ren = c(12, 18, 9),\n  sol = c(24, 15),\n  vim = c(21, 30, 27, 19)\n)\n\nhauls"],
   ["code","$ren\n[1] 12 18  9\n\n$sol\n[1] 24 15\n\n$vim\n[1] 21 30 27 19"],
   ["p","Printing a list shows each element under its name with a dollar sign. length() counts the elements, not the values inside them, and lengths() with an s reports the size of each element."],

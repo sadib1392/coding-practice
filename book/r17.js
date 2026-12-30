@@ -98,7 +98,7 @@ sections: [
 ]},
 { t: "Durations, periods, and intervals",
   body: [
-  ["p","Subtracting one date from another gives a difftime, which is a number with a unit attached. R picks the unit, and which unit it picks depends on how far apart the two dates are, so a difftime is awkward to compute with."],
+  ["p","Subtracting one date from another gives a difftime, which is a number with a unit attached. For two dates the unit is always days. For two date-times R picks the unit from how far apart they are, so the same subtraction can give minutes one time and days the next, which makes a difftime awkward to compute with."],
   ["code","gap <- ymd(\"2026-04-19\") - ymd(\"2026-03-06\")\n\ngap\nclass(gap)\nas.numeric(gap)"],
   ["code","Time difference of 44 days\n[1] \"difftime\"\n[1] 44"],
   ["p","lubridate replaces it with three classes that each answer a different question. A duration is an exact number of seconds. It always prints the seconds first, then a human-scale approximation in brackets."],
@@ -143,7 +143,7 @@ sections: [
   ["code","[1] \"Europe/Lisbon\"\n[1] \"UTC\"\n[1] \"UTC\""],
   ["p","Three functions in this chapter depend on when you run them rather than on what you wrote, so this app cannot print their results: Sys.timezone() reports the zone of the machine, and now() and today() report the current instant and the current day. Run them and you get a single zone name, a date-time, and a date respectively, each different from what anyone else running the same line would see."],
   ["code","Sys.timezone()\nnow()\ntoday()"],
-  ["note","Sys.timezone() is the reason a script can pass on your laptop and produce different numbers on a colleague's. Anything parsed without a tz argument, anything compared against now(), and any summary grouped by hour inherits whatever zone the machine happened to be set to. Pass tz explicitly wherever a zone is possible, and treat a date-time with no stated zone as a value you have not finished reading yet."]
+  ["note","Sys.timezone() is the reason a script can pass on your laptop and produce different numbers on a colleague's. Base R's as.POSIXct() uses that zone when you leave tz out, while the lubridate parsers use UTC, and now() and today() report the clock and the day in the machine's zone. Pass tz explicitly wherever a zone is possible, and treat a date-time with no stated zone as a value you have not finished reading yet."]
 ]},
 { t: "Summary",
   body: [

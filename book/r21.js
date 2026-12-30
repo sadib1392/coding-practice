@@ -73,7 +73,7 @@ sections: [
 ]},
 { t: "dbplyr: dplyr verbs that become SQL",
   body: [
-  ["p","Writing SQL by hand is fine for one query and tedious for twenty. dbplyr lets you write dplyr instead: tbl() gives you an object that stands for a database table, the verbs pile up on it as usual, and dbplyr generates the SQL. You do not need to attach dbplyr to use it (dplyr finds it), but attaching it gives you show_query(), which is the whole reason to learn this rather than treat it as magic."],
+  ["p","Writing SQL by hand is fine for one query and tedious for twenty. dbplyr lets you write dplyr instead: tbl() gives you an object that stands for a database table, the verbs pile up on it as usual, and dbplyr generates the SQL. You do not need to attach dbplyr to use it (dplyr finds it), and show_query(), which prints that SQL, comes with dplyr itself. Being able to read it is the whole reason to learn this rather than treat it as magic."],
   ["code","bees <- tbl(con, \"hives\")\n\nclass(bees)"],
   ["code","[1] \"tbl_SQLiteConnection\" \"tbl_dbi\"              \"tbl_sql\"             \n[4] \"tbl_lazy\"             \"tbl\"                 "],
   ["p","That object is a tbl_lazy. It holds a connection and a description of a query, and it contains no data. Printing one runs enough of the query to fill the screen and no more, which is why the header says [?? x 4]: the row count is unknown, because counting the rows would mean running the whole thing."],
@@ -122,7 +122,7 @@ sections: [
   ["p","In SQL, JOIN names the second table and ON gives the condition that matches a row of one to a row of the other. Table aliases (h and a below) keep the column references short and unambiguous."],
   ["code","dbGetQuery(con, \"SELECT h.hive, a.county FROM hives AS h JOIN apiaries AS a ON h.apiary = a.apiary ORDER BY h.hive\")"],
   ["code","  hive county\n1   H1  Kerry\n2   H2  Kerry\n3   H3  Clare\n4   H4  Clare\n5   H5  Clare\n6   H6   Mayo"],
-  ["p","In dbplyr it is left_join(), with both sides being tbl() objects on the same connection. The generated SQL wraps the join in a subquery, which is dbplyr composing rather than optimising: the database will flatten it."],
+  ["p","A plain JOIN keeps only the rows that match, so its dbplyr equivalent is inner_join(). The block below uses left_join(), which becomes LEFT JOIN and keeps every hive; the answer is the same here because every apiary has a match. Both sides have to be tbl() objects on the same connection. The generated SQL wraps the join in a subquery, which is dbplyr composing rather than optimising: the database will flatten it."],
   ["code","j <- bees |>\n  left_join(tbl(con, \"apiaries\"), by = \"apiary\") |>\n  select(hive, county) |>\n  arrange(hive)\n\nshow_query(j)"],
   ["code","<SQL>\nSELECT *\nFROM (\n  SELECT `hive`, `county`\n  FROM `hives`\n  LEFT JOIN `apiaries`\n    ON (`hives`.`apiary` = `apiaries`.`apiary`)\n) AS `q01`\nORDER BY `hive`"],
   ["code","collect(j)"],
@@ -193,6 +193,6 @@ exercises: [
   o:"# A tibble: 4 × 2\n  boat    county\n  <chr>   <chr> \n1 Aoife   Kerry \n2 Brendan Dublin\n3 Ciara   Kerry \n4 Donal   Cork  ",
   h:["Both sides of the join are database tables, so both need to be named with tbl() on the same connection.",
      "left_join() takes the second lazy table as its second argument and by = \"port\" as the matching column. Nothing runs until collect().",
-     "Pipe tbl(con, \"boats\") into left_join(tbl(con, \"ports\"), by = \"port\"), then select(boat, county), then arrange(boat). Wrap the whole pipeline in collect() to print it, and disconnect afterwards."]}
+     "Start from the lazy boats table, join the lazy ports table to it by the shared column, then keep the two columns asked for, then sort. Wrap the whole pipeline in collect() to print it, and disconnect afterwards."]}
 ]
 };

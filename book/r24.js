@@ -76,7 +76,7 @@ sections: [
   ["p","Four values, with the gap marked. That is the pattern for every scraper that builds a table: select the repeating element once, then pull each column out of that nodeset with html_element(), never with html_elements()."],
   ["code","data.frame(\n  bean = html_text2(html_element(beans, \".name\")),\n  price = as.numeric(html_text2(html_element(beans, \".price\")))\n)"],
   ["code","             bean price\n1     Kenya Nyeri    18\n2  Brazil Cerrado    11\n3 Sumatra Lintong    15\n4   Ethiopia Guji    NA"],
-  ["note","The two functions look interchangeable and are not. html_elements() answers what is on the page; html_element() answers what belongs to this row. Mixing them up produces a data frame that is the right shape, has no NA in it, and is wrong from the first missing value down, which is far harder to notice than a crash."]
+  ["note","The two functions look interchangeable and are not. html_elements() answers what is on the page; html_element() answers what belongs to this row. Mixing them up here gives columns of 4 and 3, and data.frame() stops with an error, which is the lucky outcome. If you trim or pad the columns until they fit, the table has the right shape and is wrong from the first missing value down, which is far harder to notice."]
 ]},
 { t: "Text and attributes",
   body: [
@@ -151,7 +151,7 @@ questions: [
 { sec:5, q:"html_attr(nodes, \"href\") is called on three anchors and one of them has no href. What comes back?",
   a:"Three values, with NA in the position of the anchor that has no href. The element is not dropped, so the result stays lined up with the nodeset it came from. An attribute an element simply does not carry gives NA in the same way." },
 { sec:7, q:"A scraped numeric column has come out entirely NA and the only sign was a warning. What are the two things to check, in order?",
-  a:"First, whether the selector matched anything at all: check the length of the nodeset, since an empty one produces NA silently. Second, whether what it matched is the value or the value plus its surrounding text: selecting the whole item rather than the price span gives as.numeric() a string like \"Kenya Nyeri 18\" to convert, which it cannot, so it returns NA with a coercion warning." }
+  a:"First, whether the selector matched anything at all: html_element() gives a missing node when nothing matches, and that becomes NA with no warning at all. Second, whether what it matched is the value or the value plus its surrounding text: selecting the whole item rather than the price span gives as.numeric() a string like \"Kenya Nyeri 18\" to convert, which it cannot, so it returns NA with a coercion warning." }
 ],
 exercises: [
 { c:"strings & regex", t:"Read the noticeboard", book:"r24", sec:3,

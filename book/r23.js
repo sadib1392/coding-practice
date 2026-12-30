@@ -58,7 +58,7 @@ sections: [
   ["p","That error is unhelpfully short in this app's console, and the fix is to supply the naming scheme yourself. names_sep glues the column name to the position of each element."],
   ["code",'unnest_wider(plain, reading, names_sep = "_")'],
   ["code","# A tibble: 2 × 3\n  box   reading_1 reading_2\n  <chr>     <int>     <int>\n1 B1            3         5\n2 B2            1         2"],
-  ["note","names_sep is worth using even when the names exist. Unnesting a record column that contains box produces a bare column called box beside the one you already had, and the collision is resolved in ways you will not enjoy tracing. names_sep = \"_\" would have made it record_box, which is both unambiguous and a record of where the value came from."]
+  ["note","names_sep is worth using even when the names exist. Unnesting a record column that contains box produces a bare column called box beside the one you already had, and the call stops with an error about duplicate names. names_sep = \"_\" would have made it record_box, which is both unambiguous and a record of where the value came from."]
 ]},
 { t: "unnest_longer(): elements become rows",
   body: [

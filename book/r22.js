@@ -36,7 +36,7 @@ sections: [
   ["p","The file also knows about itself. read_parquet_info() reports the shape and the layout without reading a single row of data, which is how you check a file you have been handed before deciding what to do with it."],
   ["code","read_parquet_info(\"gauges.parquet\")"],
   ["code","# A data frame: 1 × 7\n  file_name      num_cols num_rows num_row_groups file_size parquet_version\n  <chr>             <int>    <dbl>          <int>     <dbl>           <int>\n1 gauges.parquet        3        4              1       751               1\n# ℹ 1 more variable: created_by <chr>"],
-  ["p","Four rows, three columns, one row group, 751 bytes. Note the size: four rows of tiny data in 751 bytes, where the equivalent csv would be under a hundred. A parquet file carries a schema and a block of metadata whether it holds four rows or forty million, so on toy data the format loses. Section 4 is where it starts winning."]
+  ["p","Four rows, three columns, one row group, 751 bytes. Note the size: four rows of tiny data in 751 bytes, where the equivalent csv would be about a hundred. A parquet file carries a schema and a block of metadata whether it holds four rows or forty million, so on toy data the format loses. Section 4 is where it starts winning."]
 ]},
 { t: "Types that survive the trip",
   body: [
@@ -47,7 +47,7 @@ sections: [
   ["code","sapply(read.csv(\"mixed.csv\"), class)"],
   ["code","        day       depot      crates \n\"character\" \"character\"   \"integer\" "],
   ["p","Two of the three lost their type. The integer survived only because read.csv() guessed it correctly from the digits, and that guess is exactly the fragility being described: one row containing a stray letter and the whole column becomes character."],
-  ["p","The types live in the file's schema, which you can read directly. r_type is what the column becomes in R; type is how the value is laid out on disk."],
+  ["p","The types live in the file's schema, which you can read directly. r_type is the R type that matches the stored values, and type is how they are laid out on disk. depot shows as character because its labels are stored as text; a separate note in the file's metadata tells the reader to turn it back into a factor."],
   ["code","read_parquet_schema(\"mixed.parquet\")[, c(\"name\", \"r_type\", \"type\")]"],
   ["code","# A data frame: 4 × 3\n  name   r_type    type      \n  <chr>  <chr>     <chr>     \n1 schema <NA>      <NA>      \n2 day    Date      INT32     \n3 depot  character BYTE_ARRAY\n4 crates integer   INT32     "],
   ["p","A date is stored as a 32-bit integer counting days, which is what R holds underneath anyway, and the schema records that it should come back as a Date. The first row named schema is the root of the tree rather than a column, which is why its types are NA: parquet describes a nested structure and a flat table is the simple case of one."],
