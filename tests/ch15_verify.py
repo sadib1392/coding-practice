@@ -6,6 +6,7 @@
 # chapter shows them without output claims and this script does not touch
 # them — everything here is stdlib, offline.
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -114,48 +115,16 @@ repl_seq("q9: 1-based sheet rows vs 0-based lists",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Total the takings",
-    run("""rows = [['ITEM', 'PRICE', 'SOLD'],
-        ['scones', '3', '24'],
-        ['brownies', '4', '17'],
-        ['fudge', '5', '9']]
-total = 0
-for row in rows[1:]:
-    total = total + int(row[1]) * int(row[2])
-print('Takings:', total)"""),
+    run(sol("ch15", "Total the takings")),
     "Takings: 185")
 check("ex2 Who has the drill",
-    run("""rows = [['TOOL', 'BORROWER', 'DUE'],
-        ['ladder', 'Priya', 'Friday'],
-        ['drill', 'Marcus', 'Tuesday'],
-        ['sander', 'Lena', 'Monday']]
-for row in rows[1:]:
-    if row[0] == 'drill':
-        print(row[1], 'has it until', row[2])"""),
+    run(sol("ch15", "Who has the drill")),
     "Marcus has it until Tuesday")
 check("ex3 Rows into records",
-    run("""header = ['TOOL', 'BORROWER', 'DUE']
-row = ['sander', 'Lena', 'Monday']
-record = {}
-for i in range(len(header)):
-    record[header[i]] = row[i]
-print(record['BORROWER'])
-print(record['DUE'])"""),
+    run(sol("ch15", "Rows into records")),
     "Lena\nMonday")
 check("ex4 Audit the token pot",
-    run("""rows = [['FROM', 'TO', 'TOKENS'],
-        ['POT', 'Ito', '8'],
-        ['POT', 'Reyes', '8'],
-        ['Ito', 'Reyes', '2'],
-        ['Reyes', 'Ito', '5'],
-        ['POT', 'Ito', '4']]
-balances = {}
-for row in rows[1:]:
-    giver, taker, tokens = row[0], row[1], int(row[2])
-    if giver != 'POT':
-        balances[giver] = balances.get(giver, 0) - tokens
-    balances[taker] = balances.get(taker, 0) + tokens
-for name in sorted(balances):
-    print(name, balances[name])"""),
+    run(sol("ch15", "Audit the token pot")),
     "Ito 15\nReyes 5")
 
 print()

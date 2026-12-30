@@ -6,6 +6,7 @@
 # without a claimed output, so here it is compile-checked, and the round-trip
 # runs only if pyperclip happens to be installed (otherwise it prints a skip).
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -249,27 +250,16 @@ repl_seq("q9: join on separator, split result",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Split the compound",
-    run("""word = 'snowstorm'
-print(word[:4])
-print(word[-5:])
-print(word[:4] + word[-5:])"""),
+    run(sol("ch08", "Split the compound")),
     "snow\nstorm\nsnowstorm")
 check("ex2 Clean the weather line",
-    run("""city = '  reykjavik  '
-temp = -3
-cleaned = city.strip().title()
-print(f'{cleaned}: {temp} degrees')"""),
+    run(sol("ch08", "Clean the weather line")),
     "Reykjavik: -3 degrees")
 check("ex3 Repack the pantry list",
-    run("""order = 'oats,rice,lentils'
-parts = order.split(',')
-print(parts)
-print(' and '.join(parts))"""),
+    run(sol("ch08", "Repack the pantry list")),
     "['oats', 'rice', 'lentils']\noats and rice and lentils")
 check("ex4 Dotted menu",
-    run("""items = [['Tea', '3.50'], ['Espresso', '4.25'], ['Oat scone', '2.90']]
-for item in items:
-    print(item[0].ljust(12, '.') + item[1].rjust(7, '.'))"""),
+    run(sol("ch08", "Dotted menu")),
     "Tea............3.50\nEspresso.......4.25\nOat scone......2.90")
 
 print()

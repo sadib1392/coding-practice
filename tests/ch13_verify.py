@@ -10,6 +10,7 @@
 # those outputs were captured in a scratch venv and are re-checked here
 # whenever bs4 is available).
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -155,34 +156,16 @@ else:
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Pull the title",
-    run("""page = '<html><head><title>Tide Tables for Norwich</title></head><body></body></html>'
-start = page.find('<title>') + len('<title>')
-end = page.find('</title>')
-print(page[start:end])"""),
+    run(sol("ch13", "Pull the title")),
     "Tide Tables for Norwich")
 check("ex2 Harvest the links",
-    run("""links = "<p><a href='https://example.com/tea'>Tea</a> and <a href='https://example.com/pots'>Pots</a> and <a href='https://example.org/faq'>FAQ</a></p>"
-for part in links.split("href='")[1:]:
-    print(part[:part.find("'")])"""),
+    run(sol("ch13", "Harvest the links")),
     "https://example.com/tea\nhttps://example.com/pots\nhttps://example.org/faq")
 check("ex3 Tag census",
-    run("""page = '<h1>Menu</h1><p>Soup</p><p>Bread</p><ul><li>Oat</li><li>Rye</li><li>Corn</li></ul><p>Butter</p>'
-counts = {}
-for tag in ['h1', 'p', 'li']:
-    counts[tag] = page.count('<' + tag + '>')
-print(counts)"""),
+    run(sol("ch13", "Tag census")),
     "{'h1': 1, 'p': 3, 'li': 3}")
 check("ex4 Strip the tags",
-    run("""snippet = '<p>Rain <b>likely</b> after noon; bring a <i>dry</i> bag.</p>'
-text = ''
-i = 0
-while i < len(snippet):
-    if snippet[i] == '<':
-        i = snippet.find('>', i) + 1
-    else:
-        text = text + snippet[i]
-        i = i + 1
-print(text)"""),
+    run(sol("ch13", "Strip the tags")),
     "Rain likely after noon; bring a dry bag.")
 
 print()

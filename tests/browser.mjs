@@ -1,0 +1,35 @@
+// Shared by the checks that need a real browser: serves the repo on a free
+// port and opens Chrome through playwright-core. Exits 0 with a note when no
+// Chrome or Chromium is found (set CHROMIUM=/path to choose one).
+import { chromium } from 'playwright-core';
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.wasm': 'application/wasm' };
+
+export async function open() {
+  const exe = [process.env.CHROMIUM, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/opt/pw-browsers/chromium']
+    .filter(Boolean).find((p) => fs.existsSync(p));
+  if (!exe) { console.log('skip: no Chrome or Chromium found (set CHROMIUM=/path)'); process.exit(0); }
+  const server = http.createServer((req, res) => {
+    const name = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const p = path.join(root, name === '/' ? 'index.html' : name);
+    if (!p.startsWith(root + path.sep) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' });
+    res.end(fs.readFileSync(p));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch({ executablePath: exe });
+  return { browser, url: `http://127.0.0.1:${server.address().port}/`, close: async () => { await browser.close(); server.close(); } };
+}
+
+export function checker(name) {
+  let fails = 0;
+  return {
+    check: (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fails++; },
+    done: () => { console.log(fails ? `${name}: ${fails} FAILURE(S)` : `${name}: ALL PASS`); process.exit(fails ? 1 : 0); },
+  };
+}

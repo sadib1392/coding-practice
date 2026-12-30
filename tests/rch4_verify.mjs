@@ -12,7 +12,7 @@
 //   node tests/rch4_verify.mjs
 
 import fs from 'node:fs';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 // ---------------------------------------------------------------------------
 // Load the chapter as data. It is a plain script that assigns onto `window`.
@@ -211,36 +211,7 @@ sales <- tibble(
   cups  = c(12, 5, 9, 14, 3, 7)
 )`;
 
-const SOLUTIONS = [
-  `daily_cups <- c(12, 5, 9, 14, 3, 7)
-
-daily_cups |>
-  mean() |>
-  round(1)`,
-
-  `${TIB}
-
-sales |>
-  filter(drink == "chai") |>
-  arrange(desc(cups))`,
-
-  `${TIB}
-
-cups_per_drink <- sales |>
-  group_by(drink) |>
-  summarize(total_cups = sum(cups))
-
-cups_per_drink`,
-
-  `${TIB}
-
-sales |>
-  summarize(total_cups = sum(cups))
-
-sales |>
-  group_by(shop) |>
-  summarize(total_cups = sum(cups))`,
-];
+const SOLUTIONS = solutionList('r04', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   const ex = CH.exercises[i];

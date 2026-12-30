@@ -2,6 +2,7 @@
 # Shell-style examples: eval the expression, print its repr (what the REPL shows).
 # Script-style examples: exec and capture stdout.
 import io, contextlib
+from solutions import sol
 
 print("=== REPL-style (repr) ===")
 repl = [
@@ -83,19 +84,10 @@ def run(code):
         exec(code, ns)
     return buf.getvalue()
 
-ex1 = """print(2 + 3 * 6)
-print((2 + 3) * 6)
-print(2 ** 8)"""
-ex2 = """print('Alice' + 'Bob')
-print('spam' * 3)
-print(len('automate'))"""
-ex3 = """name = 'Ada'
-age = 36
-print('My name is ' + name)
-print('Next year I will be ' + str(age + 1))"""
-ex4 = """minutes_per_day = 60 * 24
-print(minutes_per_day)
-print(minutes_per_day * 7)"""
+ex1 = sol("ch01", "Order of operations")
+ex2 = sol("ch01", "Join and repeat")
+ex3 = sol("ch01", "Name and age")
+ex4 = sol("ch01", "Minutes in a week")
 for i, ex in enumerate([ex1, ex2, ex3, ex4], 1):
     print(f"--- ex{i} ---")
     print(run(ex), end='')

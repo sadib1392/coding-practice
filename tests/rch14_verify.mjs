@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r14.js');
@@ -216,38 +216,7 @@ check('claim: str_sort and sort disagree on a capital letter',
   '[1] FALSE');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Labels for the jars
-`library(stringr)
-
-fruit <- c("plum", "quince", "sloe")
-jars <- c(4L, 2L, 7L)
-
-str_c(jars, " jars of ", fruit)`,
-// 2 — One line for the shelf
-`library(stringr)
-
-herbs <- c("sage", "bay", "dill")
-
-str_flatten(sort(herbs), ", ", last = " and ")`,
-// 3 — Codes from the station names
-`library(stringr)
-
-stations <- c("harbour", "quay", "lighthouse")
-
-str_length(stations)
-str_to_upper(str_sub(stations, 1, 3))`,
-// 4 — Splitting the reference codes
-`library(tibble)
-library(tidyr)
-suppressMessages(library(dplyr))
-
-readings <- tibble(ref = c("NW-2024-11", "SE-2023-04", "NE-2024-03"))
-
-readings |>
-  separate_wider_delim(ref, delim = "-", names = c("region", "year", "week")) |>
-  arrange(region)`,
-];
+const SOLUTIONS = solutionList('r14', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

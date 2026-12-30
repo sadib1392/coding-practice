@@ -9,7 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 global.window = {};
@@ -42,61 +42,7 @@ const R = await makeR(ch.pkgs);
 // ---------------------------------------------------------------------------
 const PRE = 'suppressPackageStartupMessages({\n  library(tidyr)\n  library(dplyr)\n})\n\n';
 
-const SOLUTIONS = [
-  // 0 — Fold the rehearsal ledger
-  PRE + `rooms <- tibble(
-  room  = c("attic", "cellar", "loft"),
-  april = c(12, 7, 19),
-  may   = c(15, 11, 4)
-)
-
-rooms |>
-  pivot_longer(cols = -room, names_to = "month", values_to = "hours") |>
-  arrange(room, month) |>
-  print()`,
-  // 1 — Spread the shift log
-  PRE + `shifts <- tibble(
-  crew    = c("red", "red", "blue", "blue"),
-  task    = c("setup", "teardown", "setup", "teardown"),
-  minutes = c(35, 20, 41, 26)
-)
-
-shifts |>
-  pivot_wider(names_from = task, values_from = minutes) |>
-  arrange(crew) |>
-  print()`,
-  // 2 — Split the headings
-  PRE + `sales <- tibble(
-  shop      = c("hill", "dale"),
-  tea_mon   = c(31, 24),
-  tea_tue   = c(28, 30),
-  cocoa_mon = c(9, 12),
-  cocoa_tue = c(14, 7)
-)
-
-sales |>
-  pivot_longer(
-    cols = -shop,
-    names_to = c("drink", "day"),
-    names_sep = "_",
-    values_to = "units"
-  ) |>
-  arrange(shop, drink, day) |>
-  print()`,
-  // 3 — Total after tidying
-  PRE + `beds <- tibble(
-  bed = c("a", "b", "c"),
-  jan = c(4, 6, 5),
-  feb = c(9, 2, 7)
-)
-
-beds |>
-  pivot_longer(cols = -bed, names_to = "month", values_to = "crates") |>
-  group_by(month) |>
-  summarise(total = sum(crates)) |>
-  arrange(month) |>
-  print()`,
-];
+const SOLUTIONS = solutionList('r05', ch.exercises);
 
 checkTrue('exercises: exactly 4', ch.exercises.length === 4, `got ${ch.exercises.length}`);
 for (let i = 0; i < SOLUTIONS.length; i++) {

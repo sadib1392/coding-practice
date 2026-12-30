@@ -10,6 +10,7 @@
 # color arithmetic plus all four graded-exercise reference solutions — always
 # run. Matplotlib runs on the headless Agg backend; nothing opens a window.
 import io, contextlib, os, sys, tempfile
+from solutions import sol
 
 fails = 0
 checks = 0
@@ -78,44 +79,16 @@ repl_seq("autopct '%.1f%%' renders those shares",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Fit to the frame",
-    run("""width = 1600
-height = 1000
-new_width = 400
-scale = new_width / width
-new_height = int(scale * height)
-print(scale)
-print(new_height)
-print(str(new_width) + ' x ' + str(new_height))"""),
+    run(sol("ch21", "Fit to the frame")),
     "0.25\n250\n400 x 250")
 check("ex2 Box arithmetic",
-    run("""def box_size(box):
-    left, top, right, bottom = box
-    return (right - left, bottom - top)
-
-print(box_size((60, 40, 220, 160)))
-print(box_size((0, 0, 32, 32)))"""),
+    run(sol("ch21", "Box arithmetic")),
     "(160, 120)\n(32, 32)")
 check("ex3 Blend two colors",
-    run("""def blend(c1, c2):
-    r = (c1[0] + c2[0]) // 2
-    g = (c1[1] + c2[1]) // 2
-    b = (c1[2] + c2[2]) // 2
-    a = (c1[3] + c2[3]) // 2
-    return (r, g, b, a)
-
-print(blend((255, 0, 0, 255), (0, 0, 255, 255)))
-print(blend((255, 255, 255, 255), (0, 0, 0, 255)))"""),
+    run(sol("ch21", "Blend two colors")),
     "(127, 0, 127, 255)\n(127, 127, 127, 255)")
 check("ex4 A row of pixels",
-    run("""row = []
-for x in range(8):
-    if x < 5:
-        row.append((0, 128, 128, 255))
-    else:
-        row.append((255, 255, 255, 255))
-print(len(row))
-print(row[0])
-print(row[7])"""),
+    run(sol("ch21", "A row of pixels")),
     "8\n(0, 128, 128, 255)\n(255, 255, 255, 255)")
 
 # ---------------------------------------------------------------------------

@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r11.js');
@@ -188,87 +188,7 @@ check('claim: a complete theme sets many elements, theme() sets one',
   '[1] TRUE\n[1] 1');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Labels a stranger can read
-`library(ggplot2)
-library(tibble)
-
-orchards <- tibble(
-  trees = c(40, 65, 90, 120, 150),
-  crates = c(22, 35, 51, 68, 84)
-)
-
-p <- ggplot(orchards, aes(x = trees, y = crates)) +
-  geom_point() +
-  labs(
-    title = "Crates rise with tree count",
-    x = "Trees in the orchard",
-    y = "Crates picked"
-  )
-
-get_labs(p)$title
-get_labs(p)$x
-get_labs(p)$y`,
-// 2 — Label one point only
-`library(ggplot2)
-library(tibble)
-
-towers <- tibble(
-  town = c("Ardee", "Beltra", "Cong", "Doon"),
-  height_m = c(18, 31, 24, 42),
-  visitors = c(900, 1500, 1200, 2100)
-)
-
-tallest <- towers[which.max(towers$height_m), ]
-
-p <- ggplot(towers, aes(x = height_m, y = visitors)) +
-  geom_point() +
-  geom_text(data = tallest, aes(label = town))
-
-length(p$layers)
-class(p$layers[[2]]$geom)[1]
-nrow(p$layers[[2]]$data)
-p$layers[[2]]$data$town`,
-// 3 — Zoom without dropping rows
-`library(ggplot2)
-library(tibble)
-
-runs <- tibble(
-  km = c(3, 6, 9, 12, 15, 18),
-  minutes = c(16, 33, 51, 70, 92, 115)
-)
-
-base <- ggplot(runs, aes(x = km, y = minutes)) +
-  geom_point()
-
-zoomed <- base + coord_cartesian(xlim = c(0, 10))
-cut_down <- base + scale_x_continuous(limits = c(0, 10))
-
-class(zoomed$coordinates)[1]
-sum(is.na(ggplot_build(zoomed)$data[[1]]$x))
-sum(is.na(ggplot_build(cut_down)$data[[1]]$x))`,
-// 4 — A frame of annotations
-`library(ggplot2)
-
-peaks <- data.frame(
-  climb_km = c(2, 5, 9, 14),
-  metres = c(180, 430, 760, 1120)
-)
-
-notes <- data.frame(
-  climb_km = c(5, 14),
-  metres = c(430, 1120),
-  label = c("halfway hut", "summit cairn")
-)
-
-p <- ggplot(peaks, aes(x = climb_km, y = metres)) +
-  geom_point() +
-  geom_text(data = notes, aes(label = label))
-
-class(p$layers[[1]]$data)[1]
-nrow(p$layers[[2]]$data)
-sort(p$layers[[2]]$data$label)`,
-];
+const SOLUTIONS = solutionList('r11', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

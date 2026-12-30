@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r09.js');
@@ -190,78 +190,7 @@ check('claim: FacetNull on a plain plot, FacetWrap after faceting',
   await R.run('class(pts$facet)[1]\nclass(f1$facet)[1]'), '[1] "FacetNull"\n[1] "FacetWrap"');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Where the mapping lives
-`library(ggplot2)
-library(tibble)
-
-lifts <- tibble(
-  minutes = c(4, 7, 9, 12, 15, 18),
-  load_kg = c(120, 180, 210, 260, 300, 340),
-  crew = c("dawn", "dawn", "dawn", "dusk", "dusk", "dusk")
-)
-
-p <- ggplot(lifts, aes(x = minutes, y = load_kg)) +
-  geom_point(aes(colour = crew)) +
-  geom_smooth(method = "lm", se = FALSE)
-
-names(p$mapping)
-names(p$layers[[1]]$mapping)
-length(p$layers)
-class(p$layers[[2]]$geom)[1]`,
-// 2 — A grid of panels
-`library(ggplot2)
-library(tibble)
-
-orchards <- tibble(
-  tree = c("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"),
-  yield_kg = c(31, 44, 27, 38, 52, 19, 41, 36, 48, 25, 33, 57),
-  block = c("east", "east", "east", "east", "east", "east",
-            "west", "west", "west", "west", "west", "west"),
-  season = c("spring", "spring", "summer", "summer", "autumn", "autumn",
-             "spring", "spring", "summer", "summer", "autumn", "autumn")
-)
-
-p <- ggplot(orchards, aes(x = tree, y = yield_kg)) +
-  geom_point() +
-  facet_grid(block ~ season)
-
-class(p$facet)[1]
-names(p$facet$params$rows)
-names(p$facet$params$cols)
-nrow(ggplot_build(p)$layout$layout)`,
-// 3 — Bars scaled to one
-`library(ggplot2)
-library(tibble)
-
-routes <- tibble(
-  depot = c("harbour", "harbour", "harbour", "harbour", "ridge", "ridge",
-            "ridge", "summit", "summit", "summit"),
-  mode = c("van", "van", "van", "bike", "van", "bike",
-           "bike", "van", "van", "bike")
-)
-
-p <- ggplot(routes, aes(x = depot, fill = mode)) +
-  geom_bar(position = "fill")
-
-class(p$layers[[1]]$position)[1]
-class(p$layers[[1]]$stat)[1]
-round(ggplot_build(p)$data[[1]]$ymax, 3)`,
-// 4 — Reading the bins back
-`library(ggplot2)
-library(tibble)
-
-hauls <- tibble(
-  boat = c("Ada", "Brig", "Coot", "Dory", "Egret", "Fern",
-           "Gull", "Hake", "Isle", "Jetty"),
-  weight_kg = c(3, 6, 8, 11, 12, 14, 17, 19, 22, 27)
-)
-
-p <- ggplot(hauls, aes(x = weight_kg)) + geom_histogram(binwidth = 5)
-
-bins <- ggplot_build(p)$data[[1]][, c("xmin", "xmax", "count")]
-bins`,
-];
+const SOLUTIONS = solutionList('r09', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

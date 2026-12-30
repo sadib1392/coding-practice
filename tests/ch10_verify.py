@@ -4,6 +4,7 @@
 # between the chapter text and real execution fails the run.
 # File-writing snippets run inside a fresh temp directory, never the repo.
 import io, contextlib, builtins, sys, os, tempfile
+from solutions import sol
 
 os.chdir(tempfile.mkdtemp())
 
@@ -258,35 +259,16 @@ print(f.closed)"""),
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Write it, then read it back",
-    run("""with open('greeting.txt', 'w') as f:
-    f.write('The file outlives the program\\n')
-with open('greeting.txt') as f:
-    print(f.read())"""),
+    run(sol("ch10", "Write it, then read it back")),
     "The file outlives the program")
 check("ex2 The camping list, numbered",
-    run("""with open('camping.txt', 'w') as f:
-    f.write('tent\\nlantern\\nrope\\n')
-with open('camping.txt') as f:
-    lines = f.readlines()
-for i in range(len(lines)):
-    print(str(i + 1) + ': ' + lines[i].strip())"""),
+    run(sol("ch10", "The camping list, numbered")),
     "1: tent\n2: lantern\n3: rope")
 check("ex3 Append, do not overwrite",
-    run("""with open('journal.txt', 'w') as f:
-    f.write('checked the tides\\n')
-with open('journal.txt', 'a') as f:
-    f.write('patched the hull\\n')
-    f.write('set sail\\n')
-with open('journal.txt') as f:
-    print(f.read())"""),
+    run(sol("ch10", "Append, do not overwrite")),
     "checked the tides\npatched the hull\nset sail")
 check("ex4 Take the path apart",
-    run("""from pathlib import Path
-p = Path('field_notes/2026/day03.txt')
-print(p.name)
-print(p.stem)
-print(p.suffix)
-print(p.parent)"""),
+    run(sol("ch10", "Take the path apart")),
     "day03.txt\nday03\n.txt\nfield_notes/2026")
 
 print()

@@ -24,7 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r28.js');
@@ -228,61 +228,7 @@ check('claim: the two header fences sit at lines 1 and 7',
   await R.run('which(lines == "---")'), '[1] 1 7');
 
 // ------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Counting the chunks
-`doc <- c(
-  "---",
-  'title: "Soil tests"',
-  "---",
-  "",
-  "## Samples",
-  "",
-  "\`\`\`{r}",
-  "#| label: load",
-  "ph <- c(6.1, 6.8, 5.9)",
-  "\`\`\`",
-  "",
-  "\`\`\`{r}",
-  "#| label: fig-ph",
-  "plot(ph)",
-  "\`\`\`"
-)
-
-sum(startsWith(doc, "\`\`\`{r"))
-sort(sub("^#\\\\| label: ", "", grep("^#\\\\| label: ", doc, value = TRUE)))`,
-// 2 — Reading the options
-`doc <- c(
-  "\`\`\`{r}",
-  "#| label: fig-ph",
-  "#| echo: false",
-  "#| fig-width: 6",
-  "plot(ph)",
-  "\`\`\`"
-)
-
-writeLines(sort(sub("^#\\\\| ", "", grep("^#\\\\|", doc, value = TRUE))))`,
-// 3 — The fence check
-`balanced <- function(x) {
-  opens <- sum(startsWith(x, "\`\`\`{r"))
-  closes <- sum(x == "\`\`\`")
-  identical(opens, closes)
-}
-
-good <- c("## Notes", "\`\`\`{r}", "x <- 1", "\`\`\`", "\`\`\`{r}", "y <- 2", "\`\`\`")
-cut <- good[1:6]
-
-balanced(good)
-balanced(cut)`,
-// 4 — What inline code would print
-`ph <- c(6.1, 6.8, 5.9, 6.4)
-
-sort(ph)
-length(ph)
-round(mean(ph), 2)
-max(ph)
-writeLines(paste0(length(ph), " samples, mean pH ", round(mean(ph), 2),
-                  ", highest ", max(ph), "."))`,
-];
+const SOLUTIONS = solutionList('r28', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

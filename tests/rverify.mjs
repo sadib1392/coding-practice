@@ -10,7 +10,17 @@
 //   npm install webr
 // Package downloads come from the WebR CRAN repo, so a network connection is
 // needed the first time a package is used in a run.
+import fs from 'node:fs';
 import { WebR } from 'webr';
+
+// Reference solutions live in book_solutions.js, the same file the app shows
+// them from, so the verify scripts and the app cannot drift apart.
+export const SOLUTIONS = (() => { const win = {}; new Function('window', fs.readFileSync(new URL('../book_solutions.js', import.meta.url), 'utf8'))(win); return win.BOOK_SOLUTIONS; })();
+export const solutionList = (ch, exercises) => exercises.map((e) => {
+  const s = SOLUTIONS[ch + '|' + e.t];
+  if (typeof s !== 'string') throw new Error(`book_solutions.js has no solution for ${ch}, "${e.t}"`);
+  return s;
+});
 
 // Mirrors R_UNIVERSE in index.html. Keep the two in step.
 export const R_UNIVERSE = { RSQLite: 'https://r-dbi.r-universe.dev' };

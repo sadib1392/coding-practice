@@ -14,7 +14,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -250,41 +250,7 @@ check('q9: a csv round trip loses the stated type, an rds does not',
 console.log('');
 console.log('--- exercise reference solutions ---');
 
-const SOLUTIONS = {
-  'A file and the tibble it becomes':
-    'library(readr)\n' +
-    'writeLines(c("plot,trees,planted_on",\n' +
-    '             "ridge,48,2026-04-02",\n' +
-    '             "hollow,12,2026-04-05",\n' +
-    '             "bank,31,2026-04-09"), "plots.csv")\n' +
-    'plots <- read_csv("plots.csv", show_col_types = FALSE)\n' +
-    'plots',
-  'An identifier that must stay text':
-    'library(readr)\n' +
-    'writeLines(c("code,trees",\n' +
-    '             "0071,48",\n' +
-    '             "0180,12",\n' +
-    '             "0425,31"), "codes.csv")\n' +
-    'codes <- read_csv("codes.csv", col_types = cols(code = col_character()))\n' +
-    'codes',
-  'The word that is not a number':
-    'library(readr)\n' +
-    'writeLines(c("plot,trees",\n' +
-    '             "ridge,48",\n' +
-    '             "hollow,none",\n' +
-    '             "bank,31"), "counts.csv")\n' +
-    'counts <- read_csv("counts.csv", na = c("", "NA", "none"), show_col_types = FALSE)\n' +
-    'counts[order(counts$trees), ]',
-  'Out to disk and back':
-    'library(readr)\n' +
-    'writeLines(c("plot,trees,planted_on",\n' +
-    '             "ridge,48,2026-04-02",\n' +
-    '             "hollow,12,2026-04-05",\n' +
-    '             "bank,31,2026-04-09"), "plots.csv")\n' +
-    'plots <- read_csv("plots.csv", show_col_types = FALSE)\n' +
-    'write_csv(plots, "plots-out.csv")\n' +
-    'cat(readLines("plots-out.csv"), sep = "\\n")',
-};
+const SOLUTIONS = Object.fromEntries(CH.exercises.map((e, i) => [e.t, solutionList('r07', CH.exercises)[i]]));
 
 checkTrue('exercise count is 4', CH.exercises.length === 4, String(CH.exercises.length));
 for (const ex of CH.exercises) {

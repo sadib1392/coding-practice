@@ -25,7 +25,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r29.js');
@@ -228,50 +228,7 @@ check('claim: only the four-space hyphen lines are chapter entries',
   await R.run('length(grep("^    - ", project))\nlength(project)'), '[1] 3\n[1] 9');
 
 // ------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Formats in the header
-`hdr <- c(
-  'title: "Soil tests"',
-  "format:",
-  "  html:",
-  "    toc: true",
-  "  pdf:",
-  "    documentclass: article",
-  "  docx: default"
-)
-
-sort(sub("^  ([a-z]+):.*$", "\\\\1", grep("^  [a-z]", hdr, value = TRUE)))`,
-// 2 — Slides from headings
-`deck <- c("# Soil report", "", "## Samples", "", "Three plots tested.", "",
-          "## Results", "", "Mean pH 6.3.", "", "## Next steps", "", "Retest in spring.")
-
-heads <- grep("^## ", deck, value = TRUE)
-
-length(heads)
-sort(sub("^## ", "", heads))`,
-// 3 — One report per parameter
-`tests <- data.frame(
-  plot = c("north", "north", "south", "south", "east", "east"),
-  ph = c(6.1, 6.8, 5.9, 6.2, 6.4, 6.0)
-)
-
-report <- function(params) {
-  rows <- tests[tests$plot == params$plot, ]
-  paste0(params$plot, ": ", nrow(rows), " readings, highest ", max(rows$ph))
-}
-
-for (p in sort(unique(tests$plot))) {
-  writeLines(report(list(plot = p)))
-}`,
-// 4 — What a render leaves behind
-`left <- c("soil.html",
-          "soil_files/libs/bootstrap/bootstrap.min.css",
-          "soil_files/figure-html/fig-ph-1.png",
-          "soil_files/libs/quarto-html/quarto.js")
-
-sum(startsWith(left, "soil_files/"))
-sort(basename(left[startsWith(left, "soil_files/")]))`,
-];
+const SOLUTIONS = solutionList('r29', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

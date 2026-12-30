@@ -6,6 +6,7 @@
 # to a temp folder and run via subprocess with the same command line
 # arguments the transcript shows, from that folder, so sys.argv matches.
 import io, contextlib, os, subprocess, sys, tempfile
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -183,38 +184,16 @@ repl_seq("q8: '4' + '9' concatenates; int() converts",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Count the arguments",
-    run("""args = ['tally.py', 'red', 'green', 'blue']
-print(args[0])
-print(len(args) - 1)"""),
+    run(sol("ch12", "Count the arguments")),
     "tally.py\n3")
 check("ex2 Strings in, numbers out",
-    run("""args = ['add.py', '4', '9']
-print(args[1] + args[2])
-print(int(args[1]) + int(args[2]))"""),
+    run(sol("ch12", "Strings in, numbers out")),
     "49\n13")
 check("ex3 The usage message",
-    run("""def shout(argv):
-    if len(argv) < 2:
-        print('usage: shout.py WORD')
-    else:
-        print(argv[1].upper())
-
-shout(['shout.py'])
-shout(['shout.py', 'quiet'])"""),
+    run(sol("ch12", "The usage message")),
     "usage: shout.py WORD\nQUIET")
 check("ex4 Flags versus words",
-    run("""args = ['banner.py', 'launch', 'day', '--upper']
-words = []
-upper = False
-for arg in args[1:]:
-    if arg == '--upper':
-        upper = True
-    else:
-        words.append(arg)
-line = ' '.join(words)
-if upper:
-    line = line.upper()
-print(line)"""),
+    run(sol("ch12", "Flags versus words")),
     "LAUNCH DAY")
 
 print()

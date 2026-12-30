@@ -13,7 +13,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -232,16 +232,7 @@ check('q9: same script fails from a cleared environment',
 console.log('');
 console.log('--- exercise reference solutions ---');
 
-const SOLUTIONS = {
-  'Four weights':
-    'weights <- c(62, 75, 48, 90)\nweights\nlength(weights)\nmean(weights)',
-  'Three classes':
-    'class(3.5)\nclass("3.5")\nclass(TRUE)',
-  'Counting by fours':
-    'fours <- seq(from = 4, to = 40, by = 4)\nfours\nlength(fours)',
-  'Splitting the bill':
-    'total <- 1000\npeople <- 7\nshare <- total / people\nround(share, digits = 2)\nclass(share)',
-};
+const SOLUTIONS = Object.fromEntries(CH.exercises.map((e, i) => [e.t, solutionList('r02', CH.exercises)[i]]));
 
 checkTrue('exercise count is 4', CH.exercises.length === 4, String(CH.exercises.length));
 for (const ex of CH.exercises) {

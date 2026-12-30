@@ -20,7 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r21.js');
@@ -247,92 +247,7 @@ check('claim: dbExecute returns a count, not a data frame',
 await R.run('dbDisconnect(con)');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — A first query
-`library(DBI)
-library(RSQLite)
-library(tibble)
-
-con <- dbConnect(RSQLite::SQLite(), ":memory:")
-
-boats <- tibble(
-  boat = c("Aoife", "Brendan", "Ciara", "Donal", "Eimear"),
-  port = c("Dingle", "Howth", "Dingle", "Kinsale", "Howth"),
-  catch_kg = c(310, 145, 260, 480, 95)
-)
-
-dbWriteTable(con, "boats", boats)
-
-dbGetQuery(con, "SELECT boat, catch_kg FROM boats WHERE catch_kg > 150 ORDER BY boat")
-
-dbDisconnect(con)`,
-// 2 — One row per port
-`library(DBI)
-library(RSQLite)
-library(tibble)
-
-con <- dbConnect(RSQLite::SQLite(), ":memory:")
-
-dbWriteTable(con, "boats", tibble(
-  boat = c("Aoife", "Brendan", "Ciara", "Donal", "Eimear"),
-  port = c("Dingle", "Howth", "Dingle", "Kinsale", "Howth"),
-  catch_kg = c(310, 145, 260, 480, 95)
-))
-
-dbGetQuery(con, "SELECT port, COUNT(*) AS boats, SUM(catch_kg) AS total FROM boats GROUP BY port ORDER BY port")
-
-dbDisconnect(con)`,
-// 3 — Verbs that become SQL
-`library(DBI)
-library(RSQLite)
-library(tibble)
-suppressMessages(library(dplyr))
-suppressMessages(library(dbplyr))
-
-con <- dbConnect(RSQLite::SQLite(), ":memory:")
-
-dbWriteTable(con, "boats", tibble(
-  boat = c("Aoife", "Brendan", "Ciara", "Donal", "Eimear"),
-  port = c("Dingle", "Howth", "Dingle", "Kinsale", "Howth"),
-  catch_kg = c(310, 145, 260, 480, 95)
-))
-
-q <- tbl(con, "boats") |>
-  filter(catch_kg > 150) |>
-  select(boat, port) |>
-  arrange(boat)
-
-show_query(q)
-collect(q)
-
-dbDisconnect(con)`,
-// 4 — Two tables, one answer
-`library(DBI)
-library(RSQLite)
-library(tibble)
-suppressMessages(library(dplyr))
-suppressMessages(library(dbplyr))
-
-con <- dbConnect(RSQLite::SQLite(), ":memory:")
-
-dbWriteTable(con, "boats", tibble(
-  boat = c("Aoife", "Brendan", "Ciara", "Donal"),
-  port = c("Dingle", "Howth", "Dingle", "Kinsale")
-))
-dbWriteTable(con, "ports", tibble(
-  port = c("Dingle", "Howth", "Kinsale"),
-  county = c("Kerry", "Dublin", "Cork")
-))
-
-joined <- tbl(con, "boats") |>
-  left_join(tbl(con, "ports"), by = "port") |>
-  select(boat, county) |>
-  arrange(boat)
-
-collect(joined)
-
-dbDisconnect(con)`,
-];
+const SOLUTIONS = solutionList('r21', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

@@ -6,3 +6,5 @@ rscratch*.mjs
 scratch_*.mjs
 *-probe.mjs
 harness-test.mjs
+__pycache__/
+scratch_*

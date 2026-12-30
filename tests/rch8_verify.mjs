@@ -18,7 +18,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -266,29 +266,7 @@ check('q8: args, formals, class and str all run here',
 console.log('');
 console.log('--- exercise reference solutions ---');
 
-const SOLUTIONS = {
-  'The number that was text':
-    'readings <- c("12", "31", "7")\n' +
-    'class(readings)\n' +
-    'numbers <- as.numeric(readings)\n' +
-    'class(numbers)\n' +
-    'max(numbers)',
-  'Catch it and read it':
-    'e <- tryCatch(sqrt("16"), error = function(e) e)\n' +
-    'conditionMessage(e)\n' +
-    'deparse(conditionCall(e))',
-  'Fail early, in your own words':
-    'safe_double <- function(x) {\n' +
-    '  if (is.numeric(x)) x * 2 else stop("x must be numeric")\n' +
-    '}\n' +
-    'safe_double(21)\n' +
-    'tryCatch(safe_double("21"), error = function(e) conditionMessage(e))',
-  'What a missing value does':
-    'readings <- c(12, NA, 7)\n' +
-    'readings > 10\n' +
-    'any(is.na(readings))\n' +
-    'sum(readings, na.rm = TRUE)',
-};
+const SOLUTIONS = Object.fromEntries(CH.exercises.map((e, i) => [e.t, solutionList('r08', CH.exercises)[i]]));
 
 checkTrue('exercise count is 4', CH.exercises.length === 4, String(CH.exercises.length));
 for (const ex of CH.exercises) {

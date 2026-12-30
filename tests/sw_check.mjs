@@ -38,7 +38,7 @@ const git = (...a) => spawnSync('git', a, { cwd: new URL('.', root).pathname, en
 const base = git('show', 'origin/main:sw.js');
 if (base.status !== 0) console.log('  skip: origin/main not available, SHELL bump not checked');
 else {
-  const changed = git('diff', '--name-only', 'origin/main', '--', 'index.html', 'book', 'manifest.webmanifest', '*.png').stdout.trim();
+  const changed = git('diff', '--name-only', 'origin/main', '--', 'index.html', 'book', 'drill_solutions.js', 'book_solutions.js', 'manifest.webmanifest', '*.png').stdout.trim();
   if (changed) check(shellOf(sw) !== shellOf(base.stdout), `app shell files changed since origin/main (${changed.split('\n').length} files) but SHELL is still ${shellOf(sw)}`);
 }
 console.log(`${files.length} book files checked against index.html and sw.js; ${fails ? fails + ' problem(s)' : 'all in step'}`);

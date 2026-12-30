@@ -23,7 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r15.js');
@@ -183,45 +183,7 @@ check('claim: fixed("^AB") searches for a literal caret',
   '[1] FALSE FALSE FALSE FALSE FALSE\n[1] TRUE TRUE TRUE TRUE TRUE');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Six birds
-`library(stringr)
-
-birds <- c("wren", "swift", "swan", "raven", "rook", "swallow")
-
-str_detect(birds, "^sw")
-str_subset(birds, "n$")
-str_count(birds, "w")`,
-// 2 — A dot that means a dot
-`library(stringr)
-
-docs <- c("map.v2.png", "index.html", "LICENSE", "notes.md")
-
-str_count(docs, "\\\\.")
-str_extract(docs, "\\\\.[a-z0-9]+$")
-str_detect(docs, fixed("."))`,
-// 3 — Splitting a log line
-`library(stringr)
-
-entries <- c("2019-07: hull", "2020-11: keel", "bad line", "2021-03: mast")
-
-str_match(entries, "^(\\\\d{4})-(\\\\d{2}): (\\\\w+)$")
-str_replace(entries, "^(\\\\d{4})-(\\\\d{2})", "\\\\2/\\\\1")`,
-// 4 — Filtering crates by their code
-`library(stringr)
-library(tibble)
-suppressMessages(library(dplyr))
-
-crates <- tibble(
-  code = c("MX-14", "mx-9", "MX-207", "TZ-3", "MX-88"),
-  mass = c(12, 4, 31, 7, 19)
-)
-
-crates |>
-  filter(str_detect(code, "^MX-")) |>
-  mutate(number = as.integer(str_extract(code, "\\\\d+"))) |>
-  arrange(desc(number))`,
-];
+const SOLUTIONS = solutionList('r15', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

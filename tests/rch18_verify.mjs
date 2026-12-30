@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r18.js');
@@ -182,49 +182,7 @@ check('claim: fill after a reordering gives a different column',
 // dplyr prints an attach banner on the FIRST attach in a session and nothing
 // afterwards, so any solution that needs it uses suppressMessages() and the
 // transcript is the same on a resubmission. tibble and tidyr attach silently.
-const SOLUTIONS = [
-// 1 — What NA does to arithmetic
-`depths <- c(18, NA, 24, NA, 30)
-
-sum(depths)
-sum(depths, na.rm = TRUE)
-sum(is.na(depths))
-depths > 20
-is.na(depths)`,
-// 2 — Carry the crew forward
-`library(tibble)
-library(tidyr)
-
-shifts <- tibble(
-  crew = c("Ada", NA, NA, "Bo", NA),
-  bay = c(1, 2, 3, 4, 5)
-)
-
-fill(shifts, crew)`,
-// 3 — Every hive, every week
-`library(tibble)
-library(tidyr)
-suppressMessages(library(dplyr))
-
-counts <- tibble(
-  hive = c("north", "north", "south"),
-  week = c(1, 2, 2),
-  bees = c(120, 135, 98)
-)
-
-counts |>
-  complete(hive, week) |>
-  arrange(hive, week)`,
-// 4 — Sentinel to missing
-`suppressMessages(library(dplyr))
-
-rainfall <- c(7.5, -999, 6.2, -999, 8.1)
-clean <- na_if(rainfall, -999)
-
-clean
-sum(is.na(clean))
-mean(clean, na.rm = TRUE)`,
-];
+const SOLUTIONS = solutionList('r18', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

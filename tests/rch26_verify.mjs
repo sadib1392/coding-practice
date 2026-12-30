@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r26.js');
@@ -208,45 +208,7 @@ check('claim: if_any keeps 2 rows where if_all keeps 0',
   '[1] 2\n[1] 0');
 
 // ---------------------------------------- exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Three summaries of one list
-`library(purrr)
-
-kilns <- list(
-  east = c(940, 980, 1010),
-  north = c(900, 950, 1000, 970),
-  west = c(1120, 1080)
-)
-
-map_dbl(kilns, mean)
-map_int(kilns, length)
-map_chr(kilns, \\(x) paste(range(x), collapse = "-"))`,
-// 2 — Print, do not collect
-`library(purrr)
-
-crates <- list(ash = c(4, 6), birch = c(9), cedar = c(2, 3, 5))
-
-walk(names(crates), \\(nm) cat(nm, sum(crates[[nm]]), "\\n"))`,
-// 3 — The same job three base ways
-`readings <- list(a = c(3, 7, 5), b = c(10, 12), c = c(8, 8, 9, 11))
-
-sapply(readings, max)
-vapply(readings, mean, numeric(1))
-unlist(lapply(readings, length))`,
-// 4 — Every numeric column at once
-`suppressMessages(library(dplyr))
-library(tibble)
-
-plots <- tibble(
-  plot = c("a", "b", "c"),
-  beans_kg = c(3.5, 4.2, 2.8),
-  peas_kg = c(1.1, 0.9, 1.6),
-  note = c("dry", "wet", "dry")
-)
-
-plots |> summarise(across(where(is.numeric), mean))
-plots |> summarise(across(ends_with("_kg"), list(low = min, high = max)))`,
-];
+const SOLUTIONS = solutionList('r26', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

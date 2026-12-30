@@ -11,6 +11,7 @@
 # replayed deterministically by patching random.randint to return the captured
 # secret, and the live behavior is checked as properties (bounds, convergence).
 import io, contextlib, builtins, sys, random
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -315,9 +316,7 @@ check("q10: buggy continue never moves n (1000 guarded passes)", (n, steps), (0,
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Launch countdown",
-    run("""for i in range(10, 0, -1):
-    print(i)
-print('Liftoff')"""),
+    run(sol("ch03", "Launch countdown")),
     "10\n9\n8\n7\n6\n5\n4\n3\n2\n1\nLiftoff")
 check("ex1 alternative while-loop solution",
     run("""n = 10
@@ -327,15 +326,10 @@ while n >= 1:
 print('Liftoff')"""),
     "10\n9\n8\n7\n6\n5\n4\n3\n2\n1\nLiftoff")
 check("ex2 The multiplying machine",
-    run("""total = 1
-for i in range(1, 7):
-    total = total * i
-print(total)"""),
+    run(sol("ch03", "The multiplying machine")),
     "720")
 check("ex3 Odd ones only",
-    run("""for i in range(1, 11):
-    if i % 2 == 1:
-        print(i)"""),
+    run(sol("ch03", "Odd ones only")),
     "1\n3\n5\n7\n9")
 check("ex3 alternative continue solution",
     run("""for i in range(1, 11):
@@ -344,16 +338,7 @@ check("ex3 alternative continue solution",
     print(i)"""),
     "1\n3\n5\n7\n9")
 check("ex4 Rock, paper, scissors: one round",
-    run("""computer = 'rock'
-player = 'scissors'
-print('Computer plays ' + computer)
-print('Player plays ' + player)
-if computer == player:
-    print('Tie')
-elif (computer == 'rock' and player == 'scissors') or (computer == 'scissors' and player == 'paper') or (computer == 'paper' and player == 'rock'):
-    print('Computer wins')
-else:
-    print('Player wins')"""),
+    run(sol("ch03", "Rock, paper, scissors: one round")),
     "Computer plays rock\nPlayer plays scissors\nComputer wins")
 
 print()

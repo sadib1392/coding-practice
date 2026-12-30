@@ -351,14 +351,15 @@
 <script src="book/r27.js"></script>
 <script src="book/r28.js"></script>
 <script src="book/r29.js"></script>
-<script src="drill_solutions.js"></script>
+<script src="drill_solutions.js" defer></script>
+<script src="book_solutions.js" defer></script>
 <script>
 /* ============ data ============ */
 const LANGS = {
   python:{label:"Python",tag:"PY",star:true,runs:"pyodide"},
   javascript:{label:"JavaScript",tag:"JS",runs:"native"},
   r:{label:"R",tag:"R",star:true,runs:"webr"},
-  mermaid:{label:"Mermaid",tag:"MMD",runs:false},
+  mermaid:{label:"Mermaid",tag:"MMD",runs:"parser"},
 };
 const LADDER = {
   python:["variables & types","strings","conditionals","loops","lists","dicts","functions",
@@ -459,7 +460,7 @@ r:[
 mermaid:[
  {c:"flowchart syntax",t:"Login flow",b:"Write a top-down flowchart: Start goes to 'Enter password', branching to 'Access granted' if correct and back to 'Enter password' if wrong.",o:null,h:["Direction is declared on the first line.","Decisions use curly braces; edge labels sit inside pipes.","flowchart TD, then A[Start] --> B{Correct?} and B -->|Yes| C[...]"]},
  {c:"node shapes",t:"Four shapes",b:"Draw a flowchart using a rectangle, a rounded box, a diamond, and a circle, connected in a line.",o:null,h:["Each shape is a different bracket style.","[] is a rectangle, () is rounded, {} is a diamond, (()) is a circle.","A[Rect] --> B(Round) --> C{Diamond} --> D((Circle))"]},
- {c:"edge types",t:"Dotted and thick",b:"Draw three nodes connected by one normal arrow, one dotted arrow, and one thick arrow.",o:null,h:["Arrow syntax varies by the characters between the dashes.","-.-> is dotted and ==> is thick.","A --> B then B -.-> C then C ==> D"]},
+ {c:"edge types",t:"Dotted and thick",b:"Draw three nodes connected by one normal arrow, one dotted arrow, and one thick arrow.",o:null,h:["Arrow syntax varies by the characters between the dashes.","-.-> is dotted and ==> is thick.","Three ids and three lines: join the first pair with -->, the second pair with -.->, and close the triangle with ==>"]},
  {c:"sequence diagrams",t:"Request and reply",b:"Diagram a user requesting data from a server and the server replying, with the reply drawn dashed.",o:null,h:["Arrow style encodes request versus response.","->> is solid, -->> is dashed.","sequenceDiagram, then User->>Server: Get data and Server-->>User: Data"]},
  {c:"state diagrams",t:"Order lifecycle",b:"Draw a state diagram: an order moves from Pending to Shipped to Delivered, and Pending can also go to Cancelled.",o:null,h:["State diagrams have a declared start marker.","[*] marks the entry point.","stateDiagram-v2, then [*] --> Pending and Pending --> Shipped"]},
 ],
@@ -1625,6 +1626,86 @@ async function renderMermaid(code){
   const r=await mod.render("mmdrun"+(++mmdN),code);
   return r.svg;
 }
+/* ---- Mermaid grading: the real parser, then the drill's own checklist ---- */
+// Mermaid prints nothing to compare, so a drill is graded on structure: the
+// parser reads the source, and each thing the brief asks for is checked
+// against the nodes and arrows it found. Layout and wording are not judged,
+// which is why a pass scores 4, never 5.
+async function mmdFacts(code){
+  const mod=mermaidMod||(await import(MERMAID_URL)).default;
+  mermaidMod=mod; mod.initialize({startOnLoad:false,securityLevel:"strict"});
+  const d=await mod.mermaidAPI.getDiagramFromText(code), db=d.db;
+  const list=(v)=>v&&typeof v.values==="function"&&!Array.isArray(v)?[...v.values()]:Array.isArray(v)?v:Object.values(v||{});
+  const f={type:d.type.replace(/-v2$|-elk$/,""),dir:"",nodes:[],edges:[]};
+  if(f.type==="flowchart"){
+    f.dir=(db.getDirection&&db.getDirection())||"";
+    f.nodes=list(db.getVertices()).map(v=>({id:v.id,text:v.text||v.id,shape:v.type||"square"}));
+    f.edges=list(db.getEdges()).map(e=>({from:e.start,to:e.end,text:e.text||"",stroke:e.stroke,arrow:/arrow/.test(e.type||"")&&e.type!=="arrow_open"}));
+  }else if(f.type==="sequence"){
+    f.nodes=list(db.getActors()).map(a=>({id:a.name,text:a.description||a.name}));
+    // Message types with a dashed line: -->>, -->, --x and --) in the parser's numbering.
+    f.edges=list(db.getMessages()).filter(m=>m.from&&m.to).map(m=>({from:m.from,to:m.to,text:String(m.message||""),stroke:[1,4,6,25].includes(m.type)?"dotted":"normal",arrow:true}));
+  }else if(f.type==="stateDiagram"){
+    f.nodes=list(db.getStates()).filter(s=>!/^root_(start|end)$/.test(s.id)).map(s=>({id:s.id,text:(s.descriptions&&s.descriptions[0])||s.id}));
+    f.edges=list(db.getRelations()).map(r=>({from:r.id1,to:r.id2,text:r.relationTitle||"",stroke:"normal",arrow:true}));
+  }
+  return f;
+}
+const mmdNode=(f,label)=>f.nodes.find(n=>[n.text,n.id].some(t=>String(t).replace(/[^a-z0-9]+/gi," ").trim().toLowerCase()===label));
+const mmdOut=(f,id)=>f.edges.filter(e=>e.from===id).map(e=>e.to);
+function mmdReaches(f,from,to){
+  const seen=new Set(), todo=mmdOut(f,from);
+  while(todo.length){ const x=todo.pop(); if(x===to) return true; if(!seen.has(x)){ seen.add(x); todo.push(...mmdOut(f,x)); } }
+  return false;
+}
+const mmdLink=(f,a,b,stroke)=>{ const x=mmdNode(f,a), y=mmdNode(f,b); return !!(x&&y&&f.edges.some(e=>e.from===x.id&&e.to===y.id&&(!stroke||e.stroke===stroke))); };
+const mmdCount=(f,stroke)=>f.edges.filter(e=>e.stroke===stroke&&e.arrow).length;
+// One line per thing the brief asks for. tests/mmd_grade_check.mjs runs every
+// drill's reference answer, and a set of wrong ones, through these.
+const MMD_CHECKS={
+  "Login flow":[
+    ["It is a top-down flowchart",f=>f.type==="flowchart"&&/^(TB|TD)$/.test(f.dir)],
+    ["It has nodes labelled Start, Enter password and Access granted",f=>!!(mmdNode(f,"start")&&mmdNode(f,"enter password")&&mmdNode(f,"access granted"))],
+    ["Start goes to Enter password",f=>mmdLink(f,"start","enter password")],
+    ["Somewhere the flow branches two ways",f=>f.nodes.some(n=>new Set(mmdOut(f,n.id)).size>=2)],
+    ["A correct password reaches Access granted",f=>{ const a=mmdNode(f,"enter password"), b=mmdNode(f,"access granted"); return !!(a&&b&&mmdReaches(f,a.id,b.id)); }],
+    ["A wrong one comes back to Enter password",f=>{ const a=mmdNode(f,"enter password"); return !!(a&&mmdReaches(f,a.id,a.id)); }]],
+  "Four shapes":[
+    ["It is a flowchart",f=>f.type==="flowchart"],
+    ["It has a rectangle",f=>f.nodes.some(n=>n.shape==="square"||n.shape==="rect")],
+    ["It has a rounded box",f=>f.nodes.some(n=>n.shape==="round"||n.shape==="rounded")],
+    ["It has a diamond",f=>f.nodes.some(n=>n.shape==="diamond"||n.shape==="diam")],
+    ["It has a circle",f=>f.nodes.some(n=>n.shape==="circle"||n.shape==="circ")],
+    ["They connect in one line",f=>f.nodes.length>=4&&f.edges.length===f.nodes.length-1&&f.nodes.every(n=>mmdOut(f,n.id).length<=1&&f.edges.filter(e=>e.to===n.id).length<=1)]],
+  "Dotted and thick":[
+    ["It is a flowchart",f=>f.type==="flowchart"],
+    ["It has three nodes",f=>f.nodes.length===3],
+    ["One arrow is normal",f=>mmdCount(f,"normal")===1],
+    ["One arrow is dotted",f=>mmdCount(f,"dotted")===1],
+    ["One arrow is thick",f=>mmdCount(f,"thick")===1]],
+  "Request and reply":[
+    ["It is a sequence diagram",f=>f.type==="sequence"],
+    ["The user sends the server a solid message",f=>mmdLink(f,"user","server","normal")],
+    ["The server replies to the user",f=>mmdLink(f,"server","user")],
+    ["The reply is dashed",f=>mmdLink(f,"server","user","dotted")]],
+  "Order lifecycle":[
+    ["It is a state diagram",f=>f.type==="stateDiagram"],
+    ["Pending moves to Shipped",f=>mmdLink(f,"pending","shipped")],
+    ["Shipped moves to Delivered",f=>mmdLink(f,"shipped","delivered")],
+    ["Pending can go to Cancelled",f=>mmdLink(f,"pending","cancelled")||mmdLink(f,"pending","canceled")]],
+};
+// Returns the same shape as the other runners, plus checks: [[sentence, met]].
+// Throws only when the parser itself could not be loaded.
+async function runMermaid(code,title){
+  if(!mermaidMod) mermaidMod=(await import(MERMAID_URL)).default;
+  let f;
+  try{ f=await mmdFacts(code); }
+  catch(e){ return {ok:false,output:"",error:String((e&&e.message)||e).trim(),checks:[]}; }
+  const checks=(MMD_CHECKS[title]||[]).map(([t,fn])=>{ let ok=false; try{ ok=!!fn(f); }catch(e){} return [t,ok]; });
+  let svg=null; try{ svg=await renderMermaid(code); }catch(e){}
+  return {ok:true,output:"",checks,svg};
+}
+
 /* ============ code editing ============ */
 // Every code box gets the same phone-friendly editing: Tab and Shift+Tab
 // indent, Enter keeps the indent (and adds one after : or {), Ctrl/Cmd+Enter
@@ -1902,7 +1983,12 @@ function lint(lang,code){
 function gradeIt(lang,code,ex,t){
   const f=lint(lang,code), pick=k=>{const hit=f.find(x=>x.k===k);return hit&&hit.m;};
   let correctness=3, note="Not auto-verifiable. Check your output against Expected yourself.";
-  if(ex){
+  if(ex&&ex.checks){
+    const bad=ex.checks.filter(c=>!c[1]);
+    if(!ex.ok){ correctness=1; note="Mermaid's parser rejects it, so nothing would draw."; }
+    else if(bad.length){ correctness=2; note=`It parses, but ${bad.length===1?"one thing the brief asks for is":bad.length+" things the brief asks for are"} missing.`; }
+    else if(ex.checks.length){ correctness=4; note="It parses, and everything the brief asks for is there. Layout and wording are not checked, so 4 is the most a diagram can score."; }
+  }else if(ex){
     if(!ex.ok){ correctness=1; note="It crashed: "+ex.error; }
     else if(t.o!=null){
       const hit=sameOutput(ex.output,t.o), spacing=!hit&&norm(ex.output)===norm(t.o);
@@ -1914,12 +2000,13 @@ function gradeIt(lang,code,ex,t){
   return {
     scores:{correctness,readability:sub("readability",4),idiomatic:sub("idiomatic",4),efficiency:sub("efficiency",5)},
     notes:{
-      correctness:pick("correctness")||note,
+      correctness:(ex&&ex.checks)?note:pick("correctness")||note,
       readability:pick("readability")||"Nothing structural to flag.",
       idiomatic:pick("idiomatic")||"Reads like the language.",
       efficiency:pick("efficiency")||"Not relevant at this size.",
     },
-    verdict: correctness===5?"Correct output, verified by running it."
+    verdict: ex&&ex.checks?(correctness>=4?"Structure matches the brief, checked with Mermaid's own parser.":correctness===1?"It does not parse. Fix the syntax first.":"It parses, but the diagram is not the one asked for. See the checklist above.")
+      : correctness===5?"Correct output, verified by running it."
       : correctness===1?"It does not run. Fix the error before worrying about style."
       : correctness===2?"Output did not match. Read the diff line by line."
       : "Graded on static checks only. No runtime is available for this language.",
@@ -1935,8 +2022,12 @@ function staleConcepts(lang){
   for(const x of (S.sessions||[])) if(x.lang===lang&&x.score>=4&&(!last[x.topic]||x.date>last[x.topic])) last[x.topic]=x.date;
   return solid.filter(c=>last[c]&&dayGap(last[c],today())>=10);
 }
-function pickTask(){
-  const solid=S.solid[S.lang]||[], target=nextConcept(), pool=BANK[S.lang]||[];
+// concept (optional): one drill on exactly that, from its lesson or from the
+// ledger's review list.
+function pickTask(concept){
+  const solid=S.solid[S.lang]||[], target=concept?"review":nextConcept(), pool=BANK[S.lang]||[];
+  // Review draws on the ladder's drills and the book exercises you have reached.
+  const reviewSet=(cs)=>[...pool.filter(x=>cs.includes(x.c)),...bookReviewPool(S.lang,cs)];
   const matches=pool.filter(x=>x.c===target);
   const unseen=pool.filter(x=>!solid.includes(x.c));
   let set = matches.length?matches : (unseen.length?unseen:pool), review=false;
@@ -1945,16 +2036,16 @@ function pickTask(){
   // Worked out from the sessions list; nothing new is stored.
   if(target!=="review"&&set===matches){
     const stale=staleConcepts(S.lang), doneToday=(S.sessions||[]).filter(x=>x.date===today()&&x.lang===S.lang).length;
-    if(stale.length&&doneToday%3===2){ const st=pool.filter(x=>stale.includes(x.c)); if(st.length){ set=st; review=true; } }
+    if(stale.length&&doneToday%3===2){ const st=reviewSet(stale); if(st.length){ set=st; review=true; } }
   }
   if(target==="review"){
     // Review drills the concepts you have failed first, and never repeats
     // the drill just shown when there is another to pick.
-    const shaky=S.shaky[S.lang]||[];
-    const weak=pool.filter(x=>shaky.includes(x.c));
-    set=weak.length?weak:pool; review=true;
-    const fresh=set.filter(x=>x.t!==lastTaskT); if(fresh.length) set=fresh;
+    const shaky=concept?[concept]:S.shaky[S.lang]||[];
+    const weak=reviewSet(shaky);
+    set=weak.length?weak:reviewSet(LADDER[S.lang]); review=concept?solid.includes(concept):true;
   }
+  if(target==="review"||review){ const fresh=set.filter(x=>x.t!==lastTaskT); if(fresh.length) set=fresh; }
   const t=set[Math.floor(Math.random()*set.length)]||null;
   if(!t) return null;
   const c=clone(t); c._lang=S.lang; if(review) c._review=true; lastTaskT=c.t;
@@ -1983,9 +2074,11 @@ function restoreDraftTask(){
   else t=(BANK[d.lang]||[]).find(x=>x.t===d.t)||null;
   if(t){ t._lang=d.lang; task=t; secs=0; loggedSecs=0; }
 }
-function newTask(){
+function newTask(concept){
   failRuns=0; showSol=false;
-  task=pickTask(); lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null;
+  task=pickTask(typeof concept==="string"?concept:null); lesson=null;
+  // A finished drill comes back empty: its draft is the answer that passed.
+  if(task&&S.draft&&S.draft.k===taskKey(task)&&S.solutions&&S.solutions[taskKey(task)]===S.draft.code){ S.draft=null; persist(); } hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null;
   if(!task){ flash("No exercises left in this language. Add more to BANK."); return; }
   startTimer(); render();
   setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
@@ -2030,6 +2123,11 @@ async function submitRun(){
       banner=`R could not run (${e.message}). Your submission is queued. It is graded for real as soon as you are back online, or tap "Grade queued". Static checks below still apply.`;
     }
     onRInstall=null;
+  }
+  else if(kind==="parser"){
+    busy=mermaidMod?"Checking your diagram…":"Loading Mermaid's parser…"; render();
+    try{ exec=await runMermaid(code,task.t); }
+    catch(e){ banner="Mermaid's parser could not load, so this got static checks only. Connect once and it is kept for offline use."; }
   }
   if(exec&&exec.runtime){
     // Not the learner's fault, so no grade, no session, no heart.
@@ -2113,9 +2211,9 @@ function logSession(g){
     }
   }else{
     S.game.combo=0;
-    // A heart goes only when running the code proved it wrong. Mermaid never
-    // runs, so a Mermaid grade never costs one.
-    if(exec) loseHeart();
+    // A heart goes only when running the code proved it wrong. A diagram is
+    // checked, not run, so a Mermaid grade never costs one.
+    if(exec&&!exec.checks) loseHeart();
     sfx("wrong"); buzz([12,40,12]);
   }
   persist();
@@ -2245,13 +2343,32 @@ function markRead(chId,i){
     refreshStats(); drawToasts(); drawParty();
   } else render();
 }
+function bookTask(chId,i){
+  const ch=chapterById(chId), t=clone(ch.exercises[i]);
+  t.book=chId; t._lang=bookLangOf(chId);
+  // R exercises declare the packages WebR must install before grading.
+  if(ch.pkgs&&ch.pkgs.length) t.pkgs=clone(ch.pkgs);
+  return t;
+}
+// Book exercises that can come up in review: those on one of these concepts
+// whose own section you have read, or that you have already passed. Nothing
+// from a reading you have not reached.
+function bookReviewPool(lang,concepts){
+  const bk=bookFor(lang), out=[]; if(!bk) return out;
+  bk.order.forEach(id=>{
+    const ch=chapterById(id); if(!ch) return;
+    const r=chRead(id), passed=bookExDone(id);
+    (ch.exercises||[]).forEach((x,i)=>{
+      if(concepts.includes(x.c)&&(passed.includes(x.t)||(typeof x.sec==="number"&&r[x.sec]))) out.push(bookTask(id,i));
+    });
+  });
+  return out;
+}
 function startBookExercise(chId,i){
   const ch=chapterById(chId); if(!ch||!ch.exercises[i]) return;
   const lang=bookLangOf(chId);
   if(S.lang!==lang){ S.lang=lang; persist(); }
-  task=clone(ch.exercises[i]); task.book=chId; task._lang=lang;
-  // R exercises declare the packages WebR must install before grading.
-  if(ch.pkgs&&ch.pkgs.length) task.pkgs=clone(ch.pkgs);
+  task=bookTask(chId,i);
   lesson=null; hintTier=0; exec=null; grade=null; banner=null; secs=0; loggedSecs=0; passedCode=null; failRuns=0; showSol=false; view="practice";
   startTimer(); render();
   setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
@@ -2312,7 +2429,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v49";
+const APP_VERSION="shell-v50";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, newVersion=false;
 if("serviceWorker" in navigator){
@@ -2638,7 +2755,7 @@ function render(){
       el("span",{class:"lab"},"Next milestone"),
       el("div",{style:"font-size:18px;font-weight:400;margin-top:6px"},nc),
       el("div",{class:"meta",style:"margin-top:4px"},
-        `${solid.length} / ${LADDER[S.lang].length} cleared · ${runs==="native"?"graded by running your code":(runs==="pyodide"||runs==="webr")?`graded by running your code (${runs==="pyodide"?"Python":"R"} loads on your first run)`:"static checks only"}`));
+        `${solid.length} / ${LADDER[S.lang].length} cleared · ${runs==="native"?"graded by running your code":runs==="parser"?"graded with Mermaid's own parser":(runs==="pyodide"||runs==="webr")?`graded by running your code (${runs==="pyodide"?"Python":"R"} loads on your first run)`:"static checks only"}`));
     if(LESSONS[S.lang]&&LESSONS[S.lang][nc])
       mile.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:teach},"Teach me this"));
     mile.append(el("button",{class:"primary",disabled:busy?"":null,onclick:()=>{ if(!busy) newTask(); }},task?"Next exercise":"Give me an exercise"));
@@ -2662,7 +2779,7 @@ function render(){
     const pg=el("div",{class:"card"});
     pg.append(el("span",{class:"lab"},"Playground · "+LANGS[S.lang].label));
     pg.append(el("p",{class:"note",style:"margin-top:4px"},
-      S.lang==="mermaid"?"Write Mermaid source and render the diagram in place. Rendering is display only: graded correctness for Mermaid is still capped, as the footer says."
+      S.lang==="mermaid"?"Write Mermaid source and render the diagram in place. Nothing here is graded."
                         :`Run any ${LANGS[S.lang].label} with nothing on the line: no grading, no hearts, no log.`));
     pg.append(runnerEl(S.lang,{key:"play|"+S.lang}));
     app.append(pg);
@@ -2857,16 +2974,17 @@ function renderLesson(app){
   if(task) c.append(el("button",{class:"primary",onclick:()=>{
     const n=$("#taskcard"); if(n&&n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"});
   }},"Back to your exercise"));
-  else c.append(el("button",{class:"primary",onclick:newTask},"Give me an exercise on this"));
+  else c.append(el("button",{class:"primary",onclick:()=>newTask(lesson)},"Give me an exercise on this"));
   app.append(c);
 }
 function renderTask(app){
   const c=el("div",{class:"card",id:"taskcard"});
   const chOfTask=task.book&&chapterById(task.book);
-  c.append(el("span",{class:"lab"},chOfTask?`Book exercise · Chapter ${chOfTask.n} · ${task.c}`:task._review?`Reviewing: ${task.c}`:task.c),el("h2",{},task.t),el("p",{class:"brief"},task.b));
+  c.append(el("span",{class:"lab"},chOfTask?`${task._review?"Reviewing":"Book exercise"} · Chapter ${chOfTask.n} · ${task.c}`:task._review?`Reviewing: ${task.c}`:task.c),el("h2",{},task.t),el("p",{class:"brief"},task.b));
   c.append(el("div",{style:"margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)"},
-    el("span",{class:"lab"},task.o!=null?"Expected output · checked automatically":"Expected result · not auto-checkable"),
-    el("pre",{},task.o??"(no fixed output)")));
+    el("span",{class:"lab"},MMD_CHECKS[task.t]?"What it must have · checked automatically":task.o!=null?"Expected output · checked automatically":"Expected result · not auto-checkable"),
+    MMD_CHECKS[task.t]?el("ul",{class:"note",style:"margin:8px 0 0;padding-left:20px"},...MMD_CHECKS[task.t].map(c=>el("li",{},c[0])))
+      :el("pre",{},task.o??"(no fixed output)")));
   // Hints draw in place, so revealing one leaves the code box, the
   // Playground and everything else on the page as it was.
   const hints=el("div",{style:"margin-top:14px"});
@@ -2877,8 +2995,9 @@ function renderTask(app){
   };
   drawHints();
   c.append(hints);
+  // In review the point is to recall it, so your old answer waits for the grade.
   const sol=S.solutions&&S.solutions[taskKey(task)];
-  if(sol){
+  if(sol&&!(task._review&&!grade)){
     const d=el("details",{class:"seclist",style:"margin-top:12px"},el("summary",{},"Your passing solution"),el("pre",{},sol));
     c.append(d);
   }
@@ -2897,7 +3016,20 @@ function renderTask(app){
   app.append(c);
 }
 
+function renderMmdRun(app){
+  const pass=exec.ok&&exec.checks.length&&exec.checks.every(c=>c[1]), cls=pass?"teal":"sig";
+  const c=el("div",{class:"card thick",style:`border-color:var(--${cls})`});
+  c.append(el("div",{class:"row"},el("span",{class:"lab"},"Mermaid's parser"),
+    el("span",{class:cls,style:"font-size:13px;font-weight:500;letter-spacing:.06em"},!exec.ok?"ERROR":pass?"PASS":"MISMATCH")));
+  if(!exec.ok) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Error"),el("pre",{class:"sig"},exec.error));
+  exec.checks.forEach(([t,ok])=>c.append(el("div",{class:"lad"},el("span",{class:ok?"teal":"sig",style:"width:16px","aria-hidden":"true"},ok?"✓":"✗"),
+    el("span",{style:"flex:1"},el("span",{class:"sr"},ok?"Met: ":"Not met: "),t))));
+  // The learner's own source, drawn by Mermaid: same trust model as runJS.
+  if(exec.svg){ const d=el("div",{class:"mmdout",style:"margin-top:12px"}); d.innerHTML=exec.svg; c.append(d); }
+  app.append(c);
+}
 function renderRun(app){
+  if(exec.checks){ renderMmdRun(app); return; }
   const pass=exec.ok&&task.o!=null&&sameOutput(exec.output,task.o);
   const cls=pass?"teal":"sig";
   const c=el("div",{class:"card thick",style:`border-color:var(--${pass?"teal":"sig"})`});
@@ -2996,7 +3128,7 @@ function firstDiff(got,want){
 // What comes after a pass: the next exercise in the same chapter, the next
 // chapter after the last one, or the next ladder drill.
 function nextStep(){
-  if(task.book){
+  if(task.book&&!task._review){
     const ch=chapterById(task.book); if(!ch) return null;
     const i=ch.exercises.findIndex(x=>x.t===task.t);
     if(i>=0&&i+1<ch.exercises.length) return {label:`Exercise ${i+2} of ${ch.exercises.length}`,go:()=>startBookExercise(task.book,i+1)};
@@ -3006,29 +3138,36 @@ function nextStep(){
   }
   return {label:"Next exercise",go:newTask};
 }
+// Python and JavaScript drills keep theirs in drill_solutions.js; R drills and
+// every book exercise in book_solutions.js. The verify scripts run them all.
+function workedSolution(t){
+  const lang=t._lang||S.lang;
+  if(t.book) return (window.BOOK_SOLUTIONS||{})[t.book+"|"+t.t]||null;
+  return (window.DRILL_SOLUTIONS||{})[lang+"|"+t.t]||(window.BOOK_SOLUTIONS||{})[lang+"|"+t.t]||null;
+}
 function renderGrade(app){
   const c=el("div",{class:"card thick",id:"gradecard"});
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Graded"),
-    el("span",{class:"meta"},exec?"BY EXECUTION":"STATIC ONLY")));
+    el("span",{class:"meta"},exec?(exec.checks?"BY PARSER":"BY EXECUTION"):"STATIC ONLY")));
   ["correctness","readability","idiomatic","efficiency"].forEach(k=>{
     const v=grade.scores[k], cls=v>=4?"teal":v>=3?"gold":"sig";
     const pips=el("div",{class:"pips"});
     for(let n=1;n<=5;n++){const i=el("i");if(n<=v)i.style.background=`var(--${v>=4?"teal":v>=3?"gold":"sig"})`;pips.append(i);}
     c.append(el("div",{style:"margin-top:12px"},
       el("div",{class:"row",style:"font-size:12px;font-weight:400;letter-spacing:.06em;text-transform:uppercase"},
-        el("span",{},k+(k==="correctness"&&exec?" · by execution":"")),
+        el("span",{},k+(k==="correctness"&&exec?(exec.checks?" · by parser":" · by execution"):"")),
         el("span",{class:cls,style:"font-weight:500"},v+"/5")),
       pips, el("p",{class:"note"},grade.notes[k])));
   });
   c.append(el("p",{class:"verdict"},grade.verdict));
-  // A worked solution, offered only after two real failed runs of a drill.
-  // Passing after seeing it pays no XP and does not clear the concept.
-  const sol=task&&!task.book&&window.DRILL_SOLUTIONS&&window.DRILL_SOLUTIONS[S.lang+"|"+task.t];
+  // A worked solution, offered only after two real failed runs. Passing after
+  // seeing it pays no XP and clears neither the concept nor the exercise.
+  const sol=task&&workedSolution(task);
   if(sol&&failRuns>=2&&!(grade.mastered&&grade.scores.correctness>=4)){
     if(!showSol) c.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:()=>{ showSol=true; task._sawSolution=true; render();
       setTimeout(()=>{const n=$("#solbox"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }},"See a worked solution"));
     else c.append(el("div",{id:"solbox",style:"margin-top:14px"},el("span",{class:"lab"},"One worked solution"),el("pre",{},sol),
-      el("p",{class:"note",style:"margin-top:6px"},"Type it out yourself rather than pasting, and change something to check you follow it. A pass after viewing this earns no XP and does not clear the concept.")));
+      el("p",{class:"note",style:"margin-top:6px"},"Type it out yourself rather than pasting, and change something to check you follow it. A pass after viewing this earns no XP and does not count. Start the exercise again another day to earn it.")));
   }
   if(task&&grade.mastered&&grade.scores.correctness>=4){
     const step=nextStep();

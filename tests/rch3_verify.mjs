@@ -11,7 +11,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -167,49 +167,7 @@ check('Q10 south is 9.9 with na.rm',
 
 /* ---------- exercises: reference solutions must equal `o` ---------- */
 
-const SOLUTIONS = {
-  "Heavy beds first": `suppressMessages(library(dplyr))
-beds <- tibble(
-  bed = c("a", "b", "c", "d", "e", "f"),
-  kg  = c(3.5, 8.1, 5.2, 2.2, 9.4, 6.7)
-)
-beds |>
-  filter(kg >= 5) |>
-  arrange(desc(kg))`,
-
-  "Kilometres per hour": `suppressMessages(library(dplyr))
-runs <- tibble(
-  route = c("ridge", "creek", "loop", "flats"),
-  km    = c(12, 5, 8, 10),
-  mins  = c(90, 30, 56, 48)
-)
-runs |>
-  mutate(kmh = km / (mins / 60)) |>
-  select(route, kmh) |>
-  arrange(desc(kmh))`,
-
-  "Market stall totals": `suppressMessages(library(dplyr))
-sales <- tibble(
-  stall = c("bread", "bread", "jam", "jam", "jam", "honey"),
-  items = c(4L, 6L, 3L, 5L, 2L, 7L)
-)
-sales |>
-  group_by(stall) |>
-  summarise(orders = n(), total = sum(items)) |>
-  arrange(stall)`,
-
-  "What the shelf is worth": `suppressMessages(library(dplyr))
-stock <- tibble(
-  item  = c("flour", "sugar", "yeast", "salt"),
-  units = c(12L, 3L, 25L, 8L),
-  price = c(1.2, 0.8, 0.5, 0.4)
-)
-stock |>
-  mutate(value = units * price) |>
-  filter(value > 5) |>
-  rename(product = item) |>
-  arrange(desc(value))`,
-};
+const SOLUTIONS = Object.fromEntries(CH.exercises.map((e, i) => [e.t, solutionList('r03', CH.exercises)[i]]));
 
 // norm() in the app collapses whitespace before diffing; compare on that basis
 // so column padding can never be the reason a learner's correct answer fails.

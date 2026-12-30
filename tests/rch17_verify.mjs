@@ -21,7 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r17.js');
@@ -225,53 +225,7 @@ check('claim: the forced instant moves by nine hours',
 // the same session produces the identical transcript — R prints the attach
 // banner only on the first attach, which would otherwise make grading depend on
 // what the learner ran before.
-const SOLUTIONS = [
-// 1 — One day, three spellings
-`suppressMessages(library(lubridate))
-
-opened <- c(ymd("2026-05-09"), dmy("09/05/2026"), mdy("May 9, 2026"))
-
-opened
-class(opened)`,
-// 2 — Which weekdays the drops land on
-`suppressMessages(library(lubridate))
-library(tibble)
-suppressMessages(library(dplyr))
-
-deliveries <- tibble(
-  dropped = ymd_hms(c("2026-06-01 08:30:00", "2026-06-03 14:00:00",
-                      "2026-06-06 09:15:00", "2026-06-08 17:45:00",
-                      "2026-06-13 11:20:00"), tz = "UTC")
-)
-
-deliveries |>
-  mutate(weekday = wday(dropped, label = TRUE, abbr = FALSE)) |>
-  count(weekday)`,
-// 3 — A month after the thirty-first
-`suppressMessages(library(lubridate))
-
-billed <- ymd("2026-01-31")
-
-billed + months(1)
-billed %m+% months(1)
-billed + ddays(30)
-yday(billed)`,
-// 4 — Only the February readings
-`suppressMessages(library(lubridate))
-library(tibble)
-suppressMessages(library(dplyr))
-
-readings <- tibble(
-  taken = ymd(c("2026-01-18", "2026-02-02", "2026-02-27", "2026-03-05", "2026-03-30")),
-  level = c(4.1, 3.8, 5.2, 4.9, 6.0)
-)
-
-feb <- ymd("2026-02-01") %--% ymd("2026-02-28")
-
-readings |>
-  filter(taken %within% feb) |>
-  arrange(taken)`,
-];
+const SOLUTIONS = solutionList('r17', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

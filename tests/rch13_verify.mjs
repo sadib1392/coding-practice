@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r13.js');
@@ -199,46 +199,7 @@ check('claim: mean of a comparison is a proportion',
   await R.run('mean(pool$swimmers > 10) == sum(pool$swimmers > 10) / nrow(pool)'), '[1] TRUE');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Minutes and seconds
-`elapsed <- c(95, 240, 61, 3725)
-
-elapsed %/% 60
-elapsed %% 60`,
-// 2 — Running totals and standings
-`suppressMessages(library(dplyr))
-
-points <- c(6, 11, 6, 14, 9)
-
-cumsum(points)
-min_rank(desc(points))
-dense_rank(points)`,
-// 3 — Parcels per depot
-`suppressMessages(library(dplyr))
-library(tibble)
-
-deliveries <- tibble(
-  depot = c("north", "south", "north", "east", "south", "north"),
-  parcels = c(12L, 9L, 4L, 21L, 15L, 8L)
-)
-
-deliveries |>
-  count(depot, wt = parcels) |>
-  arrange(depot)`,
-// 4 — Firing time by glaze
-`suppressMessages(library(dplyr))
-library(tibble)
-
-kiln <- tibble(
-  glaze = c("ash", "ash", "ash", "salt", "salt", "tin", "tin"),
-  hours = c(9.5, 11.25, 8.75, 14, 12.5, 6.5, 7.25)
-)
-
-kiln |>
-  group_by(glaze) |>
-  summarise(firings = n(), mean_hours = round(mean(hours), 1)) |>
-  arrange(glaze)`,
-];
+const SOLUTIONS = solutionList('r13', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

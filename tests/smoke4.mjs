@@ -523,6 +523,55 @@ setTimeout(async () => {
     w.eval('view="ledger"; render()');
     check(!!d.querySelector('#newversion') && d.querySelector('#app').textContent.includes('App version ' + n), 'the notice stays, and the ledger shows the version');
   }
+
+  // --- every graded item has a solution to show, and only after two fails ---
+  {
+    const d24 = makeDom(null); await wait(60);
+    const w = d24.window, d = w.document;
+    w.eval(fs.readFileSync(new URL('../drill_solutions.js', import.meta.url), 'utf8'));
+    w.eval(fs.readFileSync(new URL('../book_solutions.js', import.meta.url), 'utf8'));
+    const missing = w.eval(`(()=>{ const out=[]; for(const l in BANK) BANK[l].forEach(x=>{ if(!workedSolution({t:x.t,_lang:l})) out.push(l+"|"+x.t); });
+      for(const l of ["python","r"]) for(const id of BOOKS[l].order) chapterById(id).exercises.forEach((x,i)=>{ if(!workedSolution(bookTask(id,i))) out.push(id+"|"+x.t); }); return JSON.stringify(out); })()`);
+    check(missing === '[]', 'every drill and book exercise has a worked solution ' + (missing === '[]' ? '' : missing));
+    const extra = w.eval('Object.keys(BOOK_SOLUTIONS).length');
+    check(extra === 212 + 30 + 5, `and nothing extra is stored (${extra})`);
+    w.eval('runPython = async () => ({ok:true,output:"wrong"}); startBookExercise("ch03",0);');
+    const solBtn = () => [...d.querySelectorAll('#gradecard button')].find(b => /worked solution/.test(b.textContent));
+    d.querySelector('#code').value = 'print(1)'; await w.eval('submit()');
+    check(!solBtn(), 'a book exercise offers no solution after one failed run');
+    d.querySelector('#code').value = 'print(2)'; await w.eval('submit()');
+    check(!!solBtn(), 'and offers one after two');
+    solBtn().click();
+    check(d.querySelector('#solbox pre').textContent === w.eval('BOOK_SOLUTIONS["ch03|"+task.t]'), 'the solution shown is the verified one');
+    w.eval('runPython = async () => ({ok:true,output:task.o});');
+    const xp = w.eval('S.game.xp'); d.querySelector('#code').value = 'print(3)'; await w.eval('submit()');
+    check(w.eval('S.game.xp') === xp && w.eval('bookExDone("ch03").length') === 0, 'a pass after viewing it pays nothing and does not count toward the chapter');
+  }
+
+  // --- review: book exercises join the pool, and the old answer stays hidden ---
+  {
+    const d25 = makeDom(null); await wait(60);
+    const w = d25.window, d = w.document;
+    const pool = (cs) => w.eval(`bookReviewPool("python",${JSON.stringify(cs)}).map(t=>t.book+"|"+t.t)`);
+    check(pool(['loops']).length === 0, 'no book exercise comes up before its section is read');
+    w.eval('ensureBook(); S.book.read.ch03={}; chapterById("ch03").sections.forEach((x,i)=>S.book.read.ch03[i]=true);');
+    check(pool(['loops']).length > 0 && [...pool(['loops'])].every(k => k.startsWith('ch03|')), 'reading a chapter adds its exercises to review');
+    w.eval('S.lang="python"; S.solid.python=[...LADDER.python]; S.shaky.python=["loops"]; const seenT=new Set(); for(let i=0;i<60;i++){ const t=pickTask(); seenT.add((t.book||"")+"|"+t.c+"|"+!!t._review); } window._seen=[...seenT];');
+    check(w._seen.includes('ch03|loops|true') && w._seen.includes('|loops|true') && w._seen.length === 2, 'review draws on drills and book exercises of the shaky concept only');
+    // the review drill you passed before
+    w.eval('S.solutions={}; for(const x of [...BANK.python,...bookReviewPool("python",["loops"])]) S.solutions["python|"+(x.book||"")+"|"+x.t]="old_answer = 1"; newTask();');
+    w.eval('S.draft={k:taskKey(task),lang:"python",book:task.book||null,t:task.t,code:"old_answer = 1"}; Math.random=()=>0; lastTaskT=null; newTask();');
+    check(w.eval('task._review') === true && !/Your passing solution/.test(d.querySelector('#taskcard').textContent), 'a review drill hides your old answer');
+    w.eval('S.draft={k:taskKey(task),lang:"python",book:task.book||null,t:task.t,code:"old_answer = 1"}; lastTaskT=null; newTask();');
+    check(d.querySelector('#code').value === '', 'and does not open with it in the code box');
+    w.eval('runPython = async () => ({ok:true,output:"nope"});');
+    d.querySelector('#code').value = 'print(0)'; await w.eval('submit()');
+    check(/Your passing solution/.test(d.querySelector('#taskcard').textContent), 'after the attempt is graded it shows');
+    w.eval('S.solid.python=["loops"]; newTask("loops")');
+    check(w.eval('task.c') === 'loops' && w.eval('task._review') === true, 'one concept can be reviewed on request');
+    w.eval('S.solid.python=[]; newTask("dicts")');
+    check(w.eval('task.c') === 'dicts' && !w.eval('task._review'), 'an exercise asked for from a lesson is on that lesson');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }

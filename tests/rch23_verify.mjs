@@ -21,7 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r23.js');
@@ -97,53 +97,7 @@ const PRE = `suppressPackageStartupMessages({
 
 `;
 
-const SOLUTIONS = [
-// 1 — Build a list-column
-PRE + `kits <- tibble(
-  kit   = c("K1", "K2", "K3"),
-  parts = list(c("bolt", "nut"), c("washer"), c("bolt", "clip", "nut"))
-)
-
-kits
-lengths(kits$parts)`,
-// 2 — Readings into columns
-PRE + `logs <- tibble(
-  site    = c("S1", "S2", "S3"),
-  reading = list(
-    list(temp = 12, wind = 4),
-    list(temp = 9,  wind = 7),
-    list(temp = 15, wind = 2)
-  )
-)
-
-logs |>
-  unnest_wider(reading) |>
-  arrange(site)`,
-// 3 — One row per stop
-PRE + `trips <- tibble(
-  guide = c("Ines", "Omar", "Yuki"),
-  stops = list(c("pier", "fort"), NULL, c("mill"))
-)
-
-trips |>
-  unnest_longer(stops, keep_empty = TRUE) |>
-  arrange(guide, stops)`,
-// 4 — Rectangle a JSON string
-`suppressPackageStartupMessages({
-  library(tidyr)
-  library(dplyr)
-  library(jsonlite)
-})
-
-raw <- '[{"id": "A", "meta": {"grade": 3, "tag": "ash"}}, {"id": "B", "meta": {"grade": 5, "tag": "oak"}}]'
-
-cores <- tibble(entry = fromJSON(raw, simplifyVector = FALSE))
-
-cores |>
-  hoist(entry, id = "id", grade = list("meta", "grade")) |>
-  select(id, grade) |>
-  arrange(id)`,
-];
+const SOLUTIONS = solutionList('r23', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

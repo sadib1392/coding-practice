@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r12.js');
@@ -185,48 +185,7 @@ check('claim: == is FALSE and near() is TRUE for the same pair',
   await R.run('0.1 + 0.2 == 0.3\nnear(0.1 + 0.2, 0.3)'), '[1] FALSE\n[1] TRUE');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Counting the clear days
-`sightings <- c(4, 0, 9, NA, 12, 3)
-
-sightings > 3
-sum(sightings > 3, na.rm = TRUE)
-mean(sightings > 3, na.rm = TRUE)
-length(sightings[which(sightings > 3)])
-sort(sightings[which(sightings > 3)])`,
-// 2 — Almost the same number
-`suppressMessages(library(dplyr))
-
-x <- 0.1 + 0.2
-
-x == 0.3
-near(x, 0.3)
-print(x, digits = 18)`,
-// 3 — Handling the unknowns
-`depths <- c(12, NA, 7, 20, NA, 15)
-
-is.na(depths)
-sum(is.na(depths))
-sort(depths[is.na(depths) == FALSE])
-mean(depths, na.rm = TRUE)`,
-// 4 — Band the plots
-`suppressMessages(library(dplyr))
-library(tibble)
-
-plots <- tibble(
-  plot_id = c("p1", "p2", "p3", "p4", "p5"),
-  yield_kg = c(0, 6, NA, 18, 11)
-)
-
-plots |>
-  mutate(band = case_when(
-    is.na(yield_kg) ~ "unrecorded",
-    yield_kg == 0 ~ "none",
-    yield_kg < 12 ~ "light",
-    .default = "heavy"
-  )) |>
-  arrange(plot_id)`,
-];
+const SOLUTIONS = solutionList('r12', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,
