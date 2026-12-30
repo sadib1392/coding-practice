@@ -11,6 +11,8 @@ n: 12,
 title: "Designing and Deploying Command Line Programs",
 src: "https://automatetheboringstuff.com/3e/chapter12.html",
 blurb: "The terminal, sys.argv, and what it takes to run a finished Python tool outside the editor.",
+// Sample runs and terminal output, not code: these blocks get no Run button.
+noRun: [[1,6],[4,3],[4,5],[6,3]],
 sections: [
 { t: "Programs, scripts, and commands",
   body: [

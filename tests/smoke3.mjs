@@ -339,6 +339,19 @@ setTimeout(async () => {
     w.eval('document.querySelector("#btry button").click = function(){}');
     runs[0].click();
     check(d.querySelector('#btry textarea.runbox').value === firstPre, 'the button loads that block into Try it');
+    const box = d.querySelector('#btry textarea.runbox'), echo = d.querySelector('#btry input.echo');
+    check(echo.checked === false, 'a plain example runs in the normal mode');
+    const ctx = w.eval('JSON.stringify(exampleContext(chapterById("ch03"),5,1))');
+    check(JSON.parse(ctx).before.length > 3, 'an example brings the chapter\'s earlier examples with it');
+    w.eval('openBook("ch01",0)');
+    const tr = [...d.querySelectorAll('#bookcard pre')].find(x => x.textContent.startsWith('>>>'));
+    w.eval('document.querySelector("#btry button").click = function(){}');
+    tr.nextElementSibling.click();
+    const b1 = d.querySelector('#btry textarea.runbox');
+    check(/Run in Try it/.test(tr.nextElementSibling.textContent) && b1.value.length > 0 && !b1.value.includes('>>>') && !b1.value.includes('\n14\n'), 'a >>> transcript loads as its typed lines only');
+    check(d.querySelector('#btry input.echo').checked, 'and switches on prompt mode');
+    const shown = [...d.querySelectorAll('#bookcard pre')].find(x => x.textContent.startsWith('Hello, world!'));
+    check(shown && !/Run in Try it/.test(shown.nextElementSibling ? shown.nextElementSibling.textContent : ''), 'a sample run is not offered as code');
     w.eval('openBook("ch13",0)');
     check(![...d.querySelectorAll('#bookcard button')].some(b => /Run in Try it/.test(b.textContent)), 'desktop-only chapter 13 has none');
   }

@@ -9,6 +9,8 @@ n: 3,
 title: "Loops",
 src: "https://automatetheboringstuff.com/3e/chapter3.html",
 blurb: "while, for, break, continue, and range() — the statements that make a program repeat.",
+// Sample runs and terminal output, not code: these blocks get no Run button.
+noRun: [[1,3],[2,3],[5,11],[6,3]],
 sections: [
 { t: "The while statement",
   body: [

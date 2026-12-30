@@ -9,6 +9,8 @@ n: 10,
 title: "Reading and Writing Files",
 src: "https://automatetheboringstuff.com/3e/chapter10.html",
 blurb: "Paths with pathlib, the open-use-close workflow, and files that outlive the program.",
+// shelve does not import in this app's Python (no dbm module), so these get no Run button.
+noRun: [[6,3]],
 sections: [
 { t: "Files and filepaths",
   body: [

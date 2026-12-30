@@ -9,6 +9,8 @@ n: 5,
 title: "Debugging",
 src: "https://automatetheboringstuff.com/3e/chapter5.html",
 blurb: "Exceptions on purpose, assertions, log messages, and the debugger — finding bugs by evidence instead of staring.",
+// Sample runs and terminal output, not code: these blocks get no Run button.
+noRun: [[1,3]],
 sections: [
 { t: "Raising exceptions",
   body: [

@@ -9,6 +9,8 @@ n: 2,
 title: "if-else and Flow Control",
 src: "https://automatetheboringstuff.com/3e/chapter2.html",
 blurb: "Booleans, comparisons, and the if/elif/else chains that let a program decide.",
+// Sample runs and terminal output, not code: these blocks get no Run button.
+noRun: [[5,3],[5,5]],
 sections: [
 { t: "Boolean values",
   body: [

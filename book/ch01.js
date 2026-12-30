@@ -9,6 +9,8 @@ n: 1,
 title: "Python Basics",
 src: "https://automatetheboringstuff.com/3e/chapter1.html",
 blurb: "Expressions, data types, variables, and your first program.",
+// Sample runs and terminal output, not code: these blocks get no Run button.
+noRun: [[4,3]],
 sections: [
 { t: "Expressions and the interactive shell",
   body: [

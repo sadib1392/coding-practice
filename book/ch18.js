@@ -9,6 +9,9 @@ n: 18,
 title: "CSV, JSON, and XML Files",
 src: "https://automatetheboringstuff.com/3e/chapter18.html",
 blurb: "Three plaintext data formats — flat rows, typed values, nested tags — and the standard-library module that parses each one.",
+// Data files the chapter shows: name -> [section, block] holding the text.
+// "Run in Try it" creates them, and those blocks get no Run button.
+files: { "stock.csv":[0,1], "museum.xml":[7,1] },
 sections: [
 { t: "The CSV format",
   body: [
@@ -68,7 +71,7 @@ sections: [
   ["p","The result is an ordinary dict holding ordinary values — note the spelling shifts, true to True and null to None. json.dumps goes the other way, dict to text. Keys come back in insertion order, which for a parsed dict means the order they had in the text; when that order was someone else's choice and you need output that stays identical run after run — a test, a diff, this book's graded exercises — sort_keys=True imposes alphabetical order instead."],
   ["code",">>> json.dumps(hike)\n'{\"trail\": \"Ridge Loop\", \"distance_km\": 9.4, \"completed\": true, \"partner\": null}'\n>>> json.dumps(hike, sort_keys=True)\n'{\"completed\": true, \"distance_km\": 9.4, \"partner\": null, \"trail\": \"Ridge Loop\"}'"],
   ["p","JSON is stricter than Python's own notation, and the gap is exactly where hand-written JSON goes wrong: single quotes are not JSON, trailing commas are not JSON, comments are not JSON."],
-  ["code",">>> json.loads(\"{'trail': 'Ridge Loop'}\")\nJSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"],
+  ["code",">>> json.loads(\"{'trail': 'Ridge Loop'}\")\njson.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"],
   ["note","A Python dict's repr looks close enough to JSON to paste into a config file — single quotes and all — and that file then fails to parse, exactly as above. json.dumps exists to produce valid JSON; repr does not."]
 ]},
 { t: "JSON files: load and dump",
