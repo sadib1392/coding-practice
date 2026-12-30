@@ -197,6 +197,10 @@
   .seclist{margin:10px 0 0}
   .seclist summary{cursor:pointer;padding:14px 0;font-size:14px}
   .seclist button{display:block;width:100%;text-align:left;margin-top:6px}
+  .noteshead{font-size:15px;font-weight:500;margin:18px 0 0;line-height:1.35}
+  .seclist .noteitem{display:flex;flex-direction:column;gap:5px;padding:10px 12px;margin-top:8px;line-height:1.5}
+  .noteask{font-size:14px;color:var(--soft)}
+  .notetext{font-family:var(--serif);font-size:15.5px;white-space:pre-wrap;overflow-wrap:anywhere}
   .chnav{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px;padding-top:18px;border-top:1px solid var(--rule)}
   .chnav button{flex:1 1 140px}
   .qring{flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:2px solid var(--soft);
@@ -221,6 +225,9 @@
     padding:0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left))}
   .toast{background:var(--fill);color:var(--onFill);border-radius:999px;padding:9px 16px;font-size:13.5px;
     font-weight:500;box-shadow:0 3px 14px rgba(20,25,22,.26);max-width:100%}
+  .toast.act-t{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:0 6px 0 16px}
+  .toast.act-t button{background:none;border:0;color:inherit;font-size:13.5px;font-weight:600;text-decoration:underline;
+    text-underline-offset:3px;min-height:44px;min-width:56px;padding:0 10px}
   .toast.badge-t{background:var(--gold);color:var(--onAccent)} .toast.level-t{background:var(--teal);color:var(--onAccent)}
   #party{position:fixed;inset:0;z-index:80;background:var(--paper);display:flex;flex-direction:column;
     align-items:center;justify-content:center;text-align:center;
@@ -1362,7 +1369,8 @@ function chapterDone(chId){
   const r=chRead(chId), readN=Object.keys(r).filter(k=>r[k]).length;
   return readN>=ch.sections.length&&bookExDone(chId).length>=ch.exercises.length;
 }
-function toast(kind,text){ fx.push({kind,text}); if(fx.length>4) fx.shift(); }
+// act ({label, go}) adds a button to the toast, which then stays longer.
+function toast(kind,text,act){ fx.push({kind,text,act}); if(fx.length>4) fx.shift(); }
 
 /* Sound is synthesised — no audio files, nothing to download, works offline. */
 let actx=null;
@@ -2380,11 +2388,30 @@ function mergeRanges(rs){
     if(last&&r[0]<=last[1]) last[1]=Math.max(last[1],r[1]); else out.push([r[0],r[1]]); }
   return out;
 }
+// Redraw only the paragraph whose highlights changed. A full render() here
+// would close every revealed answer and empty the page's open state.
+function redrawHl(key){
+  document.querySelectorAll("[data-hl]").forEach(n=>{
+    if(n.getAttribute("data-hl")!==key) return;
+    const txt=n.textContent; n.textContent=""; hlSpans(key,txt).forEach(x=>n.append(x));
+  });
+}
 function removeHighlight(key,a,b){
   if(!S.highlights||!S.highlights[key]) return;
-  const arr=S.highlights[key].filter(r=>!(r[0]===a&&r[1]===b));
+  const gone=S.highlights[key].find(r=>r[0]===a&&r[1]===b);
+  if(!gone) return;
+  const arr=S.highlights[key].filter(r=>r!==gone);
   if(arr.length) S.highlights[key]=arr; else delete S.highlights[key];
-  persist(); render();
+  persist(); redrawHl(key);
+  // One tap removes it, so one tap brings it back.
+  toast("info","Highlight removed",{label:"Undo",go:()=>{
+    if(!S.highlights) S.highlights={};
+    const now=S.highlights[key]||[];
+    // Already covered by a newer highlight on the same words: nothing to add.
+    if(!now.some(r=>r[0]<gone[1]&&gone[0]<r[1])) S.highlights[key]=[...now,gone];
+    persist(); redrawHl(key);
+  }});
+  drawToasts();
 }
 let hlBtn=null;
 function ensureHlBtn(){
@@ -2441,7 +2468,7 @@ function applyHighlight(){
   S.highlights[key]=mergeRanges(arr).map(r=>[r[0],r[1],hostText.slice(r[0],r[1])]);
   persist();
   try{ s.sel.removeAllRanges(); }catch(e){}
-  hideHlBtn(); render();
+  hideHlBtn(); redrawHl(key);
 }
 let hlWired=false;
 function wireHighlighting(){
@@ -2621,10 +2648,16 @@ function drawToasts(){
   let host=$("#toasts");
   if(!host){ host=el("div",{id:"toasts",role:"status","aria-live":"polite"}); document.body.appendChild(host); }
   host.innerHTML="";
+  clearTimeout(drawToasts._t);
   if(!fx.length) return;
-  fx.forEach(t=>host.append(el("div",{class:"toast "+(t.kind==="badge"?"badge-t":t.kind==="level"?"level-t":"")},t.text)));
-  const mine=fx.slice();
-  setTimeout(()=>{ fx=fx.filter(t=>!mine.includes(t)); const h=$("#toasts"); if(h) h.innerHTML=""; },2600);
+  const now=Date.now();
+  fx.forEach(t=>{
+    if(!t.end) t.end=now+(t.act?6000:2600);
+    host.append(el("div",{class:"toast "+(t.kind==="badge"?"badge-t":t.kind==="level"?"level-t":"")+(t.act?" act-t":"")},t.text,
+      t.act?el("button",{onclick:()=>{ fx=fx.filter(x=>x!==t); t.act.go(); drawToasts(); }},t.act.label):null));
+  });
+  // Each toast leaves on its own time, so one with a button is not cut short.
+  drawToasts._t=setTimeout(()=>{ const n=Date.now()+50; fx=fx.filter(t=>t.end>n); drawToasts(); },Math.max(0,Math.min(...fx.map(t=>t.end))-now));
 }
 
 function drawParty(){
@@ -2997,6 +3030,7 @@ function renderBook(app){
   sc.append(el("span",{class:"lab",style:"margin-bottom:8px"},"Search"),q,res);
   if(bookQuery) drawSearch(res,bookQuery);
   app.append(sc);
+  const notes=notesCard(ORDER,chs); if(notes) app.append(notes);
 
   // The path. Chapters stay unlocked (the owner asked for that) — progression is
   // shown rather than enforced, and the next unfinished chapter pulses.
@@ -3131,12 +3165,16 @@ function renderChapter(app,chId,ch){
         const v=quizState(chId,qi);
         gotB.style.color=v===true?"var(--teal)":""; gotB.style.borderColor=v===true?"var(--teal)":"";
         missB.style.color=v===false?"var(--sig)":""; missB.style.borderColor=v===false?"var(--sig)":"";
+        // The choice shows as a tick and a pressed state too, not only colour.
+        gotB.textContent=(v===true?"✓ ":"")+"I had it"; missB.textContent=(v===false?"✓ ":"")+"Missed it";
+        gotB.setAttribute("aria-pressed",v===true?"true":"false"); missB.setAttribute("aria-pressed",v===false?"true":"false");
+        gotB.classList.toggle("picked",v===true); missB.classList.toggle("picked",v===false);
         paintScore();
       };
       gotB.addEventListener("click",()=>{markQuiz(chId,qi,true);paintMarks();});
       missB.addEventListener("click",()=>{markQuiz(chId,qi,false);paintMarks();});
       const mrow=el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap"},
-        el("span",{class:"lab",style:"display:inline"},"Did you have it?"),gotB,missB);
+        el("span",{class:"lab",style:"width:100%"},"Did you have it?"),gotB,missB);
       ans.append(mrow);
       // A missed question names the section that answers it and jumps there.
       const sTitle=(typeof item.sec==="number"&&ch.sections[item.sec])?ch.sections[item.sec].t:null;
@@ -3239,12 +3277,60 @@ function drawSearch(box,query){
   hits.forEach(h=>{
     const bookName=h.lang==="r"?"R for Data Science":"Automate the Boring Stuff";
     box.append(el("button",{class:"ghost",style:"display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px",onclick:()=>{
-      openBook(h.chId,h.qi!=null?undefined:h.si);
-      if(h.qi!=null) setTimeout(()=>{ const n=$("#bq"+h.qi); if(n&&n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"}); },120);
+      if(h.qi!=null) openQuestion(h.chId,h.qi); else openBook(h.chId,h.si);
     }},
       el("div",{class:"meta"},`${bookName} · Chapter ${h.ch.n} · ${h.where}`),
       el("div",{style:"font-size:14px;margin-top:4px;line-height:1.45"},...snippet(h.text,needle))));
   });
+}
+// Everything you marked or wrote in this book: highlighted passages and your
+// answers to the questions, by chapter. Read from what is already stored.
+function bookNotes(order,chs){
+  const out=[], hl=S.highlights||{}, ans=(S.book&&S.book.ans)||{};
+  order.forEach(id=>{
+    const ch=chs[id]; if(!ch) return;
+    const items=[], marks=[];
+    for(const key of Object.keys(hl)){
+      const m=key.match(/^book\|([^|]+)\|(?:s(\d+)\|b(\d+)|q(\d+))$/); if(!m||m[1]!==id) continue;
+      const q=m[4]!=null?+m[4]:null, si=q==null?+m[2]:null, bi=q==null?+m[3]:0;
+      const src=q!=null?(ch.questions[q]||{}).q:((ch.sections[si]||{body:[]}).body[bi]||[])[1];
+      hl[key].forEach(r=>{ const text=typeof r[2]==="string"&&r[2]?r[2]:String(src||"").slice(r[0],r[1]);
+        if(text.trim()) marks.push({kind:"hl",si,q,pos:[q==null?si:1e6+q,bi,r[0]],text}); });
+    }
+    marks.sort((a,b)=>a.pos[0]-b.pos[0]||a.pos[1]-b.pos[1]||a.pos[2]-b.pos[2]);
+    items.push(...marks);
+    ch.questions.forEach((it,qi)=>{ const t=String((ans[id]||{})[qi]||"").trim(); if(t) items.push({kind:"ans",q:qi,text:t,ask:it.q}); });
+    if(items.length) out.push({id,ch,items});
+  });
+  return out;
+}
+function openQuestion(chId,qi){
+  openBook(chId);
+  setTimeout(()=>{ const n=$("#bq"+qi); if(n&&n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"}); },120);
+}
+let notesOpen=false;
+function notesCard(order,chs){
+  const groups=bookNotes(order,chs); if(!groups.length) return null;
+  const all=groups.flatMap(g=>g.items), nh=all.filter(i=>i.kind==="hl").length, na=all.length-nh;
+  const counts=[nh?plural(nh,"highlight"):"",na?plural(na,"written answer"):""].filter(Boolean).join(" · ");
+  const list=el("div",{});
+  const draw=()=>{
+    if(list.firstChild) return;
+    groups.forEach(g=>{
+      list.append(el("h3",{class:"noteshead"},`Chapter ${g.ch.n}: ${g.ch.title}`));
+      g.items.forEach(it=>{
+        const where=it.q!=null?`Question ${it.q+1}`:(g.ch.sections[it.si]||{}).t||"";
+        list.append(el("button",{class:"ghost noteitem",onclick:()=>it.q!=null?openQuestion(g.id,it.q):openBook(g.id,it.si)},
+          el("span",{class:"meta"},(it.kind==="hl"?"Highlight · ":"Your answer · ")+where),
+          it.ask?el("span",{class:"noteask"},it.ask):null,
+          it.kind==="hl"?el("span",{class:"notetext"},el("mark",{},it.text)):el("span",{class:"notetext"},it.text)));
+      });
+    });
+  };
+  const d=el("details",{class:"seclist",id:"booknotes",style:"margin:0"},el("summary",{},`Your notes · ${counts}`),list);
+  if(notesOpen){ d.open=true; draw(); }
+  d.addEventListener("toggle",()=>{ notesOpen=d.open; if(d.open) draw(); });
+  return el("div",{class:"card",style:"padding-top:6px;padding-bottom:6px"},d);
 }
 function missedQuestions(){
   const out=[], quiz=(S.book&&S.book.quiz)||{};
@@ -3302,13 +3388,16 @@ function renderLedger(app,solid,shaky){
     const rv=el("div",{class:"card"});
     rv.append(el("div",{class:"row"},el("span",{class:"lab"},"Questions to revisit"),
       el("span",{class:"meta"},`${missed.length} marked missed`)));
-    missed.slice(0,8).forEach(m=>{
+    const addRow=(m)=>{
       const row=el("div",{class:"quest",style:"flex-direction:column;align-items:stretch;gap:6px"});
       row.append(el("div",{class:"meta"},`${m.book} · Chapter ${m.ch.n} · Question ${m.qi+1}`),
-        el("div",{class:"note",style:"color:var(--ink);font-size:15px"},m.q.length>140?m.q.slice(0,137)+"…":m.q));
+        el("div",{class:"note",style:"color:var(--ink);font-size:15px"},m.q));
       const go=()=>{ openBook(m.chId,m.sec!=null?m.sec:undefined); setTimeout(()=>showBackTo(m.qi),80); };
       // Re-ask it here: answer in your head, reveal, and mark it again.
-      const ans=el("div",{style:"display:none"},el("span",{class:"lab"},"Book answer"),el("p",{class:"why"},m.a||""));
+      const mine=String((((S.book&&S.book.ans)||{})[m.chId]||{})[m.qi]||"").trim();
+      const ans=el("div",{style:"display:none"},
+        mine?el("span",{class:"lab"},"Your answer"):null, mine?el("p",{class:"why",style:"white-space:pre-wrap;margin-bottom:12px"},mine):null,
+        el("span",{class:"lab"},"Book answer"),el("p",{class:"why"},m.a||""));
       const rev=el("button",{class:"ghost","aria-expanded":"false"},"Reveal answer");
       rev.addEventListener("click",()=>{ const open=ans.style.display==="none"; ans.style.display=open?"block":"none"; rev.textContent=open?"Hide answer":"Reveal answer"; rev.setAttribute("aria-expanded",open?"true":"false"); });
       const got=el("button",{class:"ghost"},"I have it now");
@@ -3318,9 +3407,16 @@ function renderLedger(app,solid,shaky){
       ans.append(got);
       row.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},rev,
         el("button",{class:"ghost",onclick:go},m.sec!=null?`Reread "${m.ch.sections[m.sec].t}"`:"Open the chapter")),ans);
-      rv.append(row);
-    });
-    if(missed.length>8) rv.append(el("p",{class:"meta",style:"margin-top:8px"},`and ${missed.length-8} more, in book order`));
+      return row;
+    };
+    missed.slice(0,8).forEach(m=>rv.append(addRow(m)));
+    if(missed.length>8){
+      const more=el("button",{class:"ghost",style:"margin-top:10px"},`Show all ${missed.length}`);
+      more.addEventListener("click",()=>{ const rows=missed.slice(8).map(addRow); more.replaceWith(...rows);
+        // The button is gone, so focus moves to the first row it added.
+        rows[0].setAttribute("tabindex","-1"); try{ rows[0].focus({preventScroll:true}); }catch(e){} });
+      rv.append(more);
+    }
     app.append(rv);
   }
 

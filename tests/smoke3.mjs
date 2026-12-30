@@ -102,7 +102,7 @@ setTimeout(async () => {
   check(!!(stA.book.ans && stA.book.ans.ch01 && stA.book.ans.ch01['1'] && stA.book.ans.ch01['1'].includes('one value')), 'written answer persisted on change');
 
   // --- self-check marks (question 0 is revealed above) ---
-  const hadIt = [...d.querySelectorAll('#bookcard button')].find(b => b.textContent === 'I had it');
+  const hadIt = [...d.querySelectorAll('#bookcard button')].find(b => b.textContent.includes('I had it'));
   check(!!hadIt, 'self-check buttons appear with the revealed answer');
   hadIt.click();
   const stQ = JSON.parse(w.localStorage.getItem(KEY));
@@ -177,7 +177,7 @@ setTimeout(async () => {
   [...q2.querySelectorAll('button')].find(b => b.textContent === 'Missed it').click();
   const c01 = w.BOOK.chapters.ch01, secT = c01.sections[c01.questions[2].sec].t;
   check(look.style.display === 'block' && look.textContent.includes(`Chapter 1, "${secT}"`), 'Missed it names the chapter and the exact section');
-  [...q2.querySelectorAll('button')].find(b => b.textContent === 'I had it').click();
+  [...q2.querySelectorAll('button')].find(b => b.textContent.includes('I had it')).click();
   check(look.style.display === 'none', 'I had it hides the pointer again');
   [...q2.querySelectorAll('button')].find(b => b.textContent === 'Missed it').click();
   [...look.querySelectorAll('button')].find(b => b.textContent.startsWith('Reread')).click();
@@ -229,7 +229,7 @@ setTimeout(async () => {
   check(list2.includes('Read ✓'), 'read state restored after reload');
   const qans2 = [...d2.querySelectorAll('#bookcard textarea.qans')];
   check(qans2.length === 10 && qans2[1].value.includes('one value'), 'written answer restored after reload');
-  const gotB2 = [...d2.querySelectorAll('#bookcard button')].filter(b => b.textContent === 'I had it');
+  const gotB2 = [...d2.querySelectorAll('#bookcard button')].filter(b => b.textContent.includes('I had it'));
   check(gotB2.some(b => b.style.color.includes('--teal')), 'self-mark state restored after reload');
 
   // --- playground: present on practice view, and actually runs JS ---
@@ -340,6 +340,66 @@ setTimeout(async () => {
     check(d.querySelector('#btry textarea.runbox').value === firstPre, 'the button loads that block into Try it');
     w.eval('openBook("ch13",0)');
     check(![...d.querySelectorAll('#bookcard button')].some(b => /Run in Try it/.test(b.textContent)), 'desktop-only chapter 13 has none');
+  }
+
+  // --- actions inside a chapter leave the rest of the page as it was ---
+  // Each of these once redrew the whole chapter, which closed revealed
+  // answers and emptied boxes. Check after every step.
+  {
+    const dk = makeDom(null); await wait(80);
+    const w = dk.window, d = w.document;
+    w.eval('openBook("ch03",0)'); await wait(80);
+    const card = d.querySelector('#bookcard');
+    const btnIn = (host, t) => [...host.querySelectorAll('button')].find(b => b.textContent.includes(t));
+    btnIn(d.querySelector('#bq2'), 'Reveal answer').click();
+    const tryBox = d.querySelector('#btry textarea.runbox'); tryBox.value = 'print("scratch")'; tryBox.dispatchEvent(new w.Event('input'));
+    const ansBox = d.querySelector('#bq4 .qans'); ansBox.value = 'half an answer'; ansBox.dispatchEvent(new w.Event('input'));
+    const intact = (step) => check(d.querySelector('#bookcard') === card && !!btnIn(d.querySelector('#bq2'), 'Hide answer')
+      && d.querySelector('#btry textarea.runbox').value === 'print("scratch")' && d.querySelector('#bq4 .qans').value === 'half an answer',
+      step + ' leaves the revealed answer and typed text alone');
+    const para = d.querySelector('#bsec0 p[data-hl]'), key = para.getAttribute('data-hl'), before = para.textContent;
+    const pick = () => { const r = d.createRange(); r.setStart(para.firstChild, 3); r.setEnd(para.firstChild, 20); const sel = w.getSelection(); sel.removeAllRanges(); sel.addRange(r); };
+    pick(); w.eval('applyHighlight()');
+    check(!!para.querySelector('mark.hl') && para.textContent === before, 'a highlight is drawn in its own paragraph');
+    intact('highlighting');
+    const kept = w.eval('JSON.stringify(S.highlights)');
+    para.querySelector('mark.hl').click();
+    check(!para.querySelector('mark.hl') && !w.eval('S.highlights["' + key + '"]'), 'a tap removes the highlight');
+    intact('removing a highlight');
+    const undo = btnIn(d.querySelector('#toasts'), 'Undo');
+    check(!!undo, 'removing a highlight offers Undo');
+    undo.click();
+    check(!!para.querySelector('mark.hl') && w.eval('JSON.stringify(S.highlights)') === kept, 'Undo puts the same highlight back');
+    check(!btnIn(d.querySelector('#toasts'), 'Undo'), 'the Undo toast goes once used');
+    intact('Undo');
+    d.querySelector('#bread0').click(); intact('marking a section read');
+    const got = btnIn(d.querySelector('#bq2'), 'I had it'), miss = btnIn(d.querySelector('#bq2'), 'Missed it');
+    check(got.getAttribute('aria-pressed') === 'false' && miss.getAttribute('aria-pressed') === 'false', 'self-marks start unpressed');
+    miss.click(); intact('self-marking');
+    check(miss.textContent === '✓ Missed it' && miss.getAttribute('aria-pressed') === 'true' && got.getAttribute('aria-pressed') === 'false', 'the chosen self-mark has a tick and a pressed state');
+    got.click();
+    check(got.textContent === '✓ I had it' && miss.textContent === 'Missed it' && miss.getAttribute('aria-pressed') === 'false', 'changing the self-mark moves the tick');
+    // your notes list
+    w.eval('saveAns("ch05",1,"because it stops there"); view="book"; bookCh=null; render();');
+    const notes = d.querySelector('#booknotes');
+    check(!!notes && /1 highlight · \d written answers?/.test(notes.textContent), 'the book page counts highlights and answers');
+    w.eval('var nd=document.querySelector("#booknotes"); nd.open=true; nd.dispatchEvent(new Event("toggle"))');
+    const rows = [...d.querySelectorAll('#booknotes .noteitem')];
+    check(rows.some(r => r.textContent.includes(before.slice(3, 20))) && rows.some(r => r.textContent.includes('because it stops there')), 'notes list shows the passage and the answer');
+    rows.find(r => r.textContent.includes('because it stops there')).click();
+    check(w.eval('bookCh') === 'ch05', 'a note opens its chapter');
+    w.eval('S.lang="r"; view="book"; bookCh=null; render();');
+    check(!d.querySelector('#booknotes'), 'a book with no notes shows no notes card');
+    // the ledger list: whole question, your answer, and all of them
+    w.eval('S.lang="python"; for(let i=0;i<10;i++) markQuiz("ch03",i,false); saveAns("ch03",0,"my first try"); view="ledger"; render();');
+    const rv = [...d.querySelectorAll('.card')].find(c => /Questions to revisit/.test(c.textContent));
+    const q0 = w.eval('chapterById("ch03").questions[0].q');
+    check(rv.textContent.includes(q0) && !rv.textContent.includes(q0 + '…'), 'the whole question shows');
+    check(/Your answer/.test(rv.textContent) && rv.textContent.includes('my first try'), 'your earlier answer sits with the book answer');
+    const nRows = () => rv.querySelectorAll('.quest').length;
+    check(nRows() === 8, 'eight show at first');
+    btnIn(rv, 'Show all 10').click();
+    check(nRows() === 10 && !btnIn(rv, 'Show all'), '"Show all" adds the rest');
   }
 
 
