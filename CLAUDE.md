@@ -442,8 +442,8 @@ node tests/smoke4.mjs   # game + theme: XP, hearts, quests, badges, levels, cele
 node tests/contrast_check.mjs     # WCAG AA for both palettes (parses the CSS variables)
 node tests/shape_check.mjs        # data contract for all book/ch*.js (counts, concepts, register)
 for n in $(seq 1 29); do [ -f "tests/rch${n}_verify.mjs" ] && (node "tests/rch${n}_verify.mjs" >/dev/null || echo "r$n FAIL"); done
-python3 tests/practice_verify.py  # re-verify lesson practice outputs (prints for eyeballing)
-python3 tests/ch1_verify.py       # chapter 1 outputs (print-style, the original pattern)
+python3 tests/practice_verify.py  # Python lesson problems: runs the code in index.html, compares its answers
+python3 tests/ch1_verify.py       # chapter 1: every example read from book/ch01.js and run
 for n in $(seq 2 24); do python3 "tests/ch${n}_verify.py" > /dev/null || echo "ch$n FAIL"; done
 ```
 
