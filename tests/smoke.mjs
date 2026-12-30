@@ -94,6 +94,17 @@ setTimeout(async () => {
 
     // 7. first-difference note: changed, missing and extra lines; none on a whitespace-only gap
     const fd = (a, b) => { const n = w.firstDiff(a, b); return n ? n.textContent : null; };
+    // How it differs, in words. Each pair is a mistake beginners make.
+    const why = (a, b, l = 'python') => w.diffReason(a, b, l) || '';
+    for (const [got, want, re, lang] of [
+      ['', '3', /Nothing was printed.*print\(\)/], ['', '3', /console\.log/, 'javascript'], ['', '[1] 3', /<- is silent/, 'r'],
+      ['hello', 'Hello', /capital/], ['a b', 'a  b', /spacing is not/], ['1 2 3', '1\n2\n3', /line breaks are not: 1 line where 3 are/],
+      ['5\nNone', '5', /extra None/], ['undefined', '5', /^$/, 'javascript'], ['debug\n1\n2', '1\n2', /with 1 extra/],
+      ['1\n2', '1\n2\n3', /first 2 lines are right, then the output stops 1 short/], ['2\n1', '1\n2', /lines? is right, but they come/],
+      ["{'a': 1}", "{a: 1}", /quotes, brackets/], ["['ana', 'bo']", "['bo', 'ana']", /in a different order/],
+      ['3.0', '3', /written differently/], ['3.14159', '3.14', /rounded/], ['total 9', 'total 10', /off by one: 9 where 10/],
+      ['7', '42', /^$/], ['cat', 'dog', /^$/], ['-5', '5', /^$/], ['35', '3.5', /^$/],
+    ]) check(re.test(why(got, want, lang)), `diffReason ${JSON.stringify(got)} vs ${JSON.stringify(want)}: ${why(got, want, lang) || 'no reason claimed'}`);
     check(fd('a\nb\nc', 'a\nB\nc') === 'First difference is line 2. You printed b where the expected line is B', 'firstDiff names a changed line');
     check((fd('a', 'a\nb') || '').startsWith('Line 2 is missing'), 'firstDiff names a missing line');
     check((fd('a\nb', 'a') || '').startsWith('Line 2 is extra'), 'firstDiff names an extra line');

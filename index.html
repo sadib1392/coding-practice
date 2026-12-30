@@ -249,11 +249,13 @@
   .wk i{display:block;width:100%;background:var(--teal);border-radius:3px 3px 0 0;min-height:2px}
   .wk span{font-size:10px;color:var(--soft)}
   /* ---- toasts + celebration ---- */
-  #toasts{position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top));z-index:70;
+  /* At the bottom, clear of the result a run scrolls to and the chapter bar. */
+  #toasts{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));z-index:70;
     display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;
     padding:0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left))}
   .toast{background:var(--fill);color:var(--onFill);border-radius:999px;padding:9px 16px;font-size:13.5px;
     font-weight:500;box-shadow:0 3px 14px rgba(20,25,22,.26);max-width:100%}
+  #toasts.up{bottom:calc(76px + env(safe-area-inset-bottom))}
   .toast.act-t{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:0 6px 0 16px}
   .toast.act-t button{background:none;border:0;color:inherit;font-size:13.5px;font-weight:600;text-decoration:underline;
     text-underline-offset:3px;min-height:44px;min-width:56px;padding:0 10px}
@@ -2372,7 +2374,7 @@ function gradeIt(lang,code,ex,t){
     else if(t.o!=null){
       const hit=sameOutput(ex.output,t.o), spacing=!hit&&norm(ex.output)===norm(t.o);
       correctness=hit?5:spacing?3:2;
-      note=hit?"Output matches exactly.":spacing?"Right text, but the spacing or line breaks differ from the expected output. See the first difference above.":`Ran clean, but printed "${(ex.output||"nothing").trim()}" instead of "${t.o}".`;
+      note=hit?"Output matches exactly.":spacing?"Right text, but the spacing or line breaks differ from the expected output. See the first difference above.":"It ran, but the output is not the expected one.";
     } else { correctness=4; note="Ran cleanly. No exact-output check for this one."; }
   }
   const sub=(k,good)=>pick(k)?3:good;
@@ -2824,7 +2826,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v66";
+const APP_VERSION="shell-v67";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3307,7 +3309,7 @@ function renderStats(app){
 function drawToasts(){
   let host=$("#toasts");
   if(!host){ host=el("div",{id:"toasts",role:"status","aria-live":"polite"}); document.body.appendChild(host); }
-  host.innerHTML="";
+  host.innerHTML=""; host.className=$("#backq")?"up":"";
   clearTimeout(drawToasts._t);
   if(!fx.length) return;
   const now=Date.now();
@@ -3494,6 +3496,7 @@ function renderMmdRun(app){
     el("span",{style:"flex:1"},el("span",{class:"sr"},ok?"Met: ":"Not met: "),t))));
   // The learner's own source, drawn by Mermaid: same trust model as runJS.
   if(exec.svg){ const d=el("div",{class:"mmdout",style:"margin-top:12px"}); d.innerHTML=exec.svg; c.append(d); }
+  if(!pass) c.append(backToCode());
   app.append(c);
 }
 function renderRun(app){
@@ -3504,10 +3507,11 @@ function renderRun(app){
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Execution"),
     el("span",{class:cls,style:"font-size:13px;font-weight:500;letter-spacing:.06em"},
       !exec.ok?"ERROR":task.o==null?"RAN":pass?"PASS":"MISMATCH")));
+  let at=null;
   if(!exec.ok){
     // Lead with where it broke: the line number and the line itself, then the
     // error, with a button that selects that line in the editor.
-    const at=errorLine(exec.error,exec.code)||lineAt(exec.line,exec.code);
+    at=errorLine(exec.error,exec.code)||lineAt(exec.line,exec.code);
     if(at){
       c.append(el("p",{class:"note diffnote"},`Line ${at.n} of your code raised it: `,el("code",{},at.src)));
       c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>selectLine(at.n)},`Show line ${at.n} in the editor`));
@@ -3524,9 +3528,14 @@ function renderRun(app){
     c.append(el("span",{class:"lab",style:"margin-top:10px"},S.lang==="python"&&!exec.stopped?"Traceback":"Error"),el("pre",{class:"sig"},exec.detail||exec.error));
   }
   if(exec.warnings) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Python warned (not graded)"),el("pre",{class:"gold"},exec.warnings));
+  const reason=exec.ok&&task.o!=null&&!pass?diffReason(exec.output,task.o,S.lang):null;
+  if(reason) c.append(el("p",{class:"note diffnote",style:"margin-top:10px"},reason));
   c.append(el("span",{class:"lab",style:"margin-top:10px"},"Your output"),el("pre",{class:"runout"},exec.output||"(nothing printed)"));
   if(task.o!=null&&!pass) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Expected"),el("pre",{class:"teal"},task.o));
-  if(exec.ok&&task.o!=null&&!pass){ const d=firstDiff(exec.output,task.o); if(d) c.append(d); }
+  // One line against one line is its own diff: both are on screen already.
+  const single=reason&&!/\n/.test(lines4grade(exec.output)+lines4grade(task.o));
+  if(exec.ok&&task.o!=null&&!pass&&!single){ const d=firstDiff(exec.output,task.o); if(d) c.append(d); }
+  if(!pass&&!at&&task.o!=null) c.append(backToCode());
   app.append(c);
 }
 
@@ -3606,6 +3615,12 @@ function errorLine(err,code){
   if(!ms.length||code==null) return null;
   return lineAt(+ms[ms.length-1][1],code);
 }
+// The way back up to the editor after a run that did not pass.
+function backToCode(){
+  return el("button",{class:"ghost",style:"margin-top:14px",onclick:()=>{ const ta=$("#code"); if(!ta) return;
+    if(ta.scrollIntoView) ta.scrollIntoView({behavior:scrollMode(),block:"center"});
+    try{ ta.focus({preventScroll:true}); }catch(e){} }},"Back to your code");
+}
 function selectLine(n){
   const ta=$("#code"); if(!ta) return;
   const lines=ta.value.split("\n"); if(n>lines.length) return;
@@ -3618,6 +3633,35 @@ const plural=(n,word)=>`${n} ${word}${n===1?"":"s"}`;
 function scrollMode(){
   try{ return window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"; }
   catch(e){ return "smooth"; }
+}
+// How a wrong output differs from the expected one, when it differs in a way
+// that has a name. Compares the two texts only, so it never says what to
+// write. Null when nothing fits; firstDiff still points at the line.
+function diffReason(got,want,lang){
+  const g=lines4grade(got), w=lines4grade(want), a=g.split("\n"), b=w.split("\n");
+  if(!g) return lang==="r"?"Nothing was printed. An assignment with <- is silent: put the name on a line of its own to show it."
+    :`Nothing was printed. A result only shows when the code passes it to ${lang==="python"?"print()":"console.log()"}.`;
+  if(g.toLowerCase()===w.toLowerCase()) return "Only the capital letters differ.";
+  if(norm(g)===norm(w)) return a.length!==b.length?`The text is right, but the line breaks are not: ${a.length} line${a.length>1?"s":""} where ${b.length} ${b.length>1?"are":"is"} expected.`
+    :"The text is right, but the spacing is not.";
+  const empty=lang==="python"?"None":lang==="javascript"?"undefined":"NULL";
+  if(!b.includes(empty)&&a.includes(empty)&&a.filter(l=>l!==empty).join("\n")===w)
+    return `The extra ${empty} comes from printing the result of something that returns nothing.`;
+  const at=a.length>b.length?a.findIndex((_,i)=>b.every((l,j)=>a[i+j]===l)):-1;
+  if(at>=0){ const n=a.length-b.length; return `The expected line${b.length>1?"s are":" is"} there, with ${n} extra. Look for a print that should not run, or runs too often.`; }
+  if(a.length<b.length&&a.every((l,i)=>l===b[i])) return `The first ${a.length>1?a.length+" lines are":"line is"} right, then the output stops ${b.length-a.length} short.`;
+  const sorted=x=>x.slice().sort().join("\n"), bare=t=>t.replace(/['"`[\](){},:;\s]/g,"");
+  if(b.length>1&&sorted(a)===sorted(b)) return "Every line is right, but they come in a different order.";
+  if(bare(g)===bare(w)) return "The words and numbers are right. What surrounds them is not: check the quotes, brackets, commas and colons.";
+  const toks=t=>t.match(/-?\d+(?:\.\d+)?|[^\s'"`[\](){},:;]+/g)||[], x=toks(g), y=toks(w);
+  if(y.length>1&&sorted(x)===sorted(y)) return "Every value is there, but in a different order.";
+  const off=x.length===y.length?x.map((t,i)=>[t,y[i]]).filter(([p,q])=>p!==q):[], nums=off.map(([p,q])=>[parseFloat(p),parseFloat(q)]);
+  if(off.length&&off.every(([p,q])=>/^-?[\d.]+$/.test(p)&&/^-?[\d.]+$/.test(q))){
+    if(nums.every(([p,q])=>p===q)) return "The value is right but written differently, such as 3.0 for 3. Check the type, or the number of decimals.";
+    if(nums.every(([p,q])=>Math.abs(p-q)<=Math.abs(q)*.005&&(p%1||q%1))) return "The numbers agree up to the last decimals. Check how the result is rounded.";
+    if(off.length===1&&nums.every(([p,q])=>Math.abs(p-q)===1&&!(p%1)&&!(q%1))) return `One number is off by one: ${off[0][0]} where ${off[0][1]} is expected. Check where a range, a slice or a count starts and ends.`;
+  }
+  return null;
 }
 // Names the first line where the output and the expected text part ways,
 // compared the way the grader does: trailing spaces and end blank lines ignored.

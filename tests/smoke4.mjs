@@ -319,6 +319,8 @@ setTimeout(async () => {
     check(/Unknown column/.test(run) && /Column zz doesn't exist/.test(run), 'an R error shows its full message and a plain sentence');
     check(d.activeElement.id === 'runcard', 'after a crash the page moves to what broke, not to the grade');
     check(!/readability|efficiency/i.test(g) && /Column zz/.test(g), 'code that crashed gets no style marks');
+    const bk = [...d.querySelectorAll('#runcard button')].find(b => b.textContent === 'Back to your code');
+    bk.click(); check(d.activeElement.id === 'code', 'a run with no line to point at offers the way back to the editor');
     const play = d.querySelector('#playground'), box = play.querySelector('textarea');
     box.value = 'select(mtcars, zz)'; [...play.querySelectorAll('button')].find(b => b.textContent === 'Run code').click(); await wait(60);
     const out = play.querySelector('.runout').textContent;
