@@ -1515,9 +1515,15 @@ const sameOutput=(a,b)=>lines4grade(a)===lines4grade(b);
 const online=()=>navigator.onLine;
 
 /* ============ session state ============ */
-let task=null, lesson=null, hintTier=0, secs=0, loggedSecs=0, passedCode=null, failRuns=0, showSol=false, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
+let task=null, lesson=null, hintTier=0, secs=0, loggedSecs=0, passedCode=null, failedCode=null, failRuns=0, showSol=false, timer=null, running=false, exec=null, grade=null, banner=null, view="practice", busy=null, bookCh=null;
 
 function flash(msg){ banner=msg; render(); }
+// A notice is no use off screen: bring it into view, and focus it so it is read out.
+function revealNotice(){
+  setTimeout(()=>{ const n=$("#notice"); if(!n) return;
+    if(n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"center"});
+    n.setAttribute("tabindex","-1"); try{ n.focus({preventScroll:true}); }catch(e){} },60);
+}
 // The clock adds real elapsed time (Date.now), not one second per tick, so
 // throttled timers do not lose time; it stops while the page is hidden
 // (phone locked or app in the background), so that time is not counted.
@@ -2490,20 +2496,20 @@ function newTask(concept){
 async function submit(){
   if(busy) return;
   try{ await submitRun(); }
-  catch(e){ busy=null; banner="Grading stopped on an app error: "+(e&&e.message||e)+". Nothing was recorded."; render(); }
+  catch(e){ busy=null; banner="Grading stopped on an app error: "+(e&&e.message||e)+". Nothing was recorded."; render(); revealNotice(); }
 }
 async function submitRun(){
   const ta=$("#code"); const code=ta?ta.value:"";
   if(!code.trim()||!task) return;
   if(task._lang&&task._lang!==S.lang) return;
   const held=task;
+  saveDraft(code);
   ensureGame();
   // Hearts gate graded attempts only. Reading and lessons are never blocked.
   if(heartsLeft()<=0){
     banner=`Out of hearts. One comes back in ${heartETA()}. Keep reading in the meantime, or switch hearts off in the ledger.`;
-    sfx("wrong"); render(); return;
+    sfx("wrong"); render(); revealNotice(); return;
   }
-  saveDraft(code);
   stopTimer(); busy="Running your code…"; banner=null; render();
   const kind=LANGS[S.lang].runs;
   exec=null;
@@ -2536,7 +2542,7 @@ async function submitRun(){
     const pkg=(String(exec.output).match(/library\/([A-Za-z0-9.]+)\/libs/)||[])[1];
     resetR();
     banner=`R could not load ${pkg?"the "+pkg+" package":"a package"} this code needs. That is a fault in the WebR runtime, not in your code: nothing was graded and no heart was lost. R restarts on your next run; if it keeps happening, this exercise cannot run in the app for now.`;
-    exec=null; grade=null; busy=null; render(); return;
+    exec=null; grade=null; busy=null; render(); revealNotice(); return;
   }
   if(task!==held){ exec=null; grade=null; busy=null; render(); return; }
   if(exec) exec.code=code;
@@ -2549,9 +2555,13 @@ async function submitRun(){
   }else if(passedCode&&passedCode.k===k&&passedCode.code===code){
     // The same code that already passed: show the result again, pay nothing.
     banner="Same code as your last pass, so no new XP. Change it, or move on to the next exercise.";
+  }else if(failedCode&&failedCode.k===k&&failedCode.code===code&&!grade.mastered){
+    // A second tap on code that already missed is not a second mistake.
+    banner="Same code as your last try, so it was not logged and cost nothing. Change something, then run it again.";
   }else{
     logSession(grade);
     passedCode=grade.mastered&&grade.scores.correctness>=4?{k,code}:null;
+    failedCode=passedCode?null:{k,code};
     if(exec&&!passedCode) failRuns++;
     // Keep the last passing code per exercise, to look back at later.
     if(passedCode){ if(!S.solutions) S.solutions={}; S.solutions[k]=code; persist(); }
@@ -2559,7 +2569,7 @@ async function submitRun(){
   busy=null; render();
   // A pass goes to the grade and the next step. Anything else goes to the run,
   // which says what broke or where the output first differs.
-  setTimeout(()=>{const n=(exec&&!grade.mastered&&$("#runcard"))||$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
+  setTimeout(()=>{const n=$("#notice")||(exec&&!grade.mastered&&$("#runcard"))||$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
     // Screen readers: move focus to the result so it is read out.
     if(n&&n.focus){ n.setAttribute("tabindex","-1"); try{ n.focus({preventScroll:true}); }catch(e){} }},60);
 }
@@ -2656,7 +2666,7 @@ async function drainQueue(){
   }
   S.queue=still; persist();
   if(graded) toast("info",`${graded} queued answer${graded>1?"s":""} graded: ${passed} passed`);
-  busy=null; banner=still.length?`${still.length} still pending: the runtime is still unreachable.`:"Queue cleared. Results are in the ledger.";
+  busy=null; banner=still.length?`${still.length} still pending: the runtime is still unreachable.`:"Queue cleared. Results are in the ledger."; revealNotice();
   render();
 }
 /* ============ book actions ============ */
@@ -2811,7 +2821,7 @@ function importData(file){
     let d=null;
     try{ d=JSON.parse(String(r.result)); }catch(e){}
     const looks=d&&typeof d==="object"&&!Array.isArray(d)&&Array.isArray(d.sessions)&&d.streak&&typeof d.streak==="object";
-    if(!looks){ banner="That file is not a Practice Log export. Nothing changed."; render(); return; }
+    if(!looks){ banner="That file is not a Practice Log export. Nothing changed."; render(); revealNotice(); return; }
     const xp=(d.game&&d.game.xp)||0;
     const msg=`Replace this device's progress with the file? It holds ${d.sessions.length} session${d.sessions.length===1?"":"s"} and ${xp} XP. Your current progress (${S.sessions.length} sessions, ${S.game.xp} XP) will be overwritten.`;
     let ok=false; try{ ok=window.confirm?window.confirm(msg):false; }catch(e){ ok=false; }
@@ -2819,9 +2829,9 @@ function importData(file){
     for(const k in blank) if(d[k]===undefined) d[k]=clone(blank[k]);
     S=d; ensureGame(); ensureBook(); persist(); applyTheme(); applyTextSize();
     task=null; exec=null; grade=null; lesson=null;
-    banner=`Progress restored: ${S.sessions.length} sessions, ${S.game.xp} XP.`; render();
+    banner=`Progress restored: ${S.sessions.length} sessions, ${S.game.xp} XP.`; render(); revealNotice();
   };
-  r.onerror=()=>{ banner="The file could not be read. Nothing changed."; render(); };
+  r.onerror=()=>{ flash("The file could not be read. Nothing changed."); revealNotice(); };
   r.readAsText(file);
 }
 // Ask the browser to exempt this site's storage from automatic cleanup.
@@ -2841,7 +2851,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v72";
+const APP_VERSION="shell-v73";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3198,7 +3208,11 @@ function render(){
   nav.append(langs,views);
   app.append(nav);
 
-  if(banner) app.append(el("div",{class:"card banner",role:"status"},banner));
+  // With an exercise open, a notice is about its run, so it goes below the
+  // code, where the result goes. At the top it was a screen or two away.
+  const notice=banner?el("div",{class:"card banner",id:"notice",role:"status"},banner):null;
+  const nearby=notice&&view==="practice"&&task&&!(task._lang&&task._lang!==S.lang);
+  if(notice&&!nearby) app.append(notice);
   if(S.queue.length) app.append(el("div",{class:"card"},
     el("span",{class:"lab"},`${S.queue.length} submission${S.queue.length>1?"s":""} awaiting real execution`),
     el("button",{class:"ghost",style:"margin-top:10px",onclick:drainQueue},"Grade queued")));
@@ -3223,6 +3237,7 @@ function render(){
         el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{S.lang=home;persist();render();}},`Back to it in ${LANGS[home].label}`)));
     }
     if(task&&!away) renderTask(app);
+    if(nearby) app.append(notice);
     if(exec&&!away) renderRun(app);
     if(grade&&!away) renderGrade(app);
 

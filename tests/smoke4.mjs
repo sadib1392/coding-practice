@@ -319,6 +319,15 @@ setTimeout(async () => {
     check(/Unknown column/.test(run) && /Column zz doesn't exist/.test(run), 'an R error shows its full message and a plain sentence');
     check(d.activeElement.id === 'runcard', 'after a crash the page moves to what broke, not to the grade');
     check(!/readability|efficiency/i.test(g) && /Column zz/.test(g), 'code that crashed gets no style marks');
+    const [h1, n1] = [w.eval('S.game.hearts'), w.eval('S.sessions.length')];
+    await w.eval('submit()'); await wait(120);
+    check(w.eval('S.game.hearts') === h1 && w.eval('S.sessions.length') === n1 && /cost nothing/.test(d.querySelector('.banner').textContent), 'running the same wrong code again costs no heart and logs nothing');
+    check(d.querySelector('#taskcard').nextSibling.id === 'notice' && d.activeElement.id === 'notice', 'the notice sits right under the code, in view');
+    w.eval('S.game.hearts=0; S.game.heartTs=Date.now()'); await w.eval('submit()'); await wait(120);
+    check(/Out of hearts/.test(d.querySelector('#notice').textContent) && d.activeElement.id === 'notice', 'out of hearts is said where you are, not at the top of the page');
+    w.eval(`S.game.hearts=${h1}`);
+    d.querySelector('#code').value = 'select(mtcars, yy)'; await w.eval('submit()'); await wait(120);
+    check(w.eval('S.game.hearts') === h1 - 1 && w.eval('S.sessions.length') === n1 + 1, 'different wrong code still counts');
     const bk = [...d.querySelectorAll('#runcard button')].find(b => b.textContent === 'Back to your code');
     bk.click(); check(d.activeElement.id === 'code', 'a run with no line to point at offers the way back to the editor');
     const play = d.querySelector('#playground'), box = play.querySelector('textarea');
