@@ -593,6 +593,37 @@ setTimeout(async () => {
     w.eval('render()');
     check(/kept result/.test(T().textContent), 'where later redraws keep it');
   }
+
+  // --- ledger: due for review, backup age, twelve weeks, older sessions ---
+  {
+    const d27 = makeDom(null); await wait(60);
+    const w = d27.window, d = w.document;
+    w.eval(`var ago = (n) => { const x = new Date(); return ymd(new Date(x.getFullYear(), x.getMonth(), x.getDate() - n)); };
+      S.lang = "python"; S.solid.python = ["loops", "strings", "lists"];
+      S.sessions = [["loops", 12], ["strings", 9], ["lists", 3]].map(([topic, n]) => ({ date: ago(n), lang: "python", topic, score: 5, mins: 5, verdict: "ok" }));
+      for (let i = 0; i < 57; i++) S.sessions.push({ date: ago(20 + i), lang: "python", topic: "functions", score: 5, mins: 4, verdict: "ok" });
+      S.game.goal = 50; S.game.hist = { [ago(0)]: 5, [ago(1)]: 30, [ago(2)]: 60, [ago(200)]: 60 };
+      view = "ledger"; render();`);
+    const dc = () => d.querySelector('#duecard');
+    check(/1 due now/.test(dc().textContent) && /loopsLast passed 12 days ago/.test(dc().textContent), 'the ledger lists what is due and when it was last passed');
+    check(/Next: strings tomorrow, lists in 7 days\./.test(dc().textContent), 'and what comes next, with the wait: ' + dc().querySelector('p').textContent);
+    check(/Never exported/.test(d.querySelector('#backup').textContent), 'a backup that was never made gets a line');
+    const cells = [...d.querySelectorAll('#yr .d:not(.off)')];
+    check(cells.length >= 78 && cells.length <= 84 && cells.every(c => c.getAttribute('aria-label')), `twelve weeks, a label on every day (${cells.length})`);
+    const lv = (c) => /l\d/.exec(c.className); const last = cells.filter(c => lv(c));
+    check(last.length === 3 && ['l1', 'l2', 'l3'].every(l => d.querySelector('#yr .' + l)), 'days are shaded by share of the goal, and older ones are left out');
+    check(/5 XP$/.test(d.querySelector('#yr .now').getAttribute('aria-label')), 'today is marked and named');
+    const list = () => [...d.querySelectorAll('.card')].find(c => /^Sessions/.test(c.textContent)); const rows = () => list().querySelectorAll('.row').length;
+    const older = () => [...list().querySelectorAll('button')].find(b => /older/.test(b.textContent));
+    check(rows() === 40 && older(), 'forty sessions first'); older().click();
+    check(rows() === 60 && !older(), 'the older ones on request, and the button goes when none are left');
+    w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = () => {};
+    await w.eval('exportData()');
+    check(w.eval('S.lastExport === today()') && !d.querySelector('#backup') && /Last exported today/.test(d.querySelector('#app').textContent), 'exporting clears the line and is remembered');
+    w.eval('S.lastExport = ago(31); render()'); check(/Last exported 31 days ago/.test(d.querySelector('#backup').textContent), 'and it returns after 30 days');
+    [...dc().querySelectorAll('button')][0].click(); await wait(20);
+    check(w.eval('view') === 'practice' && w.eval('task && task.c') === 'loops', 'Review now opens a drill on that concept');
+  }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
  } catch (e) { console.log('SMOKE4 ERROR:', e.stack || e.message); process.exit(2); }

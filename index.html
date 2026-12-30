@@ -221,6 +221,16 @@
   .badge b{display:block;font-size:13px;font-weight:500}
   .wk{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:12px}
   .wk div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%}
+  .yr{display:grid;grid-template-columns:auto repeat(12,1fr);gap:4px;margin-top:10px;align-items:center;max-width:460px}
+  .yr span{font-size:12px;color:var(--soft);line-height:1;white-space:nowrap}
+  .yr .d{aspect-ratio:1;border-radius:4px;background:var(--rule);position:relative;overflow:hidden}
+  .yr .d.off{visibility:hidden}
+  .yr .d.now{outline:2px solid var(--ink);outline-offset:1px}
+  .yr .d::after{content:"";position:absolute;inset:0;background:var(--teal);opacity:0}
+  .yr .d.l1::after{opacity:.35} .yr .d.l2::after{opacity:.65} .yr .d.l3::after{opacity:1}
+  .yrkey{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px}
+  .yrkey span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--soft)}
+  .yrkey .yr{display:block;margin:0;width:14px} 
   .wk i{display:block;width:100%;background:var(--teal);border-radius:3px 3px 0 0;min-height:2px}
   .wk span{font-size:10px;color:var(--soft)}
   /* ---- toasts + celebration ---- */
@@ -2226,11 +2236,14 @@ function gradeIt(lang,code,ex,t){
 /* ============ actions ============ */
 function nextConcept(){ const solid=S.solid[S.lang]||[]; return LADDER[S.lang].find(c=>!solid.includes(c))||"review"; }
 let lastTaskT=null;
-function staleConcepts(lang){
+const REVIEW_AFTER=10;
+// Each solid concept with the days until it is due (0 or less: due now).
+function reviewDates(lang){
   const solid=S.solid[lang]||[], last={};
   for(const x of (S.sessions||[])) if(x.lang===lang&&x.score>=4&&(!last[x.topic]||x.date>last[x.topic])) last[x.topic]=x.date;
-  return solid.filter(c=>last[c]&&dayGap(last[c],today())>=10);
+  return solid.filter(c=>last[c]).map(c=>({c,last:last[c],left:REVIEW_AFTER-dayGap(last[c],today())}));
 }
+const staleConcepts=(lang)=>reviewDates(lang).filter(x=>x.left<=0).map(x=>x.c);
 // concept (optional): one drill on exactly that, from its lesson or from the
 // ledger's review list.
 function pickTask(concept){
@@ -2591,13 +2604,21 @@ async function exportData(){
   try{
     if(typeof File==="function"&&navigator.canShare&&navigator.share){
       const f=new File([json],name,{type:"application/json"});
-      if(navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:"Practice Log progress"}); return; }
+      if(navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:"Practice Log progress"}); exported(); return; }
     }
   }catch(e){ if(e&&e.name==="AbortError") return; }
   const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
   const a=el("a",{href:url,download:name});
   document.body.append(a); a.click(); a.remove();
   setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(e){} },4000);
+  exported();
+}
+// The date of the last export, so the ledger can say how old the backup is.
+function exported(){ S.lastExport=today(); persist(); render(); }
+function backupAge(){
+  if(!S.lastExport) return "Never exported.";
+  const n=dayGap(S.lastExport,today());
+  return n<=0?"Last exported today.":n===1?"Last exported yesterday.":`Last exported ${n} days ago.`;
 }
 // Restore from an exported file. The file must look like this app's export;
 // you confirm first, the current progress is replaced, and missing fields are
@@ -2638,7 +2659,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v53";
+const APP_VERSION="shell-v54";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], newVersion=false;
 if("serviceWorker" in navigator){
@@ -3820,6 +3841,35 @@ function missedQuestions(){
   });
   return out;
 }
+// Twelve weeks of days, a column a week, shaded by XP against today's goal.
+function twelveWeeks(g){
+  const n=new Date(), at=(back)=>new Date(n.getFullYear(),n.getMonth(),n.getDate()-back), hist=g.hist||{};
+  const total=11*7+n.getDay(), goal=Math.max(1,g.goal), cells=[]; let practised=0, xp=0;
+  const read=el("p",{class:"note",style:"margin-top:8px",role:"status"});
+  const nice=(d)=>{ try{ return d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}); }catch(e){ return ymd(d); } };
+  const grid=el("div",{class:"yr",id:"yr"}), months=[el("span",{})]; let was=-1;
+  for(let w=0;w<12;w++){ const d=at(total-w*7), m=d.getMonth();
+    // A month is named over its first week here, unless the next name would touch it.
+    let name=""; if(m!==was){ if(w<11&&!(w===0&&at(total-7).getMonth()!==m)) try{ name=d.toLocaleDateString(undefined,{month:"short"}); }catch(e){} was=m; }
+    months.push(el("span",{style:"overflow:visible;width:0"},name)); }
+  grid.append(...months.map(m=>{ m.setAttribute("aria-hidden","true"); return m; }));
+  for(let wd=0;wd<7;wd++){
+    grid.append(el("span",{"aria-hidden":"true"},["","Mon","","Wed","","Fri",""][wd]));
+    for(let w=0;w<12;w++){
+      const back=total-(w*7+wd);
+      if(back<0){ grid.append(el("div",{class:"d off","aria-hidden":"true"})); continue; }
+      const d=at(back), v=hist[ymd(d)]||0; if(v>0){ practised++; xp+=v; }
+      const say=`${nice(d)}: ${v>0?v+" XP":"no practice"}`;
+      const c=el("div",{class:"d"+(v<=0?"":v>=goal?" l3":v>=goal/2?" l2":" l1")+(back===0?" now":""),role:"img","aria-label":say,title:say});
+      c.addEventListener("click",()=>{ read.textContent=say; }); grid.append(c);
+    }
+  }
+  const key=(cls,t)=>el("span",{},el("i",{class:"yr","aria-hidden":"true"},el("i",{class:"d "+cls,style:"display:block"})),t);
+  read.textContent=`${plural(practised,"day")} practised, ${xp} XP. Tap a square for its day.`;
+  return [el("span",{class:"lab",style:"margin-top:18px"},"Last 12 weeks"),grid,
+    el("div",{class:"yrkey"},key("","None"),key("l1","Some"),key("l2","Half the goal"),key("l3","Goal met")),read];
+}
+
 function renderLedger(app,solid,shaky){
   const g=S.game, li=levelInfo(g.xp);
   // Level + daily goal
@@ -3892,6 +3942,28 @@ function renderLedger(app,solid,shaky){
     app.append(rv);
   }
 
+  // Spaced review, spelled out: what is due, what is next, one tap to do it.
+  const dates=reviewDates(S.lang).sort((a,b)=>a.left-b.left);
+  if(dates.length){
+    const now=dates.filter(x=>x.left<=0), next=dates.filter(x=>x.left>0);
+    const dc=el("div",{class:"card",id:"duecard"},el("div",{class:"row"},el("span",{class:"lab"},"Due for review"),
+      el("span",{class:"meta"},now.length?`${now.length} due now`:"Nothing due")));
+    const ago=(x)=>`Last passed ${dayGap(x.last,today())} days ago`;
+    now.forEach(x=>dc.append(el("div",{class:"quest"},
+      el("div",{style:"flex:1;min-width:0"},el("div",{style:"font-size:15px"},x.c),el("div",{class:"meta"},ago(x))),
+      el("button",{class:"ghost","aria-label":`Review ${x.c} now`,onclick:()=>{ if(!busy){ view="practice"; newTask(x.c); } }},"Review now"))));
+    if(next.length) dc.append(el("p",{class:"note",style:"margin-top:10px"},
+      "Next: "+next.slice(0,5).map(x=>`${x.c} ${x.left===1?"tomorrow":`in ${x.left} days`}`).join(", ")+(next.length>5?`, and ${next.length-5} more after that.`:".")));
+    dc.append(el("p",{class:"note",style:"margin-top:8px"},`A concept comes back ${REVIEW_AFTER} days after you last pass it. Due ones also turn up as every third drill of the day.`));
+    app.append(dc);
+  }
+
+  // Progress lives on this device only, so an old backup is worth a line.
+  if(S.sessions.length>=5&&(!S.lastExport||dayGap(S.lastExport,today())>=30))
+    app.append(el("div",{class:"card",id:"backup"},el("div",{class:"row",style:"align-items:center;gap:12px"},
+      el("span",{class:"note",style:"flex:1"},"Your progress is kept on this device only. "+backupAge()),
+      el("button",{class:"ghost",onclick:exportData},"Export"))));
+
   const wkCard=el("div",{class:"card"},el("span",{class:"lab"},"Last 7 days"));
   const days=[]; for(let i=6;i>=0;i--){ const n=new Date(); const d=ymd(new Date(n.getFullYear(),n.getMonth(),n.getDate()-i)); days.push([d,(g.hist||{})[d]||0]); }
   const peak=Math.max(10,...days.map(d=>d[1]));
@@ -3902,6 +3974,7 @@ function renderLedger(app,solid,shaky){
     el("span",{},d.slice(8)))));
   wkCard.append(wk);
   wkCard.append(el("p",{class:"note",style:"margin-top:8px"},`Best streak ${plural(bestStreak(),"day")} · best run of correct answers ${g.bestCombo||0}.`));
+  wkCard.append(...twelveWeeks(g));
   app.append(wkCard);
 
   // Badges
@@ -3942,6 +4015,8 @@ function renderLedger(app,solid,shaky){
   row("Hearts","hearts","Wrong answers cost a heart. Off means unlimited attempts. Reading is never blocked either way.");
   row("Sound and vibration","sound");
   row("Celebration animation","motion");
+  st.append(el("div",{class:"row",style:"margin-top:10px;align-items:center"},el("span",{style:"font-size:14.5px"},"Backup"),
+    el("button",{class:"ghost",onclick:exportData},"Export progress")), el("p",{class:"note",style:"margin:4px 0 0"},backupAge()));
   st.append(el("p",{class:"meta",style:"margin:14px 0 0"},"App version "+APP_VERSION.replace("shell-v","")));
   app.append(st);
 
@@ -3960,11 +4035,19 @@ function renderLedger(app,solid,shaky){
   const ses=el("div",{class:"card"},el("span",{class:"lab"},"Sessions"));
   const mine=S.sessions.filter(s=>s.lang===S.lang);
   if(!mine.length) ses.append(el("p",{class:"note"},"Nothing logged in "+LANGS[S.lang].label+" yet."));
-  mine.slice(0,40).forEach(s=>ses.append(el("div",{style:"padding:8px 0;border-bottom:1px solid var(--rule)"},
+  const sesRow=(s)=>el("div",{style:"padding:8px 0;border-bottom:1px solid var(--rule)"},
     el("div",{class:"row",style:"font-size:13px"},
       el("span",{},`${s.date} · ${s.topic}`),
       el("span",{class:s.score>=4?"teal":"sig"},`${s.score}/5 · ${s.mins}m`)),
-    el("p",{class:"note",style:"margin-top:4px"},s.verdict))));
+    el("p",{class:"note",style:"margin-top:4px"},s.verdict));
+  let upTo=40; ses.append(...mine.slice(0,upTo).map(sesRow));
+  if(mine.length>upTo){
+    const more=el("button",{class:"ghost",style:"margin-top:12px"},"Show older sessions");
+    more.addEventListener("click",()=>{ const rows=mine.slice(upTo,upTo+40).map(sesRow); upTo+=40; more.before(...rows);
+      if(mine.length<=upTo) more.remove();
+      rows[0].setAttribute("tabindex","-1"); try{ rows[0].focus({preventScroll:true}); }catch(e){} });
+    ses.append(more);
+  }
   app.append(ses);
 }
 
