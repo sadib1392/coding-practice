@@ -136,6 +136,21 @@ setTimeout(async ()=>{
   check(at('verbs \u2014 filter, select \u2014 and','Three verbs (filter, select), and more.')==='verbs (filter, select), and', 'and brackets');
   check(at('gone \u2014 for good','Nothing of the kind here.')===null, 'and stays undrawn when the words are gone');
 
+  // Adding one to a paragraph that was edited since the others were saved.
+  {
+    w.eval('S.highlights={k:[[0,5,"delta"],[2,6,"gone words"],[8,12,"alpha"]]}');
+    const p=d.createElement('p'); p.setAttribute('data-hl','k'); d.body.append(p);
+    w.eval('hlSpans("k","alpha beta gamma delta").forEach(x=>document.querySelector("[data-hl=k]").append(x))');
+    const marks=()=>[...p.querySelectorAll('mark')].map(m=>m.textContent).join();
+    check(marks()==='alpha,delta', 'moved highlights are all drawn, whatever order they were saved in: '+marks());
+    const tn=[...p.childNodes].find(n=>/beta/.test(n.textContent)), rg=d.createRange(), at0=tn.textContent.indexOf('beta');
+    rg.setStart(tn,at0); rg.setEnd(tn,at0+4); const sl=w.getSelection(); sl.removeAllRanges(); sl.addRange(rg);
+    w.eval('applyHighlight()');
+    check(marks()==='alpha,beta,delta', 'a new highlight leaves the older ones on their own words: '+marks());
+    check(w.eval('S.highlights.k.some(r=>r[2]==="gone words")'), 'and one whose words are gone is kept in your notes');
+    p.remove();
+  }
+
   console.log(fails===0?'\nSMOKE2: ALL PASS':`\nSMOKE2: ${fails} FAILURE(S)`);
   process.exit(fails===0?0:1);
  }catch(e){ console.log('SMOKE2 ERROR:', e.stack||e.message); process.exit(2); }

@@ -2912,7 +2912,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v76";
+const APP_VERSION="shell-v77";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3066,13 +3066,14 @@ function codeSpans(txt){
 function hlSpans(key, txt){
   const ranges=(S.highlights&&S.highlights[key])||[];
   if(!ranges.length) return codeSpans(txt);
-  const sorted=[...ranges].sort((a,b)=>a[0]-b[0]);
+  // In the order the words stand now, which an edited paragraph can change.
+  const sorted=ranges.map(r0=>({r0,r:anchorRange(r0,txt)})).filter(x=>x.r).sort((a,b)=>a.r[0]-b.r[0]);
   const nodes=[]; let pos=0;
-  for(const r0 of sorted){
-    const r=anchorRange(r0,txt); if(!r||r[0]<pos) continue;
+  for(const {r0,r} of sorted){
+    if(r[0]<pos) continue;
     const a=Math.max(0,Math.min(r[0],txt.length)), b=Math.max(a,Math.min(r[1],txt.length));
     if(a>pos) nodes.push(...codeSpans(txt.slice(pos,a)));
-    nodes.push(el("mark",{class:"hl",title:"Tap to remove",onclick:(ev)=>{ev.stopPropagation();removeHighlight(key,r0[0],r0[1]);}},...codeSpans(txt.slice(a,b))));
+    nodes.push(el("mark",{class:"hl",title:"Tap to remove",onclick:(ev)=>{ev.stopPropagation();removeHighlight(key,r0[0],r0[1],r0);}},...codeSpans(txt.slice(a,b))));
     pos=b;
   }
   if(pos<txt.length) nodes.push(...codeSpans(txt.slice(pos)));
@@ -3098,9 +3099,9 @@ function redrawHl(key){
     const txt=n.textContent; n.textContent=""; hlSpans(key,txt).forEach(x=>n.append(x));
   });
 }
-function removeHighlight(key,a,b){
+function removeHighlight(key,a,b,own){
   if(!S.highlights||!S.highlights[key]) return;
-  const gone=S.highlights[key].find(r=>r[0]===a&&r[1]===b);
+  const gone=S.highlights[key].includes(own)?own:S.highlights[key].find(r=>r[0]===a&&r[1]===b);
   if(!gone) return;
   const arr=S.highlights[key].filter(r=>r!==gone);
   if(arr.length) S.highlights[key]=arr; else delete S.highlights[key];
@@ -3163,11 +3164,12 @@ function applyHighlight(){
   const end=start+s.range.toString().length;
   if(end<=start){ hideHlBtn(); return; }
   if(!S.highlights) S.highlights={};
-  const arr=S.highlights[key]?[...S.highlights[key]]:[];
-  arr.push([start,end]);
   // Keep each range's words with it, so an edited paragraph can re-find them.
-  const hostText=s.host.textContent||"";
-  S.highlights[key]=mergeRanges(arr).map(r=>[r[0],r[1],hostText.slice(r[0],r[1])]);
+  // Older ones join in where their words are now; one whose words are gone is
+  // kept as it was.
+  const hostText=s.host.textContent||"", old=S.highlights[key]||[], arr=[[start,end]], lost=[];
+  old.forEach(r=>{ const at=anchorRange(r,hostText); if(at) arr.push([at[0],at[1]]); else lost.push(r); });
+  S.highlights[key]=[...mergeRanges(arr).map(r=>[r[0],r[1],hostText.slice(r[0],r[1])]),...lost];
   persist();
   try{ s.sel.removeAllRanges(); }catch(e){}
   hideHlBtn(); redrawHl(key);
