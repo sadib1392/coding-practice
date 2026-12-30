@@ -378,7 +378,9 @@ would apply. Until verified, keep writing original text.
   The `prefers-color-scheme: dark` re-assertion block still exists but every
   rule is scoped `html:not([data-theme="dark"])`, so an OS-imposed dark theme is
   still overridden while a deliberately chosen one is not. `smoke4.mjs` asserts
-  a dark-preferring device does NOT darken the app on the Light setting.
+  a dark-preferring device does NOT darken the app on the Light setting. That
+  block uses `!important`, so a new class that colours a `.card`, `pre` or
+  `textarea` needs its own line there; `layout_check` compares every colour.
 - **Components must not hardcode colours.** Use the semantic pairs —
   `--fill`/`--onFill` (ink-coloured buttons and pills), `--onAccent` (text on a
   teal or gold fill), `--hl`/`--onHl` (highlights), `--knobShadow`. A literal

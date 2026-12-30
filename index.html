@@ -309,6 +309,10 @@
     html:not([data-theme="dark"]) .card{background:var(--card) !important;color:var(--ink) !important}
     html:not([data-theme="dark"]) pre,
     html:not([data-theme="dark"]) textarea{background:var(--deep) !important;color:var(--ink) !important}
+    html:not([data-theme="dark"]) .card.banner,
+    html:not([data-theme="dark"]) pre.sig{color:var(--sig) !important}
+    html:not([data-theme="dark"]) pre.teal{color:var(--teal) !important}
+    html:not([data-theme="dark"]) pre.gold{color:var(--gold) !important}
     html:not([data-theme="dark"]) .stats,
     html:not([data-theme="dark"]) .knob{background:var(--card) !important}
     html:not([data-theme="dark"]) .badge{background:var(--deep) !important}
@@ -2837,7 +2841,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v71";
+const APP_VERSION="shell-v72";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);

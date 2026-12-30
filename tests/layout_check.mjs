@@ -57,7 +57,8 @@ const screens = [
   ['a Python drill with every hint open', async () => { S.lang = 'python'; view = 'practice'; lesson = null; newTask('loops'); for (let i = 0; i < 3; i++) { const b = [...document.querySelectorAll('#taskcard button')].find((x) => /hint/i.test(x.textContent)); if (b) b.click(); } }],
   ['a failed JavaScript drill', async () => { S.lang = 'javascript'; view = 'practice'; lesson = null; newTask(); document.querySelector('#code').value = 'console.log("not it")'; await submit(); party = null; if (document.querySelector('#party')) document.querySelector('#party').remove(); }],
   ['a wrong answer with a long line, and the book section for it', () => { S.lang = 'python'; view = 'practice'; lesson = null; newTask('dicts'); task.o = "{'the': 3, 'cat': 1, 'dog': 1, 'bird': 1, 'a_key_with_no_spaces_that_is_wider_than_a_phone': 1}\nb"; exec = { ok: true, output: "{'the': 3, 'cat': 2, 'dog': 1, 'bird': 1}\nb" }; grade = gradeIt('python', 'x', exec, task); render(); }],
-  ['a crashed JavaScript drill', async () => { S.lang = 'javascript'; view = 'practice'; lesson = null; newTask(); document.querySelector('#code').value = 'const total = 1;\ntotal = aVeryLongNameThatNeverBreaksAcrossLinesOnAPhone.andAPropertyOfIt;'; await submit(); party = null; }],
+  ['out of hearts', async () => { S.lang = 'javascript'; view = 'practice'; lesson = null; newTask(); S.game.hearts = 0; S.game.heartTs = Date.now(); document.querySelector('#code').value = '1'; await submit(); S.game.hearts = 5; }],
+  ['a crashed JavaScript drill', async () => { S.lang = 'javascript'; view = 'practice'; lesson = null; banner = null; S.game.hearts = 5; newTask(); document.querySelector('#code').value = 'const total = 1;\ntotal = aVeryLongNameThatNeverBreaksAcrossLinesOnAPhone.andAPropertyOfIt;'; await submit(); party = null; }],
   ['an R error with its full message', () => { S.lang = 'r'; view = 'practice'; lesson = null; newTask(); exec = { ok: false, output: 'Error: ', error: 'Error: ', detail: "Can't select columns that don't exist.\n\u2716 Column `a_column_name_longer_than_any_phone_is_wide_really` doesn't exist." }; grade = gradeIt('r', 'x', exec, task); render(); }],
   ['predictions, one right and one wrong', () => { S.lang = 'python'; view = 'practice'; openLessonFor('strings'); document.querySelectorAll('#lessoncard .pred').forEach((t, i) => { t.value = i ? '1\n2' : 'yth\nnohtyp\n6'; t.dispatchEvent(new Event('input')); [...t.parentNode.querySelectorAll('button')].find((b) => /Check my/.test(b.textContent)).click(); }); }],
   ['a Mermaid drill', () => { S.lang = 'mermaid'; view = 'practice'; lesson = null; grade = null; newTask(); }],
@@ -78,6 +79,19 @@ for (const width of [320, 375]) {
     await p.evaluate((t) => setTheme(t), theme); await p.evaluate(go); await p.waitForTimeout(120);
     const bad = await p.evaluate(audit);
     check(!bad.length, `${width} ${theme}: ${label}${bad.length ? '\n        ' + bad.slice(0, 6).join('\n        ') + (bad.length > 6 ? `\n        and ${bad.length - 6} more` : '') : ''}`);
+  }
+  // Light on a phone set to dark mode has to look like Light anywhere else: the
+  // override block in the stylesheet once turned red errors and green expected
+  // output plain. Every colour on every screen is compared.
+  if (width === 375) {
+    const paint = () => [...document.querySelectorAll('#app *')].map((n) => { const s = getComputedStyle(n); return [name(n), s.color, s.backgroundColor, s.borderTopColor].join(' '); function name(e) { return e.tagName.toLowerCase() + '.' + e.className; } });
+    await p.evaluate(() => setTheme('light'));
+    for (const [label, go] of screens) {
+      await p.emulateMedia({ colorScheme: 'light' }); await p.evaluate(go); await p.waitForTimeout(400);
+      const a = await p.evaluate(paint); await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForTimeout(400); const b = await p.evaluate(paint);
+      const off = a.filter((x, i) => x !== b[i]);
+      check(!off.length && a.length === b.length, `dark phone, Light setting: ${label}${off.length ? '\n        ' + off.slice(0, 3).join('\n        ') : a.length === b.length ? '' : ` (${a.length} elements, then ${b.length})`}`);
+    }
   }
   await ctx.close();
 }
