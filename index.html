@@ -2565,7 +2565,7 @@ async function submitRun(){
   ensureGame();
   // Hearts gate graded attempts only. Reading and lessons are never blocked.
   if(heartsLeft()<=0){
-    banner=`Out of hearts. One comes back in ${heartETA()}. Keep reading in the meantime, or switch hearts off in the ledger.`;
+    banner=noHearts();
     sfx("wrong"); render(); revealNotice(); return;
   }
   stopTimer(); busy="Running your code…"; banner=null; render();
@@ -2808,6 +2808,25 @@ function refreshStats(){
   const old=document.querySelector("#app .stats"); if(!old) return;
   const tmp=el("div"); renderStats(tmp); if(tmp.firstChild) old.replaceWith(tmp.firstChild);
 }
+const noHearts=()=>`Out of hearts. One comes back in ${heartETA()}. Keep reading in the meantime, or switch hearts off in the ledger.`;
+// A home-screen app stays open for days. Time still passes: hearts come back,
+// and a new day starts a new goal, new quests and maybe a lost streak. Redraw
+// what shows them, and nothing you could be typing in.
+let shownDay=today();
+function freshen(){
+  ensureGame(); refreshStats();
+  if(banner&&/^Out of hearts/.test(banner)){
+    const n=$("#notice");
+    if(heartsLeft()>0){ banner=null; if(n) n.remove(); }
+    else{ const now=noHearts(); if(now!==banner){ banner=now; if(n) n.textContent=now; } }
+  }
+  if(shownDay===today()) return;
+  shownDay=today();
+  const c=$("#clock"), b=$("#bar"); if(c) c.textContent=fmtClock(); if(b) b.style.width=Math.min(100,todaySecs()/9)+"%";
+  if(view==="ledger") render();
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) freshen(); });
+setInterval(()=>{ if(!document.hidden&&(shownDay!==today()||(S.game.opts.hearts&&S.game.hearts<HEART_MAX))) freshen(); },30000);
 function markRead(chId,i){
   ensureBook();
   if(!S.book.read[chId]) S.book.read[chId]={};
@@ -2924,7 +2943,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v80";
+const APP_VERSION="shell-v81";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);

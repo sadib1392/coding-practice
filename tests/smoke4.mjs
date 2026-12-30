@@ -828,6 +828,22 @@ setTimeout(async () => {
     w.eval('S.queue=[]; importData(new File([JSON.stringify({sessions:[],streak:{count:0,last:null},game:{xp:9}})],"b.json"))'); await wait(120);
     check(/could not be saved/.test(d.querySelector('#notice').textContent), 'a restore that cannot be saved says so: ' + d.querySelector('#notice').textContent);
   }
+  // --- left open overnight ---
+  {
+    const dom = makeDom(null); await wait(60);
+    const w = dom.window, d = w.document;
+    w.eval(`S.lang="javascript"; S.game.opts.hearts=true; S.game.hearts=0; S.game.heartTs=Date.now(); S.game.todayXp=45; S.streak={count:3,last:today()}; newTask(); document.querySelector("#code").value="half typed";`);
+    d.querySelector('#code').value = 'console.log(1)'; await w.eval('submit()'); await wait(80);
+    d.querySelector('#code').value = 'half typed'; const box = d.querySelector('#code');
+    check(/comes back in 20 min/.test(d.querySelector('#notice').textContent), 'out of hearts, with the wait');
+    w.eval('var RD=Date, ahead=5*60e3; Date=class extends RD{ constructor(...a){ a.length?super(...a):super(RD.now()+ahead); } static now(){ return RD.now()+ahead; } }');
+    d.dispatchEvent(new w.Event('visibilitychange'));
+    check(/comes back in 15 min/.test(d.querySelector('#notice').textContent), 'coming back later updates the wait');
+    w.eval('ahead=49*36e5'); d.dispatchEvent(new w.Event('visibilitychange'));
+    const bar = d.querySelector('.stats').textContent;
+    check(!d.querySelector('#notice') && /Today 0\//.test(bar) && d.querySelectorAll('.stats .heart').length === 5 && /◆0/.test(bar), 'two days later the goal, hearts and streak are current: ' + bar);
+    check(d.querySelector('#code') === box && box.value === 'half typed', 'and what you were typing is untouched');
+  }
   // --- R runs take turns ---
   {
     const dom = makeDom(null); await wait(60);
