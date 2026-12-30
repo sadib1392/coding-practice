@@ -569,6 +569,14 @@ setTimeout(async () => {
     check(/Your passing solution/.test(d.querySelector('#taskcard').textContent), 'after the attempt is graded it shows');
     w.eval('S.solid.python=["loops"]; newTask("loops")');
     check(w.eval('task.c') === 'loops' && w.eval('task._review') === true, 'one concept can be reviewed on request');
+    w.eval(fs.readFileSync(new URL('../drill_solutions.js', import.meta.url), 'utf8'));
+    // "lang|title: message" for each worked solution its own style check marks down
+    check(w.eval('Object.entries(BANK).flatMap(([l,xs])=>xs.flatMap(x=>lint(l,(DRILL_SOLUTIONS[l+"|"+x.t]||""),x.b).filter(f=>l!=="mermaid").map(f=>x.t+": "+f.m))).join("; ")') === '', 'no worked drill solution breaks the app\'s own style notes');
+    check(w.eval('lint("javascript","if(a == b) f()").length===1 && lint("python","q = 1").length===1 && lint("python","q = 1","Given q = 1, print it").length===0'), 'style notes still fire, except on what the brief asks for');
+    w.eval('S.solutions={}; const dr=BANK.python.filter(x=>x.c==="loops"); for(const x of dr.slice(1)) S.solutions["python||"+x.t]="x = 1"; S.solid.python=[]; window._left=dr[0].t;');
+    check(w.eval('[...Array(30)].every(()=>{ lastTaskT=null; S.solid.python=LADDER.python.slice(0,3); return pickTask().t===_left; })'), 'a drill you have not passed comes before one you have');
+    w.eval('S.solutions["python||"+_left]="x = 1"');
+    check(w.eval('!!pickTask()'), 'and with every one passed they still come round again');
     w.eval('S.solid.python=[]; newTask("dicts")');
     check(w.eval('task.c') === 'dicts' && !w.eval('task._review'), 'an exercise asked for from a lesson is on that lesson');
   }
