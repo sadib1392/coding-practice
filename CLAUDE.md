@@ -41,7 +41,7 @@ sw.js                   service worker: shell precache + Pyodide/WebR runtime ca
 manifest.webmanifest    PWA manifest
 icon-*.png, apple-touch-icon.png
 drill_solutions.js      one worked solution per drill, shown after grading
-book_solutions.js       one worked solution per book exercise (247)
+book_solutions.js       one per book exercise, R drill and Mermaid drill
 tests/                  see "Testing"; run_all.mjs runs everything
 .github/workflows/deploy-pages.yml   auto-deploy to GitHub Pages
 ```
@@ -63,8 +63,8 @@ what is live. What the app does:
   real mermaid.parse verdicts captured in Chromium** (tests/mmd_verify.mjs;
   practice is predict-the-verdict, and two verdicts are deliberately
   "surprisingly VALID": bare state names and the old stateDiagram header).
-- **R ladder is 15 concepts** covering base R and the tidyverse, with 2 BANK
-  drills each (30). Every R drill carries a real expected output captured from
+- **R ladder is 15 concepts** covering base R and the tidyverse, with 3 BANK
+  drills each (45). Every R drill carries a real expected output captured from
   WebR — they were all `o:null` before R could execute.
 - **Text highlighting**: select prose in lessons or book → floating Highlight
   button → saved as character-offset ranges in `S.highlights`, keyed per prose

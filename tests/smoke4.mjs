@@ -534,7 +534,7 @@ setTimeout(async () => {
       for(const l of ["python","r"]) for(const id of BOOKS[l].order) chapterById(id).exercises.forEach((x,i)=>{ if(!workedSolution(bookTask(id,i))) out.push(id+"|"+x.t); }); return JSON.stringify(out); })()`);
     check(missing === '[]', 'every drill and book exercise has a worked solution ' + (missing === '[]' ? '' : missing));
     const extra = w.eval('Object.keys(BOOK_SOLUTIONS).length');
-    check(extra === 212 + 30 + 5, `and nothing extra is stored (${extra})`);
+    check(extra === 212 + w.eval('BANK.r.length+BANK.mermaid.length'), `and nothing extra is stored (${extra})`);
     w.eval('runPython = async () => ({ok:true,output:"wrong"}); startBookExercise("ch03",0);');
     const solBtn = () => [...d.querySelectorAll('#gradecard button')].find(b => /worked solution/.test(b.textContent));
     d.querySelector('#code').value = 'print(1)'; await w.eval('submit()');

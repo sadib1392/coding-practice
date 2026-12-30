@@ -21,6 +21,17 @@ const WRONG = [
   ['Request and reply', 'flowchart LR\n User --> Server\n Server -.-> User', 'It is a sequence diagram'],
   ['Order lifecycle', 'stateDiagram-v2\n [*] --> Pending\n Pending --> Shipped\n Shipped --> Delivered\n Shipped --> Cancelled', 'Pending can go to Cancelled'],
   ['Order lifecycle', 'stateDiagram-v2\n Pending --> Shipped\n Pending --> Cancelled\n Delivered --> Shipped', 'Shipped moves to Delivered'],
+  ['Morning choice', 'flowchart LR\n A[Wake up] --> B{Raining?}\n B -->|No| C[Take umbrella]\n B -->|Yes| D[Wear hat]\n C --> E[Leave home]\n D --> E', 'Raining? leads to Take umbrella on Yes'],
+  ['Morning choice', 'flowchart LR\n A[Wake up] --> B[Raining?]\n B -->|Yes| C[Take umbrella]\n B -->|No| D[Wear hat]\n C --> E[Leave home]\n D --> E', 'Raining? is drawn as a decision'],
+  ['Morning choice', 'flowchart LR\n A[Wake up] --> B{Raining?}\n B -->|Yes| C[Take umbrella]\n B -->|No| D[Wear hat]\n C --> E[Leave home]', 'Both paths lead to Leave home'],
+  ['Shape for the job', 'flowchart TD\n A(Start) --> B[Save file]\n B --> C[(Disk)]', 'Start is a stadium'],
+  ['Shape for the job', 'flowchart TD\n A([Start]) --> B[Save file]\n B --> C((Disk))', 'Disk is a cylinder'],
+  ['Label the links', 'flowchart LR\n Editor -->|save| Server\n Server -->|nightly| Backup', 'A dotted arrow goes from Server to Backup'],
+  ['Label the links', 'flowchart LR\n Editor --> Server\n Server -.->|nightly| Backup', 'It is labelled save'],
+  ['Order a coffee', 'sequenceDiagram\n Cashier->>Barista: One\n Customer->>Cashier: Coffee\n Barista->>Customer: Here', 'They happen in that order'],
+  ['Order a coffee', 'sequenceDiagram\n Customer->>Cashier: Coffee\n Cashier->>Barista: One\n Barista-->>Customer: Here', 'Barista sends the customer a solid message'],
+  ['Traffic light', 'stateDiagram-v2\n Red --> Green\n Green --> Yellow\n Yellow --> Red', 'It starts at Red'],
+  ['Traffic light', 'stateDiagram-v2\n [*] --> Red\n Red --> Green\n Green --> Yellow', 'Yellow goes back to Red'],
 ];
 // Other right answers a learner might well write.
 const RIGHT = [
@@ -28,6 +39,10 @@ const RIGHT = [
   ['Dotted and thick', 'flowchart LR\n A --> B\n A -.-> C\n B ==> C'],
   ['Request and reply', 'sequenceDiagram\n participant U as User\n participant S as Server\n U->>S: Data please\n S-->>U: Here'],
   ['Order lifecycle', 'stateDiagram\n state "Pending" as p\n [*] --> p\n p --> Shipped\n Shipped --> Delivered\n p --> Canceled\n Delivered --> [*]'],
+  ['Morning choice', 'graph LR\n w([Wake up]) --> r{"Raining?"}\n r -- Yes --> u(Take umbrella)\n r -- No --> h(Wear hat)\n u & h --> l[Leave home]'],
+  ['Shape for the job', 'flowchart LR\n s([Start]) --> f["Save file"] --> d[("Disk")]'],
+  ['Label the links', 'flowchart TD\n e[Editor] -- save --> s[Server]\n s -. nightly .-> b[(Backup)]'],
+  ['Order a coffee', 'sequenceDiagram\n actor C as Customer\n participant T as Cashier\n participant B as Barista\n C->>T: Flat white\n T->>B: One flat white\n B->>C: Enjoy'],
 ];
 const { check, done } = checker('MERMAID GRADE CHECK');
 const { browser, url, close } = await open();
@@ -46,6 +61,12 @@ try {
   }
   for (const [t, code] of RIGHT) { const r = await run(t, code); check(r.mastered, `"${t}": another right answer passes${r.bad && r.bad.length ? ' (failed: ' + r.bad.join('; ') + ')' : ''}`); }
   for (const [t, code, want] of WRONG) { const r = await run(t, code); check(r.ok && !r.mastered && r.score === 2 && r.bad.includes(want), `"${t}": fails "${want}"`); }
+  // A tier-3 hint may show pieces, never the finished diagram.
+  for (const t of titles) {
+    const src = (await page.evaluate((t) => BANK.mermaid.find((x) => x.t === t).h[2], t)).replace(/, then | and /g, '\n');
+    const tries = [await run(t, src), await run(t, 'flowchart TD\n' + src)];
+    check(!tries.some((r) => r.mastered), `"${t}": its last hint is not the answer`);
+  }
   const broken = await run('Login flow', 'flowchart TD\n A[Start --> B');
   check(!broken.ok && broken.score === 1 && !broken.mastered, 'source that does not parse scores 1');
   // Passing through the real screen clears the concept.

@@ -1,5 +1,5 @@
 // Worked solutions for the 212 book exercises ("ch03|Title", "r12|Title"), the
-// 30 R drills ("r|Title") and the 5 Mermaid drills ("mermaid|Title"). The
+// 45 R drills ("r|Title") and the 10 Mermaid drills ("mermaid|Title"). The
 // verify scripts read their reference solutions from here and check each one,
 // so every solution the app can show is one that ran and matched. Offered only
 // after two real failed runs. Everything between the braces is plain JSON.
@@ -100,6 +100,26 @@ window.BOOK_SOLUTIONS = {
  "ch24|The pace check": "def pace(transcript, seconds):\n    return round(len(transcript.split()) * 60 / seconds)\n\ntranscript = 'the fire alarm test scheduled for friday morning has moved to monday afternoon instead'\nprint('pace:', pace(transcript, 6), 'wpm')",
  "ch24|Strike the fillers": "raw = 'Um the uh delivery got um pushed to uh Thursday'\nkept = []\nfor word in raw.split():\n    if word.lower() not in ('um', 'uh'):\n        kept.append(word)\nprint(' '.join(kept))\nprint('cut:', len(raw.split()) - len(kept))",
  "ch24|Twenty characters at a time": "text = 'Please collect your parcel from the front desk before noon'\nline = ''\nfor word in text.split():\n    if line == '':\n        line = word\n    elif len(line) + 1 + len(word) <= 20:\n        line = line + ' ' + word\n    else:\n        print(line)\n        line = word\nprint(line)",
+ "r|Warmest day": "temps <- c(Mon = 14, Tue = 19, Wed = 17)\nprint(names(which.max(temps)))\nprint(temps[temps > 15])",
+ "r|Numbers from text": "v <- c(\"10\", \"20\", \"x\")\nnums <- suppressWarnings(as.numeric(v))\nprint(nums)\nprint(sum(nums, na.rm = TRUE))",
+ "r|Sort the rows": "df <- data.frame(city = c(\"Rome\", \"Oslo\", \"Cairo\"), temp = c(22, 9, 31))\nprint(df[order(df$temp), ])",
+ "r|One from a list": "person <- list(name = \"Ana\", langs = c(\"R\", \"Python\"))\nprint(person$langs[2])\nprint(class(person[\"langs\"]))\nprint(class(person[[\"langs\"]]))",
+ "r|Sign in words": "sign_word <- function(n) {\n  if (n < 0) {\n    \"negative\"\n  } else if (n == 0) {\n    \"zero\"\n  } else {\n    \"positive\"\n  }\n}\nprint(sign_word(-4))\nprint(sign_word(0))\nprint(sign_word(7))",
+ "r|Letters in each word": "words <- c(\"sun\", \"planet\", \"moon\")\nprint(vapply(words, nchar, integer(1)))",
+ "r|Pull a column": "suppressPackageStartupMessages(library(tibble))\ndf <- tibble(item = c(\"tea\", \"jam\"), price = c(3, 5))\nprint(class(df[[\"price\"]]))\nprint(ncol(df[\"price\"]))",
+ "r|Label the scores": "suppressPackageStartupMessages(library(dplyr))\ndf <- data.frame(name = c(\"Ana\", \"Bo\", \"Cy\"), score = c(88, 52, 71))\nprint(df |> mutate(result = if_else(score >= 60, \"pass\", \"fail\")) |> select(name, result))",
+ "r|Best in each team": "suppressPackageStartupMessages(library(dplyr))\ndf <- data.frame(team = c(\"red\", \"red\", \"blue\", \"blue\"),\n                 name = c(\"Ana\", \"Bo\", \"Cy\", \"Dee\"), pts = c(4, 9, 7, 2))\nprint(df |>\n  group_by(team) |>\n  slice_max(pts, n = 1) |>\n  ungroup() |>\n  arrange(team) |>\n  as.data.frame())",
+ "r|Split the date": "suppressPackageStartupMessages(library(tidyr))\ndf <- data.frame(month = c(\"2024-01\", \"2024-02\"), sales = c(5, 8))\nprint(separate_wider_delim(df, month, delim = \"-\", names = c(\"year\", \"month\")))",
+ "r|Who is missing": "suppressPackageStartupMessages(library(dplyr))\npeople <- data.frame(id = c(1, 2, 3), name = c(\"Ana\", \"Bo\", \"Cy\"))\npaid <- data.frame(id = c(1, 3))\nprint(anti_join(people, paid, by = \"id\"))",
+ "r|Which column is colour": "suppressPackageStartupMessages(library(ggplot2))\ndf <- data.frame(w = c(1, 2), h = c(3, 5), kind = c(\"a\", \"b\"))\np <- ggplot(df, aes(x = w, y = h, colour = kind)) + geom_point()\nprint(sort(names(p$mapping)))\nprint(class(p$layers[[1]]$geom)[1])",
+ "r|Pull out the numbers": "suppressPackageStartupMessages(library(stringr))\nv <- c(\"room 12\", \"room 7\", \"lobby\")\nrooms <- str_extract(v, \"\\\\d+\")\nprint(rooms)\nprint(sum(!is.na(rooms)))",
+ "r|A week later": "start <- as.Date(\"2024-02-26\")\nprint(start + 7)\nprint(seq(as.Date(\"2024-01-01\"), by = \"month\", length.out = 3))",
+ "r|Skip the missing": "v <- c(3, NA, 5, NA, 2)\ntotal <- 0\nskipped <- 0\nfor (x in v) {\n  if (is.na(x)) {\n    skipped <- skipped + 1\n    next\n  }\n  total <- total + x\n}\nprint(total)\nprint(skipped)",
+ "mermaid|Morning choice": "flowchart LR\n  A[Wake up] --> B{Raining?}\n  B -->|Yes| C[Take umbrella]\n  B -->|No| D[Wear hat]\n  C --> E[Leave home]\n  D --> E",
+ "mermaid|Shape for the job": "flowchart TD\n  A([Start]) --> B[Save file]\n  B --> C[(Disk)]",
+ "mermaid|Label the links": "flowchart LR\n  Editor -->|save| Server\n  Server -.->|nightly| Backup",
+ "mermaid|Order a coffee": "sequenceDiagram\n  Customer->>Cashier: A coffee, please\n  Cashier->>Barista: One coffee\n  Barista->>Customer: Here it is",
+ "mermaid|Traffic light": "stateDiagram-v2\n  [*] --> Red\n  Red --> Green\n  Green --> Yellow\n  Yellow --> Red",
  "r|Vector stats": "v <- c(3, 8, 12, 5, 9)\nprint(mean(v))\nprint(max(v))",
  "r|Recycled addition": "print(c(1, 2, 3, 4) + c(10, 20))",
  "r|Coerce and check": "print(class(c(1, \"a\", TRUE)))\nprint(class(c(1, TRUE)))",

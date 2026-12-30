@@ -1,7 +1,7 @@
 // R ladder verification: every stored output is re-derived by running R.
 //
 // WHY: the R side of the concept ladder claims an exact expected output for all
-// 30 BANK.r drills and all 45 LESSONS.r practice problems. Those claims are only
+// 45 BANK.r drills and all 45 LESSONS.r practice problems. Those claims are only
 // worth anything if they came out of the runtime the learner uses, which is
 // WebR (R 4.6.0 in WASM) — not any R installed on this machine. This script
 // runs everything in WebR and diffs it against what index.html stores.
@@ -73,7 +73,7 @@ for (const c of LADDER_R) {
   V.checkTrue(`${c}: 3 gotchas`, (L.w || []).length === 3, `has ${(L.w || []).length}`);
   V.checkTrue(`${c}: 3 reading paragraphs`, (L.read || []).length === 3, `has ${(L.read || []).length}`);
   V.checkTrue(`${c}: 3 practice problems`, (L.practice || []).length === 3, `has ${(L.practice || []).length}`);
-  V.checkTrue(`${c}: 2 drills`, bank.filter((d) => d.c === c).length === 2,
+  V.checkTrue(`${c}: 3 drills`, bank.filter((d) => d.c === c).length === 3,
     `has ${bank.filter((d) => d.c === c).length}`);
 }
 // A drill on a concept the ladder does not list can never be reached.
@@ -101,7 +101,7 @@ const missing = bank.filter((d) => !REFS[d.t]).map((d) => d.t);
 const orphan = Object.keys(REFS).filter((t) => !bank.some((d) => d.t === t));
 V.checkTrue('every drill has a reference solution', missing.length === 0, missing.join(', '));
 V.checkTrue('every reference solution has a drill', orphan.length === 0, orphan.join(', '));
-V.checkTrue('30 drills in total', bank.length === 30, `has ${bank.length}`);
+V.checkTrue('45 drills in total', bank.length === 45, `has ${bank.length}`);
 
 // ---- 2. execution: every stored output re-derived in WebR ----
 const R = await makeR(PKGS);
