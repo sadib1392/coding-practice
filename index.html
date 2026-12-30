@@ -2851,7 +2851,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v73";
+const APP_VERSION="shell-v74";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3283,7 +3283,17 @@ function render(){
   }
 
   app.append(footEl());
+  nameCards(app);
   drawToasts(); drawParty(); syncHash();
+}
+// The small label a card opens with is its title, so a screen reader can jump
+// from card to card. A label above a real heading is only a kicker; skip it.
+function nameCards(root){
+  root.querySelectorAll(".card,.lpart").forEach(c=>{
+    const f=c.firstElementChild, lab=f&&(f.classList.contains("lab")?f:f.classList.contains("row")?f.querySelector(":scope>.lab"):null);
+    if(!lab||(lab.nextElementSibling&&/^H[1-6]$/.test(lab.nextElementSibling.tagName))) return;
+    lab.setAttribute("role","heading"); lab.setAttribute("aria-level","3");
+  });
 }
 function footEl(){
   const foot=el("footer",{});
@@ -3318,12 +3328,12 @@ function renderStats(app){
   const g=S.game, li=levelInfo(g.xp);
   const bar=el("div",{class:"stats"});
   const st=liveStreak();
-  bar.append(el("div",{class:"stat",title:"Day streak","aria-label":`${st}-day streak`},
+  bar.append(el("div",{class:"stat",role:"img",title:"Day streak","aria-label":`${st}-day streak`},
     el("span",{class:"flame","aria-hidden":"true"},"◆"), el("span",{class:"n"},String(st)), el("span",{class:"slab","aria-hidden":"true"},"day"+(st===1?"":"s"))));
-  bar.append(el("div",{class:"stat",title:"Total XP","aria-label":`${g.xp} XP`},
+  bar.append(el("div",{class:"stat",role:"img",title:"Total XP","aria-label":`${g.xp} XP`},
     el("span",{class:"gem","aria-hidden":"true"},"✦"), el("span",{class:"n"},String(g.xp)), el("span",{class:"slab","aria-hidden":"true"},"XP")));
   const hl=heartsLeft();
-  const hearts=el("div",{class:"stat",title:g.opts.hearts?(hl<HEART_MAX?("Next heart in "+heartETA()):"Hearts full"):"Hearts are off",
+  const hearts=el("div",{class:"stat",role:"img",title:g.opts.hearts?(hl<HEART_MAX?("Next heart in "+heartETA()):"Hearts full"):"Hearts are off",
     "aria-label":g.opts.hearts?`${hl} of ${HEART_MAX} hearts`+(hl<HEART_MAX&&heartETA()?`, next in ${heartETA()}`:""):"Hearts are off"});
   if(g.opts.hearts){
     for(let i=0;i<HEART_MAX;i++)
@@ -3417,14 +3427,14 @@ function renderLesson(app){
 
   // reading
   if(data.read&&data.read.length){
-    const rd=el("div",{style:"margin-top:18px"});
+    const rd=el("div",{class:"lpart",style:"margin-top:18px"});
     rd.append(el("span",{class:"lab",style:"margin-bottom:10px"},"Reading"));
     data.read.forEach((para,k)=>rd.append(hlEl("p","read",lesson,"r"+k,para)));
     c.append(rd);
   }
 
   // syntax
-  const syn=el("div",{style:"margin-top:16px"});
+  const syn=el("div",{class:"lpart",style:"margin-top:16px"});
   syn.append(el("span",{class:"lab"},"Syntax"));
   data.s.forEach(([code,desc],k)=>{
     syn.append(el("pre",{style:"margin-top:12px"},code));
@@ -3433,14 +3443,14 @@ function renderLesson(app){
   c.append(syn);
 
   // common mistakes
-  const warn=el("div",{style:"margin-top:16px"});
+  const warn=el("div",{class:"lpart",style:"margin-top:16px"});
   warn.append(el("span",{class:"lab",style:"margin-bottom:8px"},"Common mistakes"));
   data.w.forEach((g,k)=>warn.append(hlEl("div","hint",lesson,"w"+k,g)));
   c.append(warn);
 
   // practice: predict the output
   if(data.practice&&data.practice.length){
-    const pr=el("div",{style:"margin-top:20px"});
+    const pr=el("div",{class:"lpart",style:"margin-top:20px"});
     const mmd=S.lang==="mermaid";
     pr.append(el("span",{class:"lab"},mmd?"Practice · predict the verdict":"Practice · predict the output"));
     pr.append(el("p",{class:"note",style:"margin-top:4px"},mmd
@@ -4116,7 +4126,7 @@ function renderChapter(app,chId,ch){
   c.append(list,chapterBar(chId,ch));
   ch.sections.forEach((sec,si)=>{
     const s=el("div",{id:"bsec"+si,style:"margin-top:24px;padding-top:18px;border-top:1px solid var(--rule)"});
-    s.append(el("h3",{style:"font-size:17px;font-weight:500;margin:0 0 10px"},sec.t,el("span",{class:"secmin"},`about ${secMinutes(sec)} min`)));
+    s.append(el("h3",{style:"font-size:17px;font-weight:500;margin:0 0 10px"},sec.t," ",el("span",{class:"secmin"},`about ${secMinutes(sec)} min`)));
     sec.body.forEach((blk,bi)=>{
       const k=blk[0], v=blk[1];
       if(k==="p") s.append(hlElK("p","read","book|"+chId+"|s"+si+"|b"+bi,v));
@@ -4143,7 +4153,7 @@ function renderChapter(app,chId,ch){
     showBackTo(qi);
   };
   if(ch.questions&&ch.questions.length){
-    const qs=el("div",{id:"bqs",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
+    const qs=el("div",{class:"lpart",id:"bqs",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
     const scoreEl=el("span",{class:"meta",style:"font-size:12px"});
     const paintScore=()=>{
       const sc=quizScore(chId);
@@ -4216,7 +4226,7 @@ function renderChapter(app,chId,ch){
 
   if(ch.exercises&&ch.exercises.length){
     const done=bookExDone(chId);
-    const xs=el("div",{id:"bxs",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
+    const xs=el("div",{class:"lpart",id:"bxs",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
     xs.append(el("span",{class:"lab"},"Graded exercises"));
     xs.append(el("p",{class:"note",style:"margin-top:4px"},"These run your code for real. Pass them all to complete the chapter."));
     ch.exercises.forEach((ex,xi)=>{
@@ -4234,7 +4244,7 @@ function renderChapter(app,chId,ch){
   }
 
   const tryLang=bookLangOf(chId);
-  const tr=el("div",{id:"btry",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
+  const tr=el("div",{class:"lpart",id:"btry",style:"margin-top:26px;padding-top:18px;border-top:1px solid var(--rule)"});
   tr.append(el("span",{class:"lab"},"Try it yourself"));
   tr.append(el("p",{class:"note",style:"margin-top:4px"},
     `Scratch space: run any ${LANGS[tryLang].label} here while you work through the chapter. Nothing is graded and nothing is saved.`));
@@ -4366,7 +4376,7 @@ function twelveWeeks(g){
   const total=11*7+n.getDay(), goal=Math.max(1,g.goal), cells=[]; let practised=0, xp=0;
   const read=el("p",{class:"note",style:"margin-top:8px",role:"status"});
   const nice=(d)=>{ try{ return d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}); }catch(e){ return ymd(d); } };
-  const grid=el("div",{class:"yr",id:"yr"}), months=[el("span",{})]; let was=-1;
+  const grid=el("div",{class:"yr",id:"yr",role:"img"}), weeks=Array.from({length:12},()=>[0,0]), months=[el("span",{})]; let was=-1;
   for(let w=0;w<12;w++){ const d=at(total-w*7), m=d.getMonth();
     // A month is named over its first week here, unless the next name would touch it.
     let name=""; if(m!==was){ if(w<11&&!(w===0&&at(total-7).getMonth()!==m)) try{ name=d.toLocaleDateString(undefined,{month:"short"}); }catch(e){} was=m; }
@@ -4377,12 +4387,15 @@ function twelveWeeks(g){
     for(let w=0;w<12;w++){
       const back=total-(w*7+wd);
       if(back<0){ grid.append(el("div",{class:"d off","aria-hidden":"true"})); continue; }
-      const d=at(back), v=hist[ymd(d)]||0; if(v>0){ practised++; xp+=v; }
+      const d=at(back), v=hist[ymd(d)]||0; if(v>0){ practised++; xp+=v; weeks[w][0]++; weeks[w][1]+=v; }
       const say=`${nice(d)}: ${v>0?v+" XP":"no practice"}`;
-      const c=el("div",{class:"d"+(v<=0?"":v>=goal?" l3":v>=goal/2?" l2":" l1")+(back===0?" now":""),role:"img","aria-label":say,title:say});
+      const c=el("div",{class:"d"+(v<=0?"":v>=goal?" l3":v>=goal/2?" l2":" l1")+(back===0?" now":""),title:say});
       c.addEventListener("click",()=>{ read.textContent=say; }); grid.append(c);
     }
   }
+  // One stop for a screen reader, week by week, instead of 84 squares.
+  const said=weeks.map(([days,x],w)=>days?`Week of ${nice(at(total-w*7))}: ${plural(days,"day")}, ${x} XP`:"").filter(Boolean);
+  grid.setAttribute("aria-label","Last 12 weeks. "+(said.length?said.join(". "):"No practice yet")+".");
   const key=(cls,t)=>el("span",{},el("i",{class:"yr","aria-hidden":"true"},el("i",{class:"d "+cls,style:"display:block"})),t);
   read.textContent=`${plural(practised,"day")} practised, ${xp} XP. Tap a square for its day.`;
   return [el("span",{class:"lab",style:"margin-top:18px"},"Last 12 weeks"),grid,

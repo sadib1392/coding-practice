@@ -753,10 +753,12 @@ setTimeout(async () => {
     check(/Next: strings tomorrow, lists in 7 days\./.test(dc().textContent), 'and what comes next, with the wait: ' + dc().querySelector('p').textContent);
     check(/Never exported/.test(d.querySelector('#backup').textContent), 'a backup that was never made gets a line');
     const cells = [...d.querySelectorAll('#yr .d:not(.off)')];
-    check(cells.length >= 78 && cells.length <= 84 && cells.every(c => c.getAttribute('aria-label')), `twelve weeks, a label on every day (${cells.length})`);
+    check(cells.length >= 78 && cells.length <= 84 && cells.every(c => c.title), `twelve weeks, a label on every day (${cells.length})`);
     const lv = (c) => /l\d/.exec(c.className); const last = cells.filter(c => lv(c));
     check(last.length === 3 && ['l1', 'l2', 'l3'].every(l => d.querySelector('#yr .' + l)), 'days are shaded by share of the goal, and older ones are left out');
-    check(/5 XP$/.test(d.querySelector('#yr .now').getAttribute('aria-label')), 'today is marked and named');
+    check(/5 XP$/.test(d.querySelector('#yr .now').title), 'today is marked and named');
+    check(/Week of .*: \d+ days?, \d+ XP/.test(d.querySelector('#yr').getAttribute('aria-label')), 'the grid reads as weeks, one stop for a screen reader');
+    check([...d.querySelectorAll('.card')].every(c => c.querySelector('h2,h3,[role=heading]') || !c.querySelector('.lab')), 'every labelled ledger card has a heading');
     const list = () => [...d.querySelectorAll('.card')].find(c => /^Sessions/.test(c.textContent)); const rows = () => list().querySelectorAll('.row').length;
     const older = () => [...list().querySelectorAll('button')].find(b => /older/.test(b.textContent));
     check(rows() === 12 && older(), 'twelve sessions first'); older().click();
