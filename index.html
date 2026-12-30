@@ -123,6 +123,7 @@
   .jumprow{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 2px}
   .jumprow .ghost{flex:1 1 auto}
   .extlink{color:var(--teal);display:inline-flex;align-items:center;min-height:44px}
+  h2[tabindex="-1"]:focus,h3[tabindex="-1"]:focus,.card[tabindex="-1"]:focus,.quest[tabindex="-1"]:focus{outline:none}   /* moved there by the app, not a control */
   :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
   textarea:focus-visible{outline-offset:0}
   .prob{margin-top:14px;padding-top:14px;border-top:1px solid var(--rule)}
@@ -1772,6 +1773,7 @@ const runnerMem={};
 function runnerEl(lang,opts){
   const wrap=el("div",{});
   const ta=el("textarea",{class:"runbox",spellcheck:"false",autocapitalize:"off",autocorrect:"off",
+    "aria-label":(opts&&String(opts.key||"").startsWith("play|")?"Playground: ":"Try it: ")+LANGS[lang].label+(lang==="mermaid"?" source":" code"),
     placeholder:lang==="mermaid"?"Type Mermaid source, then Render…":`Type ${LANGS[lang].label} here, then Run…`});
   const btn=el("button",{class:"ghost",style:"margin-top:10px"},lang==="mermaid"?"Render diagram":"Run code");
   // Python code that calls input() reads its answers from here, one per line.
@@ -2202,6 +2204,7 @@ function openBook(chId,sec){
     if(n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
     // A pointed-to section briefly marks itself so you can see where you landed.
     if(sec!=null){ n.classList.remove("secflash"); void n.offsetWidth; n.classList.add("secflash"); }
+    if(target>0) focusHeading(n.querySelector("h3"));
   },60);
 }
 // Reading time from the chapter data, at 200 words a minute for prose and
@@ -2307,12 +2310,39 @@ function askPersist(){
 
 
 /* ============ PWA: install + offline runtime ============ */
-let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0;
+// The version of this page. Always equal to SHELL in sw.js (sw_check fails
+// if they differ), so the page can tell when a newer one has been installed.
+const APP_VERSION="shell-v49";
+const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
+let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, newVersion=false;
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").then(r=>{swReg=r; askRuntime();}).catch(()=>{});
   navigator.serviceWorker.addEventListener("message",e=>{
-    if(e.data&&e.data.type==="runtime-status"){ cachedFiles=e.data.files; cachedPy=e.data.py||0; cachedR=e.data.r||0; softRefresh(); }
+    if(!e.data||e.data.type!=="runtime-status") return;
+    // Only a higher number is news: right after an update the page itself can
+    // be newer than the worker still answering.
+    if(verNo(e.data.shell)>verNo(APP_VERSION)) showNewVersion();
+    cachedFiles=e.data.files; cachedPy=e.data.py||0; cachedR=e.data.r||0; softRefresh();
   });
+  // A new service worker has taken over: ask which version it brought.
+  navigator.serviceWorker.addEventListener("controllerchange",()=>askRuntime());
+  // A home-screen app can sit open for days, and the browser only looks for
+  // updates on a page load. Look again when you come back, at most hourly.
+  let lastLook=Date.now();
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden||!swReg||!swReg.update||Date.now()-lastLook<36e5) return;
+    lastLook=Date.now(); try{ const p=swReg.update(); if(p&&p.catch) p.catch(()=>{}); }catch(e){}
+  });
+}
+function versionCard(){
+  return el("div",{class:"card",id:"newversion",role:"status"},el("div",{class:"row",style:"align-items:center;flex-wrap:wrap"},
+    el("span",{style:"font-size:15px"},"A new version is ready."),
+    el("button",{class:"ghost",onclick:()=>{ flushAnswers(); persist(); location.reload(); }},"Reload")));
+}
+// Slipped in above the page content, so whatever you are typing stays put.
+function showNewVersion(){
+  if(newVersion) return; newVersion=true;
+  const nav=$("#app nav"); if(nav) nav.after(versionCard());
 }
 function askRuntime(){ if(navigator.serviceWorker&&navigator.serviceWorker.controller)
   navigator.serviceWorker.controller.postMessage("runtime-status"); }
@@ -2487,10 +2517,43 @@ function wireHighlighting(){
 // phone's back gesture moves between them and a reload returns to the same
 // screen. Guarded: history and location can be missing or locked.
 let routing=false;
+// Each visited screen gets a number in its history entry. When you leave one,
+// its scroll position is kept in memory (never stored) under that number, so
+// the back gesture lands where you were. The position is measured from the
+// nearest section or question, which holds up if boxes above it have closed.
+let navId=0, navTop=0, navigated=false;
+const scrollMem={};
+try{ if("scrollRestoration" in history) history.scrollRestoration="manual"; }catch(e){}
+function keepScroll(){
+  try{
+    let near=null;
+    document.querySelectorAll('#app [id^="bsec"],#app [id^="bq"],#app .card').forEach(n=>{ const y=n.getBoundingClientRect().top; if(y<=8) near={n,y}; });
+    const same=near?[...document.querySelectorAll('#app [id^="bsec"],#app [id^="bq"],#app .card')].indexOf(near.n):-1;
+    scrollMem[navId]={y:window.scrollY||0,at:same,off:near?-near.y:0};
+  }catch(e){}
+}
+function restoreScroll(){
+  const m=scrollMem[navId]; if(!window.scrollTo) return;
+  const go=()=>{ try{
+    const n=m&&m.at>=0?document.querySelectorAll('#app [id^="bsec"],#app [id^="bq"],#app .card')[m.at]:null;
+    window.scrollTo(0,n?n.getBoundingClientRect().top+(window.scrollY||0)+m.off:m?m.y:0);
+  }catch(e){} };
+  go(); if(window.requestAnimationFrame) requestAnimationFrame(go);   // again once laid out
+}
+// Screen readers: after a move to another screen, focus its heading so the
+// change is read out. Never on a redraw of the same screen.
+function focusHeading(n){
+  n=n||$("#bookcard h2")||$("#screenhead")||$("#app h2"); if(!n||!n.focus) return;
+  n.setAttribute("tabindex","-1"); try{ n.focus({preventScroll:true}); }catch(e){}
+}
 function screenHash(){ return view==="book"?(bookCh?"#book/"+bookCh:"#book"):"#"+view; }
 function syncHash(){
   if(routing) return;
-  try{ if(location.hash!==screenHash()&&history.pushState) history.pushState(null,"",screenHash()); }catch(e){}
+  try{ if(location.hash!==screenHash()&&history.pushState){
+    navId=++navTop; history.pushState({n:navId},"",screenHash());
+    if(window.scrollTo) window.scrollTo(0,0);   // a new screen starts at its top
+    focusHeading();
+  } }catch(e){}
 }
 function readHash(){
   const h=String((typeof location!=="undefined"&&location.hash)||"").replace(/^#/,"");
@@ -2500,8 +2563,16 @@ function readHash(){
   if(v==="book"&&ch&&chapterById(ch)){ bookCh=ch; const l=bookLangOf(ch); if(S.lang!==l){ S.lang=l; persist(); } }
   return true;
 }
-window.addEventListener("popstate",()=>{ routing=true; try{ if(!readHash()){ view="practice"; bookCh=null; } render(); } finally{ routing=false; } });
+window.addEventListener("popstate",(e)=>{
+  keepScroll();
+  navId=(e.state&&typeof e.state.n==="number")?e.state.n:0; navTop=Math.max(navTop,navId);
+  routing=true;
+  try{ if(!readHash()){ view="practice"; bookCh=null; } render(); restoreScroll(); focusHeading(); } finally{ routing=false; }
+});
 function render(){
+  // A chapter belongs to one book, so switching language leaves it.
+  if(bookCh&&bookLangOf(bookCh)!==S.lang) bookCh=null;
+  if(!routing&&(typeof location!=="undefined")&&location.hash!==screenHash()) keepScroll();
   ensureGame();
   const bq=$("#backq"); if(bq&&(view!=="book"||bq.dataset.ch!==bookCh)) bq.remove();
   const app=$("#app"); app.innerHTML="";
@@ -2531,6 +2602,10 @@ function render(){
     el("span",{class:"lab"},`${S.queue.length} submission${S.queue.length>1?"s":""} awaiting real execution`),
     el("button",{class:"ghost",style:"margin-top:10px",onclick:drainQueue},"Grade queued")));
 
+  if(newVersion) app.append(versionCard());
+  // Practice and Ledger open on a card, not a title, so they get a heading
+  // that only screen readers see.
+  if(view!=="book") app.append(el("h2",{id:"screenhead",class:"sr"},view==="ledger"?"Ledger":"Practice"));
   if(view==="ledger"){ renderLedger(app,solid,shaky); }
   else if(view==="book"){ renderBook(app); }
   else{
@@ -2807,7 +2882,7 @@ function renderTask(app){
     const d=el("details",{class:"seclist",style:"margin-top:12px"},el("summary",{},"Your passing solution"),el("pre",{},sol));
     c.append(d);
   }
-  const ta=el("textarea",{id:"code",spellcheck:"false",autocapitalize:"off",autocorrect:"off",placeholder:`Write your ${LANGS[S.lang].label} here…`});
+  const ta=el("textarea",{id:"code","aria-label":`Your ${LANGS[S.lang].label} for ${task.t}`,spellcheck:"false",autocapitalize:"off",autocorrect:"off",placeholder:`Write your ${LANGS[S.lang].label} here…`});
   ta.value = draftFor(task);
   // Editing after a run restarts the clock, so time spent fixing code counts.
   ta.addEventListener("input",e=>{ saveDraft(e.target.value); if(!running) startTimer(); });
@@ -3104,7 +3179,7 @@ function renderChapter(app,chId,ch){
   c.append(list);
   ch.sections.forEach((sec,si)=>{
     const s=el("div",{id:"bsec"+si,style:"margin-top:24px;padding-top:18px;border-top:1px solid var(--rule)"});
-    s.append(el("div",{style:"font-size:17px;font-weight:500;margin-bottom:10px"},sec.t,el("span",{class:"secmin"},`about ${secMinutes(sec)} min`)));
+    s.append(el("h3",{style:"font-size:17px;font-weight:500;margin:0 0 10px"},sec.t,el("span",{class:"secmin"},`about ${secMinutes(sec)} min`)));
     sec.body.forEach((blk,bi)=>{
       const k=blk[0], v=blk[1];
       if(k==="p") s.append(hlElK("p","read","book|"+chId+"|s"+si+"|b"+bi,v));
@@ -3470,6 +3545,7 @@ function renderLedger(app,solid,shaky){
   row("Hearts","hearts","Wrong answers cost a heart. Off means unlimited attempts. Reading is never blocked either way.");
   row("Sound and vibration","sound");
   row("Celebration animation","motion");
+  st.append(el("p",{class:"meta",style:"margin:14px 0 0"},"App version "+APP_VERSION.replace("shell-v","")));
   app.append(st);
 
   const lad=el("div",{class:"card"},el("span",{class:"lab"},LANGS[S.lang].label+" ladder"));
@@ -3518,7 +3594,8 @@ window.addEventListener("error",function(e){
 });
 try{ restoreDraftTask(); }catch(e){}
 try{ routing=true; readHash(); }catch(e){} finally{ routing=false; }
-try{ if(history.replaceState&&!location.hash) history.replaceState(null,"",screenHash()); }catch(e){}
+try{ const st=history.state; navId=navTop=(st&&typeof st.n==="number")?st.n:0;
+  if(history.replaceState) history.replaceState({n:navId},"",location.hash||screenHash()); }catch(e){}
 askPersist();
 // Launched online with answers still queued: grade them now.
 setTimeout(()=>{ if(S.queue.length&&online()&&!busy) drainQueue(); },1500);

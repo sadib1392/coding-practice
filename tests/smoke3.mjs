@@ -12,6 +12,7 @@ function makeDom(seedJSON) {
     runScripts: 'dangerously', pretendToBeVisual: true,
     url: 'https://sadib1392.github.io/coding-practice/',
     beforeParse(win) {
+      win.scrollTo = () => {};
       if (seedJSON) { try { win.localStorage.setItem(KEY, seedJSON); } catch (e) {} }
       // The real page loads the book/chNN.js files via script tags BEFORE the
       // inline script; jsdom-from-string skips external scripts, so replicate

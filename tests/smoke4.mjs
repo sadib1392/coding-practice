@@ -11,11 +11,13 @@ const chapterSrc = fs.readdirSync(bookDir).filter(f => /^(ch|r)\d+\.js$/.test(f)
   .map(f => fs.readFileSync(new URL(f, bookDir), 'utf8'));
 const KEY = 'practicelog.offline.v1';
 
-function makeDom(seedJSON) {
+function makeDom(seedJSON, before) {
   const dom = new JSDOM(html, {
     runScripts: 'dangerously', pretendToBeVisual: true,
     url: 'https://sadib1392.github.io/coding-practice/',
     beforeParse(win) {
+      if (before) before(win);
+      win.scrollTo = () => {};
       if (seedJSON) { try { win.localStorage.setItem(KEY, seedJSON); } catch (e) {} }
       chapterSrc.forEach(src => { try { win.eval(src); } catch (e) {} });
     },
@@ -461,6 +463,65 @@ setTimeout(async () => {
     const tb = d.querySelector('#btry textarea.runbox'); tb.value = 'z = 3'; tb.dispatchEvent(new w.Event('input'));
     w.eval('render()');
     check(d.querySelector('#btry textarea.runbox').value === 'z = 3', 'Try it keeps its code through a redraw');
+  }
+
+  // --- moving between screens: focus, back gesture, language switch ---
+  {
+    const d22 = makeDom(null); await wait(60);
+    const w = d22.window, d = w.document;
+    const tab = (t) => [...d.querySelectorAll('nav .tab')].find(b => b.textContent.startsWith(t));
+    check(d.activeElement === d.body, 'opening the app does not move focus');
+    tab('LEDGER').click();
+    check(d.activeElement.id === 'screenhead' && d.activeElement.textContent === 'Ledger', 'a new screen moves focus to its heading');
+    const goal = [...d.querySelectorAll('button')].find(b => /100 XP\/day/.test(b.textContent)); goal.focus(); goal.click();
+    check(d.activeElement.id !== 'screenhead', 'a redraw of the same screen does not');
+    tab('BOOK').click();
+    check(d.activeElement.tagName === 'H2' && /Automate/.test(d.activeElement.textContent), 'the book page focuses its title');
+    w.eval('openBook("ch03",4)'); await wait(90);
+    check(d.activeElement.tagName === 'H3' && d.activeElement.closest('#bsec4'), 'opening a section focuses that section');
+    let to = null; w.scrollTo = (x, y) => { to = y; };
+    w.scrollY = 1234; w.eval('bookCh=null; render()');
+    check(to === 0, 'a new screen starts at the top');
+    w.history.back(); await wait(60);
+    check(w.eval('bookCh') === 'ch03' && w.eval('scrollMem[navId].y') === 1234, 'going back reopens the chapter and still knows its place');
+    tab('R').click();
+    check(w.eval('bookCh') === null && w.location.hash === '#book', 'switching language leaves the other book\'s chapter');
+  }
+
+  // --- every field has a name, on every kind of screen ---
+  {
+    const d23 = makeDom(null); await wait(60);
+    const w = d23.window, d = w.document;
+    const unnamed = () => [...d.querySelectorAll('#app textarea, #app input, #app select')].filter(n => !(n.getAttribute('aria-label') || '').trim()).length;
+    let bad = 0;
+    for (const l of ['python', 'javascript', 'r', 'mermaid']) { w.eval(`S.lang="${l}"; view="practice"; newTask()`); bad += unnamed(); }
+    for (const v of ['view="book"; bookCh=null', 'S.lang="python"; view="book"; bookCh="ch02"', 'view="ledger"']) { w.eval(v + '; render()'); bad += unnamed(); }
+    check(bad === 0, `every text field and picker has an accessible name (${bad} without)`);
+    w.eval('S.lang="python"; view="practice"; newTask()');
+    check(d.querySelector('#code').getAttribute('aria-label') === 'Your Python for ' + w.eval('task.t'), 'the drill box names its language and exercise');
+  }
+
+  // --- a newer service worker is announced, never forced ---
+  {
+    let handlers = {};
+    const dv = makeDom(null, (win) => {
+      Object.defineProperty(win.navigator, 'serviceWorker', { configurable: true, value: {
+        register: () => Promise.resolve({ update: () => Promise.resolve() }), controller: { postMessage() {} },
+        addEventListener: (t, f) => { (handlers[t] = handlers[t] || []).push(f); } } });
+    });
+    await wait(60);
+    const w = dv.window, d = w.document, n = +w.eval('APP_VERSION').match(/\d+/)[0];
+    const say = (v) => handlers.message.forEach(f => f({ data: { type: 'runtime-status', shell: 'shell-v' + v, files: 0 } }));
+    say(n); check(!d.querySelector('#newversion'), 'the same version says nothing');
+    say(n - 1); check(!d.querySelector('#newversion'), 'an older worker says nothing');
+    w.eval('S.lang="python"; newTask()');
+    const box = d.querySelector('#code'); box.value = 'half typed'; box.focus();
+    check(handlers.controllerchange.length === 1, 'a worker change is watched for');
+    say(n + 1);
+    check(/A new version is ready/.test((d.querySelector('#newversion') || {}).textContent || ''), 'a newer worker shows the notice');
+    check(d.querySelector('#code') === box && box.value === 'half typed' && d.activeElement === box, 'the notice does not disturb typing');
+    w.eval('view="ledger"; render()');
+    check(!!d.querySelector('#newversion') && d.querySelector('#app').textContent.includes('App version ' + n), 'the notice stays, and the ledger shows the version');
   }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);

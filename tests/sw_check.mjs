@@ -2,7 +2,8 @@
 // 1. Every book/*.js file has a <script src> tag in index.html, an id in its
 //    book's order list, and an entry in sw.js APP_FILES, and nothing is
 //    listed that does not exist.
-// 2. If any precached file differs from origin/main while SHELL is the same
+// 2. APP_VERSION in index.html equals SHELL.
+// 3. If any precached file differs from origin/main while SHELL is the same
 //    as origin/main's, fail: users would keep the stale cache. Skipped with a
 //    note when git or origin/main is unavailable.
 import fs from 'fs';
@@ -29,6 +30,10 @@ for (const a of appFiles) check(fs.existsSync(new URL(a, root)), `sw.js precache
 for (const o of orders) check(files.includes(o), `order list names ${o.replace('.js', '')}, which has no file`);
 
 const shellOf = (src) => (src.match(/const SHELL = "([^"]+)"/) || [])[1];
+// The page compares its own version with the worker's to say "a new version is
+// ready", so the two must carry the same number.
+const appVer = (html.match(/const APP_VERSION="([^"]+)"/) || [])[1];
+check(appVer === shellOf(sw), `APP_VERSION in index.html (${appVer}) and SHELL in sw.js (${shellOf(sw)}) differ`);
 const git = (...a) => spawnSync('git', a, { cwd: new URL('.', root).pathname, encoding: 'utf8' });
 const base = git('show', 'origin/main:sw.js');
 if (base.status !== 0) console.log('  skip: origin/main not available, SHELL bump not checked');

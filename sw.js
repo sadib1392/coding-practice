@@ -1,5 +1,5 @@
 /* Practice Log service worker */
-const SHELL = "shell-v48";
+const SHELL = "shell-v49";
 const RUNTIME = "pyodide-v1";
 
 const APP_FILES = [
@@ -154,7 +154,7 @@ self.addEventListener("message", async (e) => {
     const cache = await caches.open(RUNTIME);
     const keys = await cache.keys();
     const urls = keys.map((k) => k.url);
-    e.source.postMessage({ type: "runtime-status", files: keys.length,
+    e.source.postMessage({ type: "runtime-status", shell: SHELL, files: keys.length,
       py: urls.filter((u) => u.includes("pyodide")).length,
       r: urls.filter((u) => u.includes("r-wasm.org")).length });
   }
