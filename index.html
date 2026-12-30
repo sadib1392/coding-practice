@@ -77,6 +77,7 @@
       radial-gradient(farthest-side at 0 50%,rgba(20,25,22,.22),transparent) left center/10px 100% no-repeat scroll,
       radial-gradient(farthest-side at 100% 50%,rgba(20,25,22,.22),transparent) right center/10px 100% no-repeat scroll,
       var(--deep)}
+  pre.runout{max-height:60vh;overflow:auto}   /* a runaway loop must not bury the page */
   pre.sig{white-space:pre-wrap}   /* error messages read as sentences: wrap them */
   button{font-family:var(--sans);cursor:pointer}
   .tab{font-size:12px;font-weight:500;letter-spacing:.05em;background:transparent;color:var(--soft);
@@ -93,6 +94,8 @@
   textarea.qans{min-height:68px;margin-top:10px;padding:10px 12px;
     font-family:var(--serif);font-size:15.5px}
   textarea.runbox{min-height:120px;margin-top:12px}
+  .echorow{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:4px;font-size:14px;color:var(--soft);cursor:pointer}
+  .echorow input{width:20px;height:20px;margin:0;flex:0 0 auto;accent-color:var(--teal)}
   .mmdout{background:var(--card);border:1px solid var(--rule);border-radius:8px;
     padding:12px;overflow-x:auto}
   .mmdout svg{max-width:100%;height:auto}
@@ -1434,48 +1437,200 @@ const todaySecs=()=>{ const d=today(); return (S.sessions||[]).filter(x=>x.date=
 const fmtClock=()=>{ const t=todaySecs(); return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); };
 
 /* ============ execution ============ */
-let pyodide=null, pyTried=false;
 const PY_CDNS=["https://cdn.jsdelivr.net/pyodide/v0.26.4/full/","https://cdnjs.cloudflare.com/ajax/libs/pyodide/0.26.4/"];
+const PY_CACHE="pyodide-v1";   // RUNTIME in sw.js
+const PY_LIMIT_MS=5000;
+// Python runs in a Web Worker, so a loop that never ends can be stopped: the
+// worker is ended after 5 seconds and a new one starts. Where a worker cannot
+// start (no Worker support, or offline with files cached by an older version)
+// it runs on the page as before, without the time limit.
+let pyW=null, pyPage=null, pyBoot=null, pyId=0, pyChain=Promise.resolve();
+const pyReady=()=>!!(pyW||pyPage);
 function inject(base){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=base+"pyodide.js";s.onload=ok;s.onerror=()=>no(new Error("blocked"));document.head.appendChild(s);});}
-async function bootPython(){
-  if(pyodide) return pyodide;
+// The runner core, self-contained like jsRunCore so the same source runs in
+// the worker and on the page. onStart is called when the learner's own code
+// begins (after any downloads); onOut gets each printed line.
+function pyRunner(py,onStart,onOut){
+  // The >>> prompt, for book examples written as an interactive session: each
+  // statement is echoed with its prompt, a bare expression prints its value,
+  // and an error prints its last line and moves on, as the books show it.
+  const REPL=`
+import codeop, traceback
+def pl_repl(src, ns):
+    lines = src.replace('\\r', '').split('\\n')
+    i = 0
+    while i < len(lines):
+        if not lines[i].strip():
+            i += 1
+            continue
+        buf = [lines[i]]
+        i += 1
+        while i < len(lines):
+            try:
+                more = codeop.compile_command('\\n'.join(buf), '<exec>', 'single') is None
+            except (SyntaxError, ValueError, OverflowError):
+                more = False
+            nxt = next((l for l in lines[i:] if l.strip()), '')
+            joins = nxt[:1] in (' ', '\\t') or nxt.split(':')[0].split(' ')[0] in ('else', 'elif', 'except', 'finally')
+            if not (joins if (more and buf[-1].strip() and buf[0].rstrip().endswith(':')) else (more or (joins and nxt == lines[i]))):
+                break
+            buf.append(lines[i])
+            i += 1
+        while buf and not buf[-1].strip():
+            buf.pop()
+        for k, l in enumerate(buf):
+            print(('... ' if k else '>>> ') + l if l else '...')
+        try:
+            exec(compile('\\n'.join(buf) + '\\n', '<exec>', 'single'), ns)
+        except BaseException as e:
+            print(''.join(traceback.format_exception_only(type(e), e)).strip().split('\\n')[-1])
+pl_repl`;
+  let repl=null, muted=false;
+  const prompt=(code,ns)=>{ if(!repl) repl=py.runPython(REPL,{globals:py.globals.get("dict")()}); repl(code,ns); };
+  // Graded runs (fresh:true) get their own globals, so a name defined in an
+  // earlier run or a Try it box cannot make a wrong answer pass. Free runners
+  // share state on purpose. stderr (warnings) is kept apart from the graded
+  // stdout and shown in its own block.
+  return async function(code,opts){
+    const out=[], warn=[], MAX=20000;
+    py.setStdout({batched:s=>{ if(muted) return; if(out.length<MAX) out.push(s); if(onOut) onOut(s); }}); py.setStderr({batched:s=>{ if(warn.length<MAX) warn.push(s); }});
+    let g=null;
+    if(opts&&opts.fresh){ try{ g=py.globals.get("dict")(); g.set("__name__","__main__"); }catch(e){ g=null; } }
+    const done=(r)=>{ if(warn.length) r.warnings=warn.join("\n"); if(g&&g.destroy){ try{g.destroy();}catch(e){} } try{ py.setStdin({error:true}); }catch(e){} return r; };
+    // Some stdlib modules (sqlite3) are separate downloads in Pyodide. Load
+    // whatever the code imports; offline and uncached, the import error shows.
+    try{ await py.loadPackagesFromImports([...((opts&&opts.before)||[]).map(b=>b.code),code].join("\n")); }catch(e){}
+    // Lines for input(), from a free runner's "Input lines" box. One line per
+    // call; past the end, input() raises EOFError.
+    // Anything else gets no stdin: input() fails at once rather than opening
+    // a browser prompt that blocks the page.
+    if(opts&&Array.isArray(opts.stdin)){ const lines=opts.stdin.slice(); try{ py.setStdin({stdin:()=>lines.length?lines.shift():null,autoEOF:true}); }catch(e){} }
+    else{ try{ py.setStdin({error:true}); }catch(e){} }
+    // An example from the middle of a chapter relies on what came before it:
+    // names, files, tables. Replay those blocks unseen, in an empty folder, so
+    // it prints what the book shows. A graded run goes back to the usual folder.
+    try{
+      if(opts&&opts.before){
+        muted=true;
+        py.runPython("import os, shutil\nos.chdir('/home/pyodide')\nshutil.rmtree('example', ignore_errors=True)\nos.makedirs('example')\nos.chdir('example')\nfor _k in [k for k in globals() if not k.startswith('_')]: del globals()[_k]");
+        for(const [name,text] of Object.entries(opts.files||{})) py.FS.writeFile("/home/pyodide/example/"+name,text);
+        for(const b of opts.before){ try{ if(b.repl) prompt(b.code,py.globals); else await py.runPythonAsync(b.code); }catch(e){} }
+      }else if(opts&&opts.fresh) py.FS.chdir("/home/pyodide");
+      // logging keeps its first configuration for good; a program that
+      // configures it starts clean, as it would on its own.
+      if(opts&&(opts.before||opts.fresh)&&/basicConfig/.test(code)) py.runPython("import sys as _s\n_l = _s.modules.get('logging')\nif _l:\n    _l.disable(0)\n    [_l.root.removeHandler(h) for h in _l.root.handlers[:]]\n    _l.root.setLevel(30)",{globals:py.globals.get("dict")()});
+    }catch(e){} finally{ muted=false; warn.length=0; }
+    if(onStart) onStart();
+    try{
+      if(opts&&opts.repl) prompt(code,g||py.globals);
+      else await py.runPythonAsync(code,g?{globals:g}:undefined);
+      return done({ok:true,output:out.join("\n")});
+    }
+    // Show the learner's own frames: everything from the first File "<exec>"
+    // line (capped at 6), else the last 3 lines. Pyodide's internal frames and
+    // caret-only lines (one unbroken run that overflows a phone) are dropped.
+    catch(e){
+      const ls=String(e.message||e).split("\n").filter(l=>l.trim()&&!/^\s*\^+\s*$/.test(l));
+      // sys.exit() is a normal way to finish, not a crash.
+      if(/^SystemExit(: (0|None))?$/.test((ls[ls.length-1]||"").trim())) return done({ok:true,output:out.join("\n")});
+      const i=ls.findIndex(l=>l.includes('File "<exec>"'));
+      return done({ok:false,output:out.join("\n"),error:(i>=0?ls.slice(i).slice(-6):ls.slice(-3)).join("\n")});
+    }
+  };
+}
+// Runs inside the worker. Every download goes through the service worker's
+// runtime cache by hand, because not every browser lets a service worker see
+// a worker's requests: cached once, Python starts with no signal.
+function pyWorkerMain(CDNS,CACHE){
+  const net=self.fetch.bind(self);
+  self.fetch=async(input,init)=>{
+    const url=typeof input==="string"?input:(input&&input.url)||String(input);
+    let c=null; try{ c=await caches.open(CACHE); const hit=await c.match(url); if(hit&&hit.type!=="opaque") return hit; }catch(e){}
+    const r=await net(input,init);
+    if(c&&r.ok&&!r.redirected){ try{ await c.put(url,r.clone()); }catch(e){} }
+    return r;
+  };
+  const script=async(url)=>{
+    const r=await self.fetch(url); if(!r.ok) throw new Error("blocked");
+    const u=URL.createObjectURL(new Blob([await r.text()],{type:"text/javascript"}));
+    try{ importScripts(u); }finally{ URL.revokeObjectURL(u); }
+  };
+  // The first 400 printed lines also go to the page as they happen, so a run
+  // that has to be stopped can still show what it printed.
+  let run=null, id=0, sent=0;
+  const onOut=(s)=>{ if(sent<400){ sent++; self.postMessage({t:"out",id,line:s}); } };
+  const boot=(async()=>{
+    let err;
+    for(const base of CDNS){
+      try{
+        if(!self.loadPyodide) await script(base+"pyodide.js");
+        if(typeof self._createPyodideModule!=="function") await script(base+"pyodide.asm.js");
+        run=pyRunner(await self.loadPyodide({indexURL:base}),()=>self.postMessage({t:"start",id}),onOut); return;
+      }catch(e){ err=e; }
+    }
+    throw err;
+  })();
+  boot.then(()=>self.postMessage({t:"ready"}),e=>self.postMessage({t:"failed",error:String((e&&e.message)||e)}));
+  self.onmessage=async(e)=>{ id=e.data.id; sent=0; const r=await run(e.data.code,e.data.opts); self.postMessage({t:"done",id,r}); };
+}
+let pyWorkerURL=null;
+function startPyWorker(){
+  return new Promise((ok,no)=>{
+    if(typeof Worker!=="function"||typeof Blob!=="function"||typeof URL==="undefined"||!URL.createObjectURL){ no(new Error("no worker")); return; }
+    let w;
+    try{
+      if(!pyWorkerURL) pyWorkerURL=URL.createObjectURL(new Blob([`const pyRunner=${pyRunner.toString()};\n(${pyWorkerMain.toString()})(${JSON.stringify(PY_CDNS)},${JSON.stringify(PY_CACHE)});`],{type:"text/javascript"}));
+      w=new Worker(pyWorkerURL);
+    }catch(e){ no(e); return; }
+    const fail=(m)=>{ clearTimeout(t); try{w.terminate();}catch(e){} no(new Error(m)); };
+    const t=setTimeout(()=>fail("timeout"),180000);
+    w.onmessage=(e)=>{ if(e.data.t==="ready"){ clearTimeout(t); w.onmessage=null; w.onerror=null; ok(w); } else if(e.data.t==="failed") fail(e.data.error); };
+    w.onerror=(e)=>{ if(e&&e.preventDefault) e.preventDefault(); fail("worker error"); };
+  });
+}
+async function bootPythonPage(){
   let last;
   for(const base of PY_CDNS){
     try{ if(!window.loadPyodide) await inject(base);
-      pyodide = await window.loadPyodide({indexURL:base}); return pyodide; }
+      return pyRunner(await window.loadPyodide({indexURL:base})); }
     catch(e){ last=e; }
   }
-  pyTried=true;
-  throw new Error(online()?"Python runtime unreachable":"no connection");
+  throw last;
 }
-// Graded runs (fresh:true) get their own globals, so a name defined in an
-// earlier run or a Try it box cannot make a wrong answer pass. Free runners
-// share state on purpose. stderr (warnings) is kept apart from the graded
-// stdout and shown in its own block.
-async function runPython(code,opts){
-  const py=await bootPython(); const out=[], warn=[];
-  py.setStdout({batched:s=>out.push(s)}); py.setStderr({batched:s=>warn.push(s)});
-  let g=null;
-  if(opts&&opts.fresh){ try{ g=py.globals.get("dict")(); g.set("__name__","__main__"); }catch(e){ g=null; } }
-  const done=(r)=>{ if(warn.length) r.warnings=warn.join("\n"); if(g&&g.destroy){ try{g.destroy();}catch(e){} } try{ py.setStdin({error:true}); }catch(e){} return r; };
-  // Some stdlib modules (sqlite3) are separate downloads in Pyodide. Load
-  // whatever the code imports; offline and uncached, the import error shows.
-  try{ await py.loadPackagesFromImports(code); }catch(e){}
-  // Lines for input(), from a free runner's "Input lines" box. One line per
-  // call; past the end, input() raises EOFError.
-  // Anything else gets no stdin: input() fails at once rather than opening
-  // a browser prompt that blocks the page.
-  if(opts&&Array.isArray(opts.stdin)){ const lines=opts.stdin.slice(); try{ py.setStdin({stdin:()=>lines.length?lines.shift():null,autoEOF:true}); }catch(e){} }
-  else{ try{ py.setStdin({error:true}); }catch(e){} }
-  try{ await py.runPythonAsync(code,g?{globals:g}:undefined); return done({ok:true,output:out.join("\n")}); }
-  // Show the learner's own frames: everything from the first File "<exec>"
-  // line (capped at 6), else the last 3 lines. Pyodide's internal frames and
-  // caret-only lines (one unbroken run that overflows a phone) are dropped.
-  catch(e){
-    const ls=String(e.message||e).split("\n").filter(l=>l.trim()&&!/^\s*\^+\s*$/.test(l));
-    const i=ls.findIndex(l=>l.includes('File "<exec>"'));
-    return done({ok:false,output:out.join("\n"),error:(i>=0?ls.slice(i).slice(-6):ls.slice(-3)).join("\n")});
-  }
+function bootPython(){
+  if(pyReady()) return Promise.resolve();
+  if(!pyBoot) pyBoot=(async()=>{
+    try{ pyW=await startPyWorker(); }
+    catch(e){
+      try{ pyPage=await bootPythonPage(); }
+      catch(x){ throw new Error(online()?"Python runtime unreachable":"no connection"); }
+    }
+  })().finally(()=>{ pyBoot=null; });
+  return pyBoot;
+}
+// One Python run at a time, in the order they were asked for.
+function runPython(code,opts){
+  const go=()=>runPythonNow(code,opts), p=pyChain.then(go,go);
+  pyChain=p.catch(()=>{});
+  return p;
+}
+async function runPythonNow(code,opts){
+  await bootPython();
+  if(!pyW) return pyPage(code,opts);
+  const w=pyW, id=++pyId, seen=[];
+  return new Promise(resolve=>{
+    let t=null;
+    const end=(r,dead)=>{ clearTimeout(t); w.onmessage=null; w.onerror=null;
+      if(dead){ try{w.terminate();}catch(e){} if(pyW===w) pyW=null; bootPython().catch(()=>{}); }   // the next run finds a new worker ready
+      resolve(r); };
+    w.onmessage=(e)=>{ const m=e.data; if(m.id!==id) return;
+      if(m.t==="start") t=setTimeout(()=>end({ok:false,stopped:true,output:seen.join("\n"),
+        error:`Stopped after ${PY_LIMIT_MS/1000} seconds. Check that your loop can end: something in its condition has to change on every pass.`},true),PY_LIMIT_MS);
+      else if(m.t==="out") seen.push(m.line);
+      else if(m.t==="done") end(m.r); };
+    w.onerror=(e)=>{ if(e&&e.preventDefault) e.preventDefault(); end({ok:false,output:seen.join("\n"),error:String((e&&e.message)||"Python stopped unexpectedly.")},true); };
+    w.postMessage({id,code,opts:opts||{}});
+  });
 }
 // The JavaScript runner core. It is self-contained so the same source runs
 // in a Worker (see runJS) or, where Workers are missing, on the page.
@@ -1530,7 +1685,7 @@ async function runJS(code){
   }catch(e){ w=null; }
   if(!w) return jsRunCore(code);
   return new Promise(resolve=>{
-    const t=setTimeout(()=>{ try{w.terminate();}catch(e){} resolve({ok:false,output:"",error:`Stopped after ${JS_LIMIT_MS/1000} seconds. The code may be stuck in a loop that never ends.`}); },JS_LIMIT_MS+700);
+    const t=setTimeout(()=>{ try{w.terminate();}catch(e){} resolve({ok:false,stopped:true,output:"",error:`Stopped after ${JS_LIMIT_MS/1000} seconds. The code may be stuck in a loop that never ends.`}); },JS_LIMIT_MS+700);
     w.onmessage=e=>{ clearTimeout(t); try{w.terminate();}catch(x){} resolve(e.data); };
     w.onerror=e=>{ clearTimeout(t); try{w.terminate();}catch(x){} if(e&&e.preventDefault) e.preventDefault(); resolve({ok:false,output:"",error:String(e&&e.message||"The code could not run.")}); };
     w.postMessage(code);
@@ -1850,42 +2005,59 @@ if(window.visualViewport){
 // What you typed in a Playground or Try it box, kept in memory per box so a
 // redraw (a lesson opening, a setting changing) does not empty it. Not
 // stored: these boxes are scratch space.
-const runnerMem={};
+const runnerMem={}, runnerLive={};
 function runnerEl(lang,opts){
   const wrap=el("div",{});
   const ta=el("textarea",{class:"runbox",spellcheck:"false",autocapitalize:"off",autocorrect:"off",
     "aria-label":(opts&&String(opts.key||"").startsWith("play|")?"Playground: ":"Try it: ")+LANGS[lang].label+(lang==="mermaid"?" source":" code"),
     placeholder:lang==="mermaid"?"Type Mermaid source, then Render…":`Type ${LANGS[lang].label} here, then Run…`});
-  const btn=el("button",{class:"ghost",style:"margin-top:10px"},lang==="mermaid"?"Render diagram":"Run code");
+  const idle=lang==="mermaid"?"Render diagram":"Run code";
+  const btn=el("button",{class:"ghost",style:"margin-top:10px"},idle);
   // Python code that calls input() reads its answers from here, one per line.
   const stdinBox=lang==="python"?el("textarea",{class:"runbox",rows:"2",style:"min-height:0;margin-top:8px",spellcheck:"false",autocapitalize:"off",autocorrect:"off",
     placeholder:"Input lines for input(), one per line (optional)","aria-label":"Input lines for input()"}):null;
+  // Prompt mode: every bare expression prints its value, as at Python's >>>.
+  const echo=lang==="python"?el("input",{type:"checkbox",class:"echo"}):null;
   const mk=opts&&opts.key;
-  if(mk&&runnerMem[mk]){ ta.value=runnerMem[mk].code||""; if(stdinBox) stdinBox.value=runnerMem[mk].stdin||""; }
-  const remember=()=>{ if(mk) runnerMem[mk]={code:ta.value,stdin:stdinBox?stdinBox.value:""}; };
+  if(mk&&runnerMem[mk]){ ta.value=runnerMem[mk].code||""; if(stdinBox) stdinBox.value=runnerMem[mk].stdin||""; if(echo) echo.checked=!!runnerMem[mk].echo; }
+  const remember=()=>{ if(mk) runnerMem[mk]=Object.assign(runnerMem[mk]||{},{code:ta.value,stdin:stdinBox?stdinBox.value:"",echo:!!(echo&&echo.checked)}); };
+  if(echo) echo.addEventListener("change",remember);
+  // The input-lines box only takes up room when the code asks for input.
+  const needStdin=()=>{ if(stdinBox) stdinBox.style.display=/\binput\s*\(/.test(ta.value)||stdinBox.value?"":"none"; };
+  needStdin(); ta.addEventListener("input",needStdin);
   ta.addEventListener("input",remember); if(stdinBox) stdinBox.addEventListener("input",remember);
   const outWrap=el("div",{style:"display:none;margin-top:10px"});
   const outLab=el("span",{class:"lab"},"Output");
   const outPre=el("pre",{style:"margin-top:6px"});
   outWrap.append(outLab,outPre);
+  // The page can be redrawn while code runs. The result is kept with the box's
+  // code and shown in whichever copy of the box is on screen.
+  const show=(label,text)=>{ outLab.textContent=label; outPre.textContent=text; outWrap.style.display="block"; diagram.style.display="none"; };
+  const draw=(svg)=>{ diagram.innerHTML=svg; diagram.style.display="block"; outWrap.style.display="none"; };
+  const setBusy=(label)=>{ btn.disabled=!!label; btn.textContent=label||idle; };
+  const live=mk?(runnerLive[mk]={show,draw,setBusy}):{show,draw,setBusy};
+  const now=()=>mk?runnerLive[mk]:live;
   const diagram=el("div",{class:"mmdout",style:"display:none;margin-top:10px"});
   btn.addEventListener("click",async()=>{
     const code=ta.value; if(!code.trim()||btn.disabled) return;
-    const orig=btn.textContent; btn.disabled=true;
-    btn.textContent=lang==="python"&&!pyodide?"Booting Python (one-time download)…"
+    const say=(label)=>{ if(mk) runnerMem[mk].busy=label; now().setBusy(label); };
+    const put=(label,text)=>{ if(mk) runnerMem[mk].out=[label,text]; now().show(label,text); };
+    remember(); say(lang==="python"&&!pyReady()?"Booting Python (one-time download)…"
                   :lang==="r"&&!webR?"Booting R (one-time download)…"
-                  :lang==="mermaid"&&!mermaidMod?"Loading Mermaid…":"Running…";
+                  :lang==="mermaid"&&!mermaidMod?"Loading Mermaid…":"Running…");
     try{
       if(lang==="mermaid"){
         // Rendering the user's own source; same trust model as runJS.
-        diagram.innerHTML=await renderMermaid(code);
-        diagram.style.display="block"; outWrap.style.display="none";
+        const svg=await renderMermaid(code);
+        if(mk){ runnerMem[mk].out=null; runnerMem[mk].svg=svg; } now().draw(svg);
       }else{
         let res;
         if(lang==="javascript") res=await runJS(code);
         else if(lang==="python"){
           const lines=stdinBox&&stdinBox.value?stdinBox.value.split("\n"):[];
-          res=await runPython(code,{stdin:lines});
+          // Set by runInTry for one run: the chapter's earlier examples.
+          const ctx=ta._ctx||{}; ta._ctx=null;
+          res=await runPython(code,Object.assign({stdin:lines,repl:!!(echo&&echo.checked)},ctx));
           if(res.warnings) res.output=[res.output,res.warnings].filter(Boolean).join("\n");
           if(!res.ok&&/EOFError/.test(res.error||"")) res.error+=`\n\nThe code asked for more input than the Input lines box holds (${lines.length} line${lines.length===1?"":"s"}). Add one line per input() call.`;
         }
@@ -1893,25 +2065,21 @@ function runnerEl(lang,opts){
           // library()/require() calls name the packages the code needs — install
           // them like a chapter's pkgs list so scratch code matches chapter code.
           const detected=[...code.matchAll(/\b(?:library|require)\(\s*["']?([A-Za-z][A-Za-z0-9.]*)["']?\s*\)/g)].map(m=>m[1]);
-          onRInstall=(ps)=>{ btn.textContent=pkgPhrase(ps); };
+          onRInstall=(ps)=>say(pkgPhrase(ps));
           try{ res=await runR(code,[...new Set([...(opts&&opts.pkgs||[]),...detected])]); }
           finally{ onRInstall=null; }
         }else res={ok:false,output:"",error:"This language does not execute in the app."};
-        outLab.textContent=res.ok?"Output":res.runtime?"Could not load a package":"Output · error";
         if(res.runtime){ resetR(); res.error=(res.error||"")+"\n\nThat is a fault in the WebR runtime, not in your code. R restarts on your next run."; }
-        outPre.textContent=(res.output||"")+(res.ok?"":((res.output?"\n":"")+(res.error||"")))||"(nothing printed)";
-        outWrap.style.display="block"; diagram.style.display="none";
+        put(res.ok?"Output":res.runtime?"Could not load a package":"Output · error",
+          (res.output||"")+(res.ok?"":((res.output?"\n":"")+(res.error||"")))||"(nothing printed)");
       }
-    }catch(e){
-      outLab.textContent="Could not run";
-      outPre.textContent=String((e&&e.message)||e);
-      outWrap.style.display="block"; diagram.style.display="none";
-    }
-    btn.disabled=false; btn.textContent=orig;
+    }catch(e){ put("Could not run",String((e&&e.message)||e)); }
+    say(null);
   });
+  if(mk&&runnerMem[mk]){ if(runnerMem[mk].out) show(...runnerMem[mk].out); else if(runnerMem[mk].svg) draw(runnerMem[mk].svg); if(runnerMem[mk].busy) setBusy(runnerMem[mk].busy); }
   wireEditor(ta,lang,()=>btn.click());
   wrap.append(ta);
-  if(stdinBox) wrap.append(stdinBox);
+  if(stdinBox) wrap.append(stdinBox,el("label",{class:"echorow"},echo,"Print each value, like Python's >>> prompt"));
   wrap.append(btn,outWrap,diagram);
   return wrap;
 }
@@ -1989,7 +2157,7 @@ function gradeIt(lang,code,ex,t){
     else if(bad.length){ correctness=2; note=`It parses, but ${bad.length===1?"one thing the brief asks for is":bad.length+" things the brief asks for are"} missing.`; }
     else if(ex.checks.length){ correctness=4; note="It parses, and everything the brief asks for is there. Layout and wording are not checked, so 4 is the most a diagram can score."; }
   }else if(ex){
-    if(!ex.ok){ correctness=1; note="It crashed: "+ex.error; }
+    if(!ex.ok){ correctness=1; note=(ex.stopped?"":"It crashed: ")+ex.error; }
     else if(t.o!=null){
       const hit=sameOutput(ex.output,t.o), spacing=!hit&&norm(ex.output)===norm(t.o);
       correctness=hit?5:spacing?3:2;
@@ -2007,7 +2175,7 @@ function gradeIt(lang,code,ex,t){
     },
     verdict: ex&&ex.checks?(correctness>=4?"Structure matches the brief, checked with Mermaid's own parser.":correctness===1?"It does not parse. Fix the syntax first.":"It parses, but the diagram is not the one asked for. See the checklist above.")
       : correctness===5?"Correct output, verified by running it."
-      : correctness===1?"It does not run. Fix the error before worrying about style."
+      : correctness===1?(ex&&ex.stopped?"It never finished. Find the loop that cannot end.":"It does not run. Fix the error before worrying about style.")
       : correctness===2?"Output did not match. Read the diff line by line."
       : "Graded on static checks only. No runtime is available for this language.",
     mastered: correctness>=4,
@@ -2107,7 +2275,7 @@ async function submitRun(){
   exec=null;
   if(kind==="native"){ exec=await runJS(code); }
   else if(kind==="pyodide"){
-    busy = pyodide?"Running your code…":(online()?"Booting Python (one-time download, about 20 s)":"Checking for the Python runtime…"); render();
+    busy = pyReady()?"Running your code…":(online()?"Booting Python (one-time download, about 20 s)":"Checking for the Python runtime…"); render();
     try{ exec=await runPython(code,{fresh:true}); }
     catch(e){
       S.queue.push({date:today(),lang:S.lang,concept:task.c,title:task.t,code,expected:task.o,secs,book:task.book||null}); persist();
@@ -2421,7 +2589,7 @@ function askPersist(){
     navigator.storage.persisted().then(p=>{
       if(p||!(S.sessions.length||S.game.xp)) return p;
       return navigator.storage.persist();
-    }).then(p=>{ if(typeof p==="boolean"&&p!==storageKept){ storageKept=p; if(view==="ledger") render(); } }).catch(()=>{});
+    }).then(p=>{ if(typeof p==="boolean"&&p!==storageKept){ storageKept=p; softRefresh(); } }).catch(()=>{});
   }catch(e){}
 }
 
@@ -2429,7 +2597,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v50";
+const APP_VERSION="shell-v51";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, newVersion=false;
 if("serviceWorker" in navigator){
@@ -2475,10 +2643,10 @@ async function cacheRuntime(){
   if(!online()){ banner="Connect to wifi first. This downloads about 12 MB."; render(); return; }
   busy="Downloading Python runtime…"; banner=null; render();
   try{
-    await bootPython();
-    await runPython("print('ready')");
-    // Chapter 16 needs sqlite3, which Pyodide ships as its own package.
-    try{ await pyodide.loadPackage("sqlite3"); }catch(e){}
+    // Chapter 16 needs sqlite3, which Pyodide ships as its own package, so the
+    // import fetches and keeps that too.
+    const ready=await runPython("import sqlite3\nprint('ready')");
+    if(!ready.ok) throw new Error(ready.error.split("\n").pop());
     banner="Python runtime cached. It will now work with no signal.";
   }catch(e){ banner="Could not cache the runtime: "+e.message; }
   busy=null; askRuntime(); render();
@@ -2785,10 +2953,14 @@ function render(){
     app.append(pg);
   }
 
+  app.append(footEl());
+  drawToasts(); drawParty(); syncHash();
+}
+function footEl(){
   const foot=el("footer",{});
   // Each runtime is judged on its own files, so caching R no longer reads as
   // Python being ready.
-  const ready = cachedPy>0 || !!pyodide;
+  const ready = cachedPy>0 || pyReady();
   foot.append(el("div",{},
     ready ? "Python is cached and runs with no signal. JavaScript always does. R needs a connection to start for now."
           : "JavaScript runs fully offline. Python needs its runtime cached once while connected. R needs a connection to start for now."));
@@ -2805,8 +2977,7 @@ function render(){
   foot.append(acts);
   if(!standalone()) foot.append(el("div",{style:"margin-top:14px"},
     "Not installed yet. iOS: Share \u2192 Add to Home Screen. Android: menu \u2192 Install app."));
-  app.append(foot);
-  drawToasts(); drawParty(); syncHash();
+  return foot;
 }
 
 /* The always-visible scoreboard: streak, XP, level, hearts, daily goal. */
@@ -3009,10 +3180,9 @@ function renderTask(app){
   wireEditor(ta,S.lang,()=>{ if(!busy) submit(); });
   c.append(ta);
   c.append(el("button",{class:"primary",disabled:busy?"":null,onclick:submit},busy||(LANGS[S.lang].runs?"Run and grade":"Check and grade")));
-  // Python runs on the page itself, so a loop that never ends cannot be
-  // stopped from here. Say so before the run starts: the draft is saved, so
-  // reloading loses nothing.
-  if(busy&&S.lang==="python"&&pyodide) c.append(el("p",{class:"note",style:"margin-top:8px"},"If this never finishes, the code may be looping forever. Reload the app to stop it; your code is saved."));
+  // Only when Python had to start on the page itself: there a loop that never
+  // ends cannot be stopped. The draft is saved, so reloading loses nothing.
+  if(busy&&S.lang==="python"&&pyPage) c.append(el("p",{class:"note",style:"margin-top:8px"},"If this never finishes, the code may be looping forever. Reload the app to stop it; your code is saved."));
   app.append(c);
 }
 
@@ -3053,10 +3223,10 @@ function renderRun(app){
           setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }),80);
       }},"How to read a traceback"));
     }
-    c.append(el("span",{class:"lab",style:"margin-top:10px"},S.lang==="python"?"Traceback":"Error"),el("pre",{class:"sig"},exec.error));
+    c.append(el("span",{class:"lab",style:"margin-top:10px"},S.lang==="python"&&!exec.stopped?"Traceback":"Error"),el("pre",{class:"sig"},exec.error));
   }
   if(exec.warnings) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Python warned (not graded)"),el("pre",{class:"gold"},exec.warnings));
-  c.append(el("span",{class:"lab",style:"margin-top:10px"},"Your output"),el("pre",{},exec.output||"(nothing printed)"));
+  c.append(el("span",{class:"lab",style:"margin-top:10px"},"Your output"),el("pre",{class:"runout"},exec.output||"(nothing printed)"));
   if(task.o!=null&&!pass) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Expected"),el("pre",{class:"teal"},task.o));
   if(exec.ok&&task.o!=null&&!pass){ const d=firstDiff(exec.output,task.o); if(d) c.append(d); }
   app.append(c);
@@ -3290,10 +3460,35 @@ function showBackTo(qi){
 }
 // Chapters whose libraries run only on desktop Python (disclosed in each).
 const DESKTOP_ONLY=["ch13","ch14","ch15","ch17","ch19","ch20","ch21","ch22","ch23","ch24","r22"];
-function runInTry(code){
-  const box=document.querySelector("#btry textarea.runbox"), btn=document.querySelector("#btry button");
+const isTranscript=(v)=>/^\s*>>>/.test(v);
+// The typed lines of a >>> transcript, without prompts or printed results.
+const typedLines=(v)=>v.split("\n").filter(l=>/^(>>>|\.\.\.)( |$)/.test(l)).map(l=>l.replace(/^(>>>|\.\.\.) ?/,"")).join("\n");
+// True for a code block a reader could run: not another block's output, not a
+// data file the chapter shows (ch.files), and not one the chapter lists in
+// noRun (a terminal session, a sample run, a module this runtime lacks).
+function runnableBlock(ch,si,bi){
+  const body=ch.sections[si].body, v=body[bi][1], prev=body[bi-1];
+  if([...Object.values(ch.files||{}),...(ch.noRun||[])].some(f=>f[0]===si&&f[1]===bi)) return false;
+  return isTranscript(v)||!(prev&&prev[0]==="code");
+}
+// What a Python example needs in place: every runnable block before it in the
+// chapter, and the data files the chapter shows (ch.files: name -> [section,
+// block] holding its text).
+function exampleContext(ch,si,bi){
+  const before=[], files={};
+  for(let s=0;s<=si;s++) ch.sections[s].body.forEach((b,i)=>{
+    if(b[0]!=="code"||(s===si&&i>=bi)||!runnableBlock(ch,s,i)) return;
+    before.push(isTranscript(b[1])?{code:typedLines(b[1]),repl:true}:{code:b[1]});
+  });
+  for(const [name,[s,i]] of Object.entries(ch.files||{})) files[name]=ch.sections[s].body[i][1]+"\n";
+  return {before,files};
+}
+function runInTry(code,ctx){
+  const box=document.querySelector("#btry textarea.runbox"), btn=document.querySelector("#btry button"), echo=document.querySelector("#btry input.echo");
   if(!box||!btn) return;
-  box.value=code;
+  const typed=isTranscript(code);
+  box.value=typed?typedLines(code):code; box._ctx=ctx||null;
+  if(echo) echo.checked=typed;
   try{ box.dispatchEvent(new Event("input")); }catch(e){}
   const t=document.getElementById("btry"); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:scrollMode(),block:"start"});
   btn.click();
@@ -3324,12 +3519,11 @@ function renderChapter(app,chId,ch){
       if(k==="p") s.append(hlElK("p","read","book|"+chId+"|s"+si+"|b"+bi,v));
       else if(k==="code"){
         s.append(el("pre",{style:"margin-bottom:13px"},v));
-        // One tap runs an example in the Try it box below. Only on blocks
-        // that look like code: not right after another code block (that is
-        // its output), not a >>> transcript, not in desktop-only chapters.
-        const prev=sec.body[bi-1];
-        if(!(prev&&prev[0]==="code")&&!/^\s*>>>/.test(v)&&!DESKTOP_ONLY.includes(chId))
-          s.append(el("button",{class:"ghost",style:"margin:-6px 0 13px","aria-label":"Run this example in Try it",onclick:()=>runInTry(v)},"Run in Try it ▸"));
+        // One tap runs an example in the Try it box below. Not on printed
+        // output or data files, and not in desktop-only chapters.
+        if(runnableBlock(ch,si,bi)&&!DESKTOP_ONLY.includes(chId))
+          s.append(el("button",{class:"ghost",style:"margin:-6px 0 13px","aria-label":"Run this example in Try it",
+            onclick:()=>runInTry(v,bookLangOf(chId)==="python"?exampleContext(ch,si,bi):null)},"Run in Try it ▸"));
       }
       else if(k==="note") s.append(hlElK("div","hint","book|"+chId+"|s"+si+"|b"+bi,v));
     });
@@ -3710,13 +3904,11 @@ function renderLedger(app,solid,shaky){
   app.append(ses);
 }
 
-// A connection change only touches the status line, so the field you are
-// typing in keeps its focus, cursor and keyboard. A full redraw waits until
-// no field has focus. Back online with queued answers, grade them.
+// Connection and cache news only touches the header and footer, so the page
+// you are on (a field in use, a running example, a revealed answer) stays as
+// it was. Back online with queued answers, grade them.
 function softRefresh(){
-  const a=document.activeElement;
-  const typing=a&&(a.tagName==="TEXTAREA"||a.tagName==="INPUT");
-  if(!typing){ render(); return; }
+  const f=$("#app footer"); if(f) f.replaceWith(footEl());
   const m=$("header .meta");
   if(m) m.textContent=`${S.sessions.reduce((x,s)=>x+s.mins,0)} MIN · ${online()?"ONLINE":"OFFLINE"}`;
 }

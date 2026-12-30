@@ -7,33 +7,10 @@
 // CHROMIUM=/path, default: macOS Google Chrome, then /opt/pw-browsers/chromium),
 // and a network connection for the Pyodide download. Skips (exit 0) with a
 // note when the browser is missing.
-import { chromium } from 'playwright-core';
-import http from 'http';
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { open, checker } from './browser.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const exe = [process.env.CHROMIUM, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/opt/pw-browsers/chromium']
-  .filter(Boolean).find((p) => fs.existsSync(p));
-if (!exe) { console.log('skip: no Chrome or Chromium found (set CHROMIUM=/path)'); process.exit(0); }
-
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-const server = http.createServer((req, res) => {
-  const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) {
-    if (req.url === '/' || req.url.startsWith('/?')) { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(fs.readFileSync(path.join(root, 'index.html'))); }
-    res.writeHead(404); return res.end();
-  }
-  res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' });
-  res.end(fs.readFileSync(p));
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/`;
-
-let fails = 0;
-const check = (c, m) => { console.log((c ? '  ok: ' : '  FAIL: ') + m); if (!c) fails++; };
-const browser = await chromium.launch({ executablePath: exe });
+const { check, done } = checker('PYODIDE CHECK');
+const { browser, url, close } = await open();
 try {
   const page = await browser.newPage({ serviceWorkers: 'block' });
   await page.goto(url);
@@ -59,10 +36,29 @@ try {
   check(r.warn.ok && r.warn.output === "['12', '3']" && /SyntaxWarning/.test(r.warn.warnings || ''), 'a warning is kept out of the graded output');
   check(r.sql.ok && r.sql.output === '42', 'sqlite3 loads and runs');
   check(r.input.ok && r.input.output === 'abab', 'input() reads the input lines');
+  // A loop that never ends: stopped, its first output kept, the page alive
+  // throughout, and Python ready again afterwards.
+  const loop = await page.evaluate(async () => {
+    let beats = 0; const pulse = setInterval(() => beats++, 100); const t0 = Date.now();
+    const r = await runPython('n = 0\nwhile True:\n    n += 1\n    if n < 4: print(n)', { fresh: true });
+    clearInterval(pulse);
+    const ms = Date.now() - t0, next = await runPython('print(6 * 7)', { fresh: true });
+    return { r, beats, ms, next, worker: !!pyW };
+  });
+  check(loop.worker, 'Python runs in a worker');
+  check(!loop.r.ok && loop.r.stopped && /^Stopped after 5 seconds/.test(loop.r.error) && loop.ms < 7000, `an endless loop is stopped (${loop.ms} ms)`);
+  check(loop.r.output === '1\n2\n3', 'and what it printed first is kept');
+  check(loop.beats > 35, `the page stays responsive while it runs (${loop.beats} timer ticks)`);
+  check(loop.next.ok && loop.next.output === '42', 'the next run works');
+  const flood = await page.evaluate(() => runPython("while True:\n    print('again')", { fresh: true }));
+  check(flood.stopped && flood.output.split('\n').length === 400, 'a loop that prints forever is stopped too, with its first 400 lines');
+  const both = await page.evaluate(() => Promise.all([runPython('print(1)'), runPython('print(2)')]).then((a) => a.map((x) => x.output).join()));
+  check(both === '1,2', 'two runs asked for at once both answer, in order');
+  const repl = await page.evaluate(() => runPython("spam = 40\nspam + 2\n'Alice' + 42\nfor i in range(2):\n    print(i)\n\nif spam > 50:\n    'big'\nelse:\n    'small'\nspam", { repl: true, fresh: true }));
+  check(repl.ok && repl.output === ">>> spam = 40\n>>> spam + 2\n42\n>>> 'Alice' + 42\nTypeError: can only concatenate str (not \"int\") to str\n>>> for i in range(2):\n...     print(i)\n0\n1\n>>> if spam > 50:\n...     'big'\n... else:\n...     'small'\n'small'\n>>> spam\n40", 'prompt mode echoes each statement and prints bare values' + (repl.ok ? '' : ' ' + repl.error));
+  if (repl.output && !/'small'\n>>> spam\n40$/.test(repl.output)) console.log(repl.output);
   check(!r.noInput.ok && /OSError|EOFError/.test(r.noInput.error), 'input() with no lines fails at once instead of prompting');
 } finally {
-  await browser.close();
-  server.close();
+  await close();
 }
-console.log(fails ? `PYODIDE CHECK: ${fails} FAILURE(S)` : 'PYODIDE CHECK: ALL PASS');
-process.exit(fails ? 1 : 0);
+done();

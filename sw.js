@@ -1,5 +1,5 @@
 /* Practice Log service worker */
-const SHELL = "shell-v50";
+const SHELL = "shell-v51";
 const RUNTIME = "pyodide-v1";
 
 const APP_FILES = [
@@ -105,7 +105,9 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       caches.open(RUNTIME).then(async (cache) => {
         const hit = await cache.match(req);
-        if (hit) return hit;
+        // An opaque copy (kept from a plain <script> tag) cannot answer a CORS
+        // request, so fetch a readable one instead; it replaces the old copy.
+        if (hit && (hit.type !== "opaque" || req.mode === "no-cors")) return hit;
         try {
           const res = await fetch(req);
           // pyodide.js arrives through a plain <script> tag, so its response is

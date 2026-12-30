@@ -492,7 +492,7 @@ setTimeout(async () => {
   {
     const d23 = makeDom(null); await wait(60);
     const w = d23.window, d = w.document;
-    const unnamed = () => [...d.querySelectorAll('#app textarea, #app input, #app select')].filter(n => !(n.getAttribute('aria-label') || '').trim()).length;
+    const unnamed = () => [...d.querySelectorAll('#app textarea, #app input, #app select')].filter(n => !(n.getAttribute('aria-label') || (n.closest('label') || {}).textContent || '').trim()).length;
     let bad = 0;
     for (const l of ['python', 'javascript', 'r', 'mermaid']) { w.eval(`S.lang="${l}"; view="practice"; newTask()`); bad += unnamed(); }
     for (const v of ['view="book"; bookCh=null', 'S.lang="python"; view="book"; bookCh="ch02"', 'view="ledger"']) { w.eval(v + '; render()'); bad += unnamed(); }
@@ -571,6 +571,27 @@ setTimeout(async () => {
     check(w.eval('task.c') === 'loops' && w.eval('task._review') === true, 'one concept can be reviewed on request');
     w.eval('S.solid.python=[]; newTask("dicts")');
     check(w.eval('task.c') === 'dicts' && !w.eval('task._review'), 'an exercise asked for from a lesson is on that lesson');
+  }
+
+  // --- status news and redraws leave a running example alone ---
+  {
+    const d26 = makeDom(null); await wait(60);
+    const w = d26.window, d = w.document;
+    w.eval('S.lang="python"; openBook("ch02",0); window._go=null; runPython = () => new Promise(r => { window._go = r; });');
+    const T = () => d.querySelector('#btry'), box = T().querySelector('textarea.runbox');
+    check(T().querySelector('textarea[rows]').style.display === 'none', 'the input-lines box is out of the way by default');
+    box.value = 'x = input()'; box.dispatchEvent(new w.Event('input'));
+    check(T().querySelector('textarea[rows]').style.display === '', 'and appears once the code calls input()');
+    const card = d.querySelector('#bookcard');
+    T().querySelector('button').click(); await wait(10);
+    w.eval('cachedPy = 3; softRefresh()');
+    check(d.querySelector('#bookcard') === card && /Python is cached/.test(d.querySelector('footer').textContent), 'cache news updates the footer and nothing else');
+    w.eval('render()');
+    check(T().querySelector('button').disabled, 'after a full redraw the box still shows it is running');
+    w._go({ ok: true, output: 'kept result' }); await wait(10);
+    check(/kept result/.test(T().textContent) && !T().querySelector('button').disabled, 'and the result lands in the box on screen');
+    w.eval('render()');
+    check(/kept result/.test(T().textContent), 'where later redraws keep it');
   }
   console.log(fails === 0 ? '\nSMOKE4: ALL PASS' : `\nSMOKE4: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);
