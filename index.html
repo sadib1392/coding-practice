@@ -1735,9 +1735,12 @@ async function bootR(){
 // default WebR repo. repo.r-wasm.org's RSQLite stopped loading on WebR 0.6.0
 // (Oct 2026: "could not load dynamic lib"); r-dbi's build loads. Mirrored in
 // tests/rverify.mjs so the verify scripts run what the app runs.
-const R_UNIVERSE={RSQLite:"https://r-dbi.r-universe.dev"};
+// DBI comes from there too: that RSQLite needs DBI 1.4, and the default repo's
+// 1.3, once installed, blocks it. dbplyr would bring in the old one.
+const R_UNIVERSE={DBI:"https://r-dbi.r-universe.dev",RSQLite:"https://r-dbi.r-universe.dev"};
 async function ensureRPkgs(pkgs){
   const want=(pkgs||[]).filter(p=>!rInstalled.has(p));
+  if(want.includes("dbplyr")&&!want.includes("DBI")&&!rInstalled.has("DBI")) want.unshift("DBI");
   if(!want.length) return;
   const w=await bootR();
   if(typeof onRInstall==="function"){ try{ onRInstall(want); }catch(e){} }
@@ -1747,12 +1750,53 @@ async function ensureRPkgs(pkgs){
   if(rest.length) await w.installPackages(rest,true);
   want.forEach(p=>rInstalled.add(p));
 }
+// Every package the R chapters, lessons and drills ask for.
+function rPkgsUsed(){
+  const all=new Set(), add=(a)=>(a||[]).forEach(p=>all.add(p));
+  Object.values(BOOKS.r.chapters()).forEach(ch=>add(ch&&ch.pkgs)); (BANK.r||[]).forEach(t=>add(t.pkgs));
+  Object.values(LESSONS.r||{}).forEach(l=>(l.practice||[]).forEach(q=>add(q.pkgs)));
+  return [...all];
+}
+// The files those packages need, dependencies included, as R itself would
+// pick them. They are fetched into the service worker's cache without being
+// installed: unpacking all of them at once is a lot of memory for a phone.
+async function rPkgFiles(){
+  const vec=(a)=>"c("+a.map(p=>JSON.stringify(p)).join(",")+")", all=rPkgsUsed();
+  const code=(pk,repos)=>`local({
+    contrib <- sprintf("%s/bin/emscripten/contrib/%s", ${repos}, sub("[.][^.]+$", "", as.character(getRversion())))
+    info <- available.packages(contriburl = sub("//bin", "/bin", contrib, fixed = TRUE))
+    want <- ${vec(pk)}
+    want <- unique(c(want, unlist(tools::package_dependencies(want, info, c("Depends", "Imports"), recursive = TRUE))))
+    want <- want[want %in% rownames(info)]
+    cat(sprintf("%s/%s_%s.tgz", info[want, "Repository"], want, info[want, "Version"]), sep = "\\n")
+  })`;
+  const out=[], rest=all.filter(p=>!R_UNIVERSE[p]);
+  for(const [pk,repos] of [[rest,'getOption("webr_pkg_repos")'],...all.filter(p=>R_UNIVERSE[p]).map(p=>[[p],vec([R_UNIVERSE[p],"https://repo.r-wasm.org"])])]){
+    if(!pk.length) continue;
+    const r=await runR(code(pk,repos)); if(!r.ok) throw new Error(r.error);
+    out.push(...r.output.split("\n").map(u=>u.trim()).filter(u=>/^https:.*\.tgz$/.test(u)));
+  }
+  return [...new Set(out)];
+}
+// R code gets longer than Python: a first plot takes a phone several seconds.
+const R_LIMIT_MS=30000;
 async function runR(code,pkgs){
   const w=await bootR();
   if(pkgs&&pkgs.length) await ensureRPkgs(pkgs);
-  let shelter=null;
+  let shelter=null, timer=null, stopped=false;
   try{
-    shelter=await new w.Shelter();
+    const late=new Promise((_,no)=>{ timer=setTimeout(()=>{ stopped=true; no(new Error("stopped")); },runR.limit||R_LIMIT_MS); });
+    return await Promise.race([runRNow(w,code,(s)=>{ shelter=s; }),late]);
+  }catch(e){
+    if(!stopped) return {ok:false,output:"",error:String((e&&e.message)||e)};
+    // R cannot be interrupted from here, so this copy is dropped and the next
+    // run starts a new one.
+    shelter=null; if(webR===w) resetR();
+    return {ok:false,stopped:true,output:"",error:`Stopped after ${Math.round((runR.limit||R_LIMIT_MS)/1000)} seconds. Check that your loop can end: something in its condition has to change on every pass. R restarts on your next run.`};
+  }finally{ clearTimeout(timer); if(shelter){ try{shelter.purge();}catch(e){} } }
+}
+async function runRNow(w,code,keep){
+    const shelter=await new w.Shelter(); keep(shelter);
     // captureConditions:false keeps the transcript console-faithful: an R error
     // arrives as the "Error: ..." line R itself prints instead of a JS throw.
     const cap=await shelter.captureR(code,{withAutoprint:true,captureConditions:false});
@@ -1764,9 +1808,6 @@ async function runR(code,pkgs){
     // RSQLite and duckdb, and the failure poisons later loads until reload.
     if(bad&&/could not load dynamic lib|unable to load shared object/.test(out)) return {ok:false,output:out,error:bad.data,runtime:true};
     return bad?{ok:false,output:out,error:bad.data}:{ok:true,output:out};
-  }catch(e){
-    return {ok:false,output:"",error:String((e&&e.message)||e)};
-  }finally{ if(shelter){ try{shelter.purge();}catch(e){} } }
 }
 
 /* ============ free-run scratch (no grading) ============ */
@@ -2028,7 +2069,7 @@ function runnerEl(lang,opts){
   ta.addEventListener("input",remember); if(stdinBox) stdinBox.addEventListener("input",remember);
   const outWrap=el("div",{style:"display:none;margin-top:10px"});
   const outLab=el("span",{class:"lab"},"Output");
-  const outPre=el("pre",{style:"margin-top:6px"});
+  const outPre=el("pre",{class:"runout",style:"margin-top:6px"});
   outWrap.append(outLab,outPre);
   // The page can be redrawn while code runs. The result is kept with the box's
   // code and shown in whichever copy of the box is on screen.
@@ -2597,9 +2638,9 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v52";
+const APP_VERSION="shell-v53";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
-let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, newVersion=false;
+let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], newVersion=false;
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").then(r=>{swReg=r; askRuntime();}).catch(()=>{});
   navigator.serviceWorker.addEventListener("message",e=>{
@@ -2607,7 +2648,7 @@ if("serviceWorker" in navigator){
     // Only a higher number is news: right after an update the page itself can
     // be newer than the worker still answering.
     if(verNo(e.data.shell)>verNo(APP_VERSION)) showNewVersion();
-    cachedFiles=e.data.files; cachedPy=e.data.py||0; cachedR=e.data.r||0; softRefresh();
+    cachedFiles=e.data.files; cachedPy=e.data.py||0; cachedR=e.data.r||0; cachedRPkgs=e.data.rPkgs||[]; softRefresh();
   });
   // A new service worker has taken over: ask which version it brought.
   navigator.serviceWorker.addEventListener("controllerchange",()=>askRuntime());
@@ -2629,8 +2670,11 @@ function showNewVersion(){
   if(newVersion) return; newVersion=true;
   const nav=$("#app nav"); if(nav) nav.after(versionCard());
 }
-function askRuntime(){ if(navigator.serviceWorker&&navigator.serviceWorker.controller)
-  navigator.serviceWorker.controller.postMessage("runtime-status"); }
+// After a forced reload the page has no controller, but the worker still knows.
+function askRuntime(){
+  const sw=navigator.serviceWorker, w=sw&&(sw.controller||(swReg&&swReg.active));
+  if(w) w.postMessage("runtime-status");
+}
 function standalone(){
   try{
     if(window.navigator&&window.navigator.standalone===true) return true;
@@ -2639,28 +2683,46 @@ function standalone(){
   return false;
 }
 
-async function cacheRuntime(){
-  if(!online()){ banner="Connect to wifi first. This downloads about 12 MB."; render(); return; }
-  busy="Downloading Python runtime…"; banner=null; render();
-  try{
-    // Chapter 16 needs sqlite3, which Pyodide ships as its own package, so the
-    // import fetches and keeps that too.
-    const ready=await runPython("import sqlite3\nprint('ready')");
-    if(!ready.ok) throw new Error(ready.error.split("\n").pop());
-    banner="Python runtime cached. It will now work with no signal.";
-  }catch(e){ banner="Could not cache the runtime: "+e.message; }
-  busy=null; askRuntime(); render();
+// Progress and outcome are shown beside the button, in the footer. You can
+// keep reading and practising while a download runs.
+let saving=null, saveNote=null;
+async function saveOffline(size,label,work,done){
+  if(saving) return;
+  if(!online()){ saveNote=`Connect to wifi first. This downloads about ${size} MB.`; softRefresh(); return; }
+  if(!(navigator.serviceWorker&&navigator.serviceWorker.controller)){
+    saveNote="Offline storage is not running on this page yet. Reload the app once, then tap again."; softRefresh(); return; }
+  saveNote=null; saving=label; softRefresh();
+  try{ await work((t)=>{ saving=t; const n=$("#saving"); if(n) n.textContent=t; }); saveNote=done; }
+  catch(e){ saveNote="That did not finish: "+String((e&&e.message)||e).split("\n").pop()+"."; }
+  saving=null; softRefresh(); askRuntime();
 }
-async function cacheR(){
-  if(!online()){ banner="Connect to wifi first. This downloads the R runtime."; render(); return; }
-  busy="Downloading R runtime…"; banner=null; render();
-  try{
-    await bootR();
-    await runR("cat('ready')");
-    banner="R is downloaded and will start faster next time. It still needs a connection to start: offline R is not reliable yet, and packages download on first use.";
-  }catch(e){ banner="Could not cache R: "+e.message; }
-  busy=null; askRuntime(); render();
-}
+const cacheRuntime=()=>saveOffline(12,"Downloading Python…",async()=>{
+  // Chapter 16 needs sqlite3, which Pyodide ships as its own package, so the
+  // import fetches and keeps that too.
+  const r=await runPython("import sqlite3\nprint('ready')"); if(!r.ok) throw new Error(r.error);
+},"Python is saved. It runs with no signal.");
+const cacheR=()=>saveOffline(75,"Downloading R…",async(say)=>{
+  const r=await runR("cat('ready')"); if(!r.ok) throw new Error(r.error);
+  // The engine and the first file it asks for are listed too, so they are
+  // fetched and confirmed even while an older service worker is being replaced.
+  const files=[...["R.wasm","vfs/usr/lib/R/library/translations/DESCRIPTION"].map(f=>WEBR_BASE+f),...await rPkgFiles()];
+  const left=[...files]; let done=0, missed=0;
+  const work=async()=>{ while(left.length){
+    try{ const res=await fetch(left.shift()); if(!res.ok) throw new Error(res.status); await res.arrayBuffer(); }catch(e){ missed++; }
+    say(`Downloading R: file ${++done} of ${files.length}…`);
+  } };
+  await Promise.all([work(),work(),work(),work()]);
+  if(missed) throw new Error(`${missed} of ${files.length} files did not arrive, tap the button again to fetch them`);
+  // "Saved" has to mean stored, not just downloaded: a full phone refuses.
+  if(typeof caches!=="undefined"){
+    let lost=files;
+    for(let i=0;i<20&&lost.length;i++){
+      const kept=await Promise.all(lost.map(u=>caches.match(u))); lost=lost.filter((u,n)=>!kept[n]);
+      if(lost.length) await new Promise(r=>setTimeout(r,500));
+    }
+    if(lost.length) throw new Error(`the browser did not keep ${lost.length} of ${files.length} files, which usually means the phone is short of space`);
+  }
+},"R is saved, with every package its chapters use. It runs with no signal.");
 
 /* ============ highlighting ============ */
 // Highlights are stored as character-offset ranges per prose block, keyed by
@@ -2961,19 +3023,21 @@ function footEl(){
   // Each runtime is judged on its own files, so caching R no longer reads as
   // Python being ready.
   const ready = cachedPy>0 || pyReady();
+  const rAll = cachedR && rPkgsUsed().every(p=>cachedRPkgs.includes(p));
   foot.append(el("div",{},
-    ready ? "Python is cached and runs with no signal. JavaScript always does. R needs a connection to start for now."
-          : "JavaScript runs fully offline. Python needs its runtime cached once while connected. R needs a connection to start for now."));
+    "With no signal: JavaScript always runs. "+
+    (ready?"Python runs. ":"Python needs one download first. ")+
+    (rAll?"R runs, with every package its chapters use.":cachedR?"R runs, but only with packages you have already used here.":"R needs one download first.")));
   const acts=el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"});
-  if(!ready) acts.append(el("button",{class:"ghost",onclick:cacheRuntime},"Cache Python for offline (~12 MB)"));
-  // R's files are cached once fetched; the button only shows until then.
-  if(!webR&&!cachedR) acts.append(el("button",{class:"ghost",onclick:cacheR},"Download R ahead of time"));
+  if(!ready) acts.append(el("button",{class:"ghost",disabled:saving?"":null,onclick:cacheRuntime},"Save Python for offline (~12 MB)"));
+  if(!rAll) acts.append(el("button",{class:"ghost",disabled:saving?"":null,onclick:cacheR},"Save R for offline (~75 MB)"));
   acts.append(el("button",{class:"ghost",onclick:exportData},"Export progress"));
   const picker=el("input",{type:"file",accept:"application/json,.json",style:"display:none","aria-label":"Choose an exported progress file"});
   picker.addEventListener("change",()=>{ const f=picker.files&&picker.files[0]; if(f) importData(f); picker.value=""; });
   acts.append(picker, el("button",{class:"ghost",onclick:()=>picker.click()},"Restore from a file"));
   if(storageKept!==null) acts.append(el("p",{class:"note",style:"margin-top:8px;width:100%"},
     storageKept?"This browser has agreed to keep your progress when it clears space.":"This browser may clear your progress after weeks without use. Export it now and then."));
+  foot.append(el("p",{id:"saving",class:"note",role:"status",style:"margin:10px 0 0"},saving||saveNote||""));
   foot.append(acts);
   if(!standalone()) foot.append(el("div",{style:"margin-top:14px"},
     "Not installed yet. iOS: Share \u2192 Add to Home Screen. Android: menu \u2192 Install app."));

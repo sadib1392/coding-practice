@@ -1,5 +1,5 @@
 /* Practice Log service worker */
-const SHELL = "shell-v52";
+const SHELL = "shell-v53";
 const RUNTIME = "pyodide-v1";
 
 const APP_FILES = [
@@ -95,10 +95,37 @@ const isRuntime = (url) =>
   url.includes("/npm/mermaid") ||
   url.endsWith(".wasm") || url.endsWith(".zip") || url.endsWith(".data");
 
+// R package files are named name_version.tgz. The package list changes over
+// time, so with no signal any kept version of the package will do.
+const pkgStem = (url) => (/^(.*\/)([A-Za-z0-9.]+)_[^/]*\.tgz$/.exec(url) || []).slice(1).join("");
+const pkgCopies = async (cache, url) => {
+  const stem = pkgStem(url);
+  return stem ? (await cache.keys()).filter((k) => k.url !== url && pkgStem(k.url) === stem) : [];
+};
+const noRuntime = () => new Response("", { status: 504, statusText: "offline, runtime not cached" });
+
+// R asks for the size of some of its files (HEAD) before reading them. Answer
+// from the kept copy, so that R starts with no signal. Leaving out
+// Accept-Ranges makes R read the file whole, which is the copy we keep.
+async function runtimeHead(url) {
+  const cache = await caches.open(RUNTIME);
+  let res = await cache.match(url);
+  if (!res || res.type === "opaque") {
+    try {
+      res = await fetch(url);
+      if (!res.ok || res.redirected) return res;
+      await cache.put(url, res.clone()).catch(() => {});
+    } catch (err) { return noRuntime(); }
+  }
+  const size = (await res.arrayBuffer()).byteLength;
+  return new Response(null, { status: 200, headers: { "content-length": String(size), "content-type": res.headers.get("content-type") || "application/octet-stream" } });
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
-  if (req.method !== "GET") return;
   const url = req.url;
+  if (req.method === "HEAD" && url.includes("webr.r-wasm.org")) { e.respondWith(runtimeHead(url)); return; }
+  if (req.method !== "GET") return;
 
   // Runtimes: cache-first and keep forever. This is what makes Python and R work underground.
   if (isRuntime(url)) {
@@ -107,16 +134,26 @@ self.addEventListener("fetch", (e) => {
         const hit = await cache.match(req);
         // An opaque copy (kept from a plain <script> tag) cannot answer a CORS
         // request, so fetch a readable one instead; it replaces the old copy.
-        if (hit && (hit.type !== "opaque" || req.mode === "no-cors")) return hit;
+        // R's package list goes stale, so it comes from the network first.
+        const list = /\/PACKAGES(\.rds|\.gz)?$/.test(url);
+        if (hit && !list && (hit.type !== "opaque" || req.mode === "no-cors")) return hit;
         try {
           const res = await fetch(req);
           // pyodide.js arrives through a plain <script> tag, so its response is
           // opaque; that one case is still cached, for scripts only.
-          const good = res && ((res.ok && !res.redirected) || (res.type === "opaque" && req.destination === "script"));
-          if (good) cache.put(req, res.clone());
+          // r-universe hands package files over from its storage host.
+          const moved = res && res.redirected && !(url.includes(".r-universe.dev") && /gzip|octet-stream|x-tar|x-tgz/.test(res.headers.get("content-type") || ""));
+          const good = res && ((res.ok && !moved) || (res.type === "opaque" && req.destination === "script"));
+          if (good) {
+            // A newer build of a package replaces the one kept before.
+            const old = await pkgCopies(cache, url);
+            e.waitUntil(cache.put(req, res.clone()).then(() => Promise.all(old.map((k) => cache.delete(k)))).catch(() => {}));
+          }
           return res;
         } catch (err) {
-          return new Response("", { status: 504, statusText: "offline, runtime not cached" });
+          if (hit) return hit;
+          const old = await pkgCopies(cache, url);
+          return (old.length && await cache.match(old[0])) || noRuntime();
         }
       })
     );
@@ -159,6 +196,9 @@ self.addEventListener("message", async (e) => {
     const urls = keys.map((k) => k.url);
     e.source.postMessage({ type: "runtime-status", shell: SHELL, files: keys.length,
       py: urls.filter((u) => u.includes("pyodide")).length,
-      r: urls.filter((u) => u.includes("r-wasm.org")).length });
+      // R starts with no signal once its engine and the startup file it asks
+      // about first are both kept. rPkgs: the packages kept, by name.
+      r: urls.some((u) => u.endsWith("/R.wasm")) && urls.some((u) => u.endsWith("/translations/DESCRIPTION")) ? 1 : 0,
+      rPkgs: urls.map((u) => (/\/([A-Za-z0-9.]+)_[^/]*\.tgz$/.exec(u) || [])[1]).filter(Boolean) });
   }
 });

@@ -585,7 +585,7 @@ setTimeout(async () => {
     const card = d.querySelector('#bookcard');
     T().querySelector('button').click(); await wait(10);
     w.eval('cachedPy = 3; softRefresh()');
-    check(d.querySelector('#bookcard') === card && /Python is cached/.test(d.querySelector('footer').textContent), 'cache news updates the footer and nothing else');
+    check(d.querySelector('#bookcard') === card && /JavaScript always runs. Python runs/.test(d.querySelector('footer').textContent), 'cache news updates the footer and nothing else');
     w.eval('render()');
     check(T().querySelector('button').disabled, 'after a full redraw the box still shows it is running');
     w._go({ ok: true, output: 'kept result' }); await wait(10);

@@ -23,7 +23,7 @@ export const solutionList = (ch, exercises) => exercises.map((e) => {
 });
 
 // Mirrors R_UNIVERSE in index.html. Keep the two in step.
-export const R_UNIVERSE = { RSQLite: 'https://r-dbi.r-universe.dev' };
+export const R_UNIVERSE = { DBI: 'https://r-dbi.r-universe.dev', RSQLite: 'https://r-dbi.r-universe.dev' };
 
 // Boot one WebR instance and install the packages a chapter needs.
 export async function makeR(packages = []) {

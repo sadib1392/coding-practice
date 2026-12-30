@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.wasm': 'application/wasm' };
 
-export async function open() {
+export async function open(launch = {}) {
   const exe = [process.env.CHROMIUM, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/opt/pw-browsers/chromium']
     .filter(Boolean).find((p) => fs.existsSync(p));
   if (!exe) { console.log('skip: no Chrome or Chromium found (set CHROMIUM=/path)'); process.exit(0); }
@@ -22,8 +22,11 @@ export async function open() {
     res.end(fs.readFileSync(p));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const browser = await chromium.launch({ executablePath: exe });
-  return { browser, url: `http://127.0.0.1:${server.address().port}/`, close: async () => { await browser.close(); server.close(); } };
+  const browser = await chromium.launch({ executablePath: exe, ...launch });
+  return { browser, url: `http://127.0.0.1:${server.address().port}/`,
+    // Stops serving the app, connections included: what losing signal looks like.
+    stopServer: () => new Promise((r) => { server.close(r); server.closeAllConnections(); }),
+    close: async () => { await browser.close(); server.close(); } };
 }
 
 export function checker(name) {
