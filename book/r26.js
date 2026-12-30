@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 26: Iteration.
+/* Practice Log book, R Chapter 26: Iteration.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -29,7 +29,7 @@ sections: [
 ]},
 { t: "Choosing the columns for across()",
   body: [
-  ["p","The first argument is a tidy selection, the same language select() speaks. where() takes a predicate and keeps the columns it says TRUE to. The name helpers — starts_with(), ends_with(), contains() — match on the column name instead."],
+  ["p","The first argument is a tidy selection, the same language select() speaks. where() takes a predicate and keeps the columns it says TRUE to. The name helpers (starts_with(), ends_with(), contains()) match on the column name instead."],
   ["code","sensors |>\n  summarise(across(starts_with(\"temp\"), median))"],
   ["code","# A tibble: 1 × 2\n  temp_am temp_pm\n    <dbl>   <dbl>\n1    10.8    18.0"],
   ["p","Inside mutate() the same selection rewrites the columns in place rather than collapsing them. Here the rainfall columns are converted from inches to millimetres, and everything else is left alone."],
@@ -39,7 +39,7 @@ sections: [
   ["p","Selections can cross the grain of the data too. Ends-with picks the afternoon columns whatever they measure."],
   ["code","sensors |>\n  summarise(across(ends_with(\"_pm\"), max))"],
   ["code","# A tibble: 1 × 2\n  temp_pm rain_pm\n    <dbl>   <dbl>\n1      21     4.5"],
-  ["note","where(is.numeric) is a function being handed over, so it goes in without parentheses on the inner name — where(is.numeric), not where(is.numeric()). Adding the parentheses calls is.numeric with no argument at the moment you write the line, and the error that comes back talks about a missing argument rather than about column selection, which sends people looking in the wrong place."]
+  ["note","where(is.numeric) is a function being handed over, so it goes in without parentheses on the inner name, where(is.numeric), not where(is.numeric()). Adding the parentheses calls is.numeric with no argument at the moment you write the line, and the error that comes back talks about a missing argument rather than about column selection, which sends people looking in the wrong place."]
 ]},
 { t: "Several functions, and the names they make",
   body: [
@@ -62,7 +62,7 @@ sections: [
 ]},
 { t: "Lists and the map family",
   body: [
-  ["p","A data frame is a rectangle: every column the same length. A list has no such rule, so it is what you get when the pieces differ — three boats with different numbers of trips, for instance. Nothing about that fits in a column."],
+  ["p","A data frame is a rectangle: every column the same length. A list has no such rule, so it is what you get when the pieces differ: three boats with different numbers of trips, for instance. Nothing about that fits in a column."],
   ["code","hauls <- list(\n  ren = c(12, 18, 9),\n  sol = c(24, 15),\n  vim = c(21, 30, 27, 19)\n)\n\nhauls"],
   ["code","$ren\n[1] 12 18  9\n\n$sol\n[1] 24 15\n\n$vim\n[1] 21 30 27 19"],
   ["p","Printing a list shows each element under its name with a dollar sign. length() counts the elements, not the values inside them, and lengths() with an s reports the size of each element."],
@@ -110,7 +110,7 @@ sections: [
   ["p","list_rbind() stacks a list of data frames into one. It is purrr's counterpart to map(): map produces the list, list_rbind collapses it."],
   ["code","list_rbind(frames)"],
   ["code","  driver parcels\n1   Yuki      35\n2   Omar      27\n3   Ines      31\n4   Dara      24\n5   Omar      19\n6   Lena      22"],
-  ["p","Six rows, and no way to tell which depot any of them came from — the filename held that, and reading the file threw it away. set_names() attaches a name to each path, and list_rbind() will turn those names into a column if you ask."],
+  ["p","Six rows, and no way to tell which depot any of them came from: the filename held that, and reading the file threw it away. set_names() attaches a name to each path, and list_rbind() will turn those names into a column if you ask."],
   ["code","named <- set_names(paths, \\(p) sub(\"[.]csv$\", \"\", basename(p)))\n\nnames(named)"],
   ["code","[1] \"east\"  \"north\" \"south\""],
   ["code","all_runs <- named |>\n  map(read.csv) |>\n  list_rbind(names_to = \"depot\")\n\nall_runs"],
@@ -134,7 +134,7 @@ sections: [
   ["p","iwalk() passes the name alongside the value, so the function takes two arguments: the element first, its name second."],
   ["code","iwalk(hauls, \\(x, nm) cat(nm, sum(x), \"\\n\"))"],
   ["code","ren 39 \nsol 39 \nvim 97 "],
-  ["p","Saving many outputs is the same pattern with a file-writing function. split() cuts a data frame into a named list by the values of a column, and walk2() steps through two lists in parallel — here the pieces and their names."],
+  ["p","Saving many outputs is the same pattern with a file-writing function. split() cuts a data frame into a named list by the values of a column, and walk2() steps through two lists in parallel: here the pieces and their names."],
   ["code","dir.create(\"by_depot\", showWarnings = FALSE)\n\npieces <- split(all_runs, all_runs$depot)\n\nwalk2(pieces, names(pieces), \\(d, nm) write.csv(d, paste0(\"by_depot/\", nm, \".csv\"), row.names = FALSE))\n\nlist.files(\"by_depot\")"],
   ["code","[1] \"east.csv\"  \"north.csv\" \"south.csv\""],
   ["p","When the result is an R object rather than a table for someone else, saveRDS() writes one object to one file and readRDS() reads it back with its types intact."],
@@ -153,7 +153,7 @@ sections: [
   ["p","The difference shows up when the function returns something else. sapply() decides at runtime what shape to give you: two numbers per element and it silently becomes a matrix."],
   ["code","sapply(hauls, range)"],
   ["code","     ren sol vim\n[1,]   9  15  19\n[2,]  18  24  30"],
-  ["p","vapply() was told to expect one double per element, so it refuses the same call and says exactly which element and what length it got — the base-R equivalent of the message purrr put on the parent condition."],
+  ["p","vapply() was told to expect one double per element, so it refuses the same call and says exactly which element and what length it got: the base-R equivalent of the message purrr put on the parent condition."],
   ["code","vapply(hauls, range, numeric(1))"],
   ["code","Error: values must be length 1,\n but FUN(X[[1]]) result is length 2"],
   ["p","The sharpest edge is an empty input. sapply() has nothing to simplify, so it hands back a list whatever you were expecting, and any code downstream that assumed a numeric vector fails somewhere else entirely."],
@@ -164,16 +164,16 @@ sections: [
 { t: "Summary",
   body: [
   ["p","across() runs one or more functions over a tidy selection of columns inside a dplyr verb. Pick the columns with where(is.numeric) or a name helper, pass a list of functions to get several at once, and use .names with {.col} and {.fn} to control what the result columns are called. filter() takes if_any() or if_all() instead, and a column selection passed as an argument needs the double braces from chapter 25."],
-  ["p","map() applies a function to every element of a list and always returns a list. The suffixed forms — map_dbl, map_int, map_chr, map_lgl — promise a plain vector of one type, and purrr enforces the promise: a result of the wrong length or the wrong type stops the call. This console shows only the first line of that error, so pull conditionMessage(e$parent) out with tryCatch when the first line is not enough."],
+  ["p","map() applies a function to every element of a list and always returns a list. The suffixed forms (map_dbl, map_int, map_chr, map_lgl) promise a plain vector of one type, and purrr enforces the promise: a result of the wrong length or the wrong type stops the call. This console shows only the first line of that error, so pull conditionMessage(e$parent) out with tryCatch when the first line is not enough."],
   ["p","A folder of same-shaped files becomes one table with list.files(), map() over a reader, and list_rbind(). Name the paths with set_names() first and pass names_to so that whatever the filename encoded arrives as a column. When the point is a side effect rather than a value, walk() replaces map(), walk2() steps through two lists together, and iwalk() supplies each element's name. lapply(), sapply() and vapply() are the base-R equivalents, and sapply() is the one to distrust in a script because it chooses the shape of its result at runtime."],
   ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is A field guide to base R: the square brackets, the dollar sign and the other base idioms you have been reading around, explained in their own terms."]
 ]}
 ],
 questions: [
 { sec:0, q:"What two things does across() take, and where can it be used?",
-  a:"A tidy selection of columns and the function or functions to run on each. It only works inside a dplyr verb such as summarise() or mutate() — it is an instruction to the verb, not a standalone function you can call on a data frame." },
+  a:"A tidy selection of columns and the function or functions to run on each. It only works inside a dplyr verb such as summarise() or mutate(): it is an instruction to the verb, not a standalone function you can call on a data frame." },
 { sec:1, q:"Give the two ways of choosing columns for across(), and say which one survives a new column being added.",
-  a:"where() takes a predicate and keeps the columns it says TRUE to, as in where(is.numeric). The name helpers — starts_with(), ends_with(), contains() — match on the column name. Both survive new columns, which is the point: a fifth numeric column joins the selection without an edit. Note that where(is.numeric) passes the function itself, with no parentheses on is.numeric." },
+  a:"where() takes a predicate and keeps the columns it says TRUE to, as in where(is.numeric). The name helpers (starts_with(), ends_with(), contains()) match on the column name. Both survive new columns, which is the point: a fifth numeric column joins the selection without an edit. Note that where(is.numeric) passes the function itself, with no parentheses on is.numeric." },
 { sec:2, q:"What happens when you pass a list of functions to across(), and how do you control the resulting column names?",
   a:"Every function runs on every selected column, giving one result column per pair, named column-then-function by default. .names takes a template where {.col} is the column name and {.fn} is the function name, so .names = \"{.fn}_{.col}\" reverses the order." },
 { sec:2, q:"Why can filter() not use across(), and what does it use instead?",
@@ -181,15 +181,15 @@ questions: [
 { sec:3, q:"What does map() always return, and how do map_dbl, map_int, map_chr and map_lgl differ?",
   a:"map() returns a list, the same length as the input and carrying the same names, whatever the function gave back. The suffixed forms promise a plain atomic vector of a stated type instead, and purrr checks that promise on every element rather than coercing." },
 { sec:4, q:"map_dbl(hauls, range) fails. What is the error here, what is actually wrong, and how do you see the detail?",
-  a:"The console shows Error: In index: 1., which says where but not what. Nothing is wrong with range() — it returns two numbers and map_dbl promised one, so the container is the problem and plain map() takes the same call happily. The detail is on the error's parent condition: tryCatch(..., error = function(e) conditionMessage(e$parent)) reports Result must be length 1, not 2." },
+  a:"The console shows Error: In index: 1., which says where but not what. Nothing is wrong with range(): it returns two numbers and map_dbl promised one, so the container is the problem and plain map() takes the same call happily. The detail is on the error's parent condition: tryCatch(..., error = function(e) conditionMessage(e$parent)) reports Result must be length 1, not 2." },
 { sec:5, q:"Describe the three steps that turn a folder of same-shaped csv files into one table.",
   a:"list.files() with full.names = TRUE and a pattern gives the paths in sorted order, map() over those paths with a reader gives a list of data frames, and list_rbind() stacks that list into one table." },
 { sec:5, q:"A filename encodes the depot. How do you keep that information once the file is read?",
-  a:"Name the paths before mapping over them — set_names() with a function that strips the directory and extension — and then pass names_to to list_rbind(), which turns those names into a column. Reading the file alone throws the path away, so the variable has to be captured before the read." },
+  a:"Name the paths before mapping over them (set_names() with a function that strips the directory and extension), and then pass names_to to list_rbind(), which turns those names into a column. Reading the file alone throws the path away, so the variable has to be captured before the read." },
 { sec:6, q:"When do you use walk() instead of map(), and what does walk() return?",
-  a:"When the function is run for its side effect — writing a file, printing progress — rather than for a value. walk() returns its input unchanged and invisibly, so it can sit in a pipeline. Using map() there works but collects the function's return values, so a loop of cat() calls leaves you a list of NULLs to print." },
+  a:"When the function is run for its side effect (writing a file, printing progress) rather than for a value. walk() returns its input unchanged and invisibly, so it can sit in a pipeline. Using map() there works but collects the function's return values, so a loop of cat() calls leaves you a list of NULLs to print." },
 { sec:7, q:"What are the base R equivalents of map() and map_dbl(), and why is sapply() risky inside a function?",
-  a:"lapply() is map(): a list in, a list out. vapply() is the closest thing to map_dbl, because it is told the result type and refuses anything else. sapply() simplifies whatever it gets, so its result shape depends on the data — a function returning two values gives a matrix, and an empty input gives back a list. That makes it convenient at the console and unreliable in a script." }
+  a:"lapply() is map(): a list in, a list out. vapply() is the closest thing to map_dbl, because it is told the result type and refuses anything else. sapply() simplifies whatever it gets, so its result shape depends on the data: a function returning two values gives a matrix, and an empty input gives back a list. That makes it convenient at the console and unreliable in a script." }
 ],
 exercises: [
 { c:"iteration", t:"Three summaries of one list", book:"r26", sec:3,

@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 19: Joins.
+/* Practice Log book, R Chapter 19: Joins.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -25,7 +25,7 @@ sections: [
   ["code",'orders <- tibble(\n  order_id = c(101L, 102L, 103L, 104L, 105L, 106L),\n  stall_id = c(2L, 1L, 2L, 4L, 9L, 3L),\n  item     = c("quince", "walnuts", "medlar", "damsons", "sorrel", "chard"),\n  boxes    = c(3L, 1L, 2L, 5L, 4L, 2L)\n)\n\norders'],
   ["code","# A tibble: 6 × 4\n  order_id stall_id item    boxes\n     <int>    <int> <chr>   <int>\n1      101        2 quince      3\n2      102        1 walnuts     1\n3      103        2 medlar      2\n4      104        4 damsons     5\n5      105        9 sorrel      4\n6      106        3 chard       2"],
   ["p","Two things about these six rows are worth noticing before any join happens. Stall 2 placed two orders, so the number 2 appears twice in the orders table. And order 105 was placed by stall 9, which does not appear in the stalls table at all. Both facts will change what a join returns, and both are the kind of thing you find out by joining rather than by reading."],
-  ["note","Joins do not promise an order. Every result in this chapter is piped through arrange() before it is printed, and yours should be too — otherwise a result that is correct today can come back in a different order after a dplyr update, and you will spend an afternoon looking for a bug in your own code."]
+  ["note","Joins do not promise an order. Every result in this chapter is piped through arrange() before it is printed, and yours should be too: otherwise a result that is correct today can come back in a different order after a dplyr update, and you will spend an afternoon looking for a bug in your own code."]
 ]},
 { t: "Keys",
   body: [
@@ -42,7 +42,7 @@ sections: [
   ["code",'setdiff(orders$stall_id, stalls$stall_id)'],
   ["code","[1] 9"],
   ["p","Stall 9 is a dangling reference. Either the stalls table is missing a row or the orders table has a typo in it, and no join can tell you which. What a join can do is make the consequence visible instead of silent, which is what the rest of this chapter is about."],
-  ["p","When a table has no column that identifies a row, you invent one. A column of row numbers added purely to serve as a key is called a surrogate key, and it is a perfectly respectable thing to do — order_id here is almost certainly one, since nothing about an order is naturally called 101. Note that mutate(row_number()) has to be added before any filtering, because renumbering a table you have already cut leaves the numbers pointing at the wrong rows."],
+  ["p","When a table has no column that identifies a row, you invent one. A column of row numbers added purely to serve as a key is called a surrogate key, and it is a perfectly respectable thing to do: order_id here is almost certainly one, since nothing about an order is naturally called 101. Note that mutate(row_number()) has to be added before any filtering, because renumbering a table you have already cut leaves the numbers pointing at the wrong rows."],
   ["note","The mistake to expect is treating a name as a key. Stall names look unique here, and two stalls in a market can be called Fernway. Numbers are used as keys precisely because nobody is tempted to reuse them, edit their spelling, or write them with a different capital letter."]
 ]},
 { t: "Mutating joins",
@@ -59,7 +59,7 @@ sections: [
   ["p","inner_join() keeps only the rows that matched on both sides. Order 105 is gone, and so is the evidence that it existed."],
   ["code",'orders |> inner_join(stalls, join_by(stall_id)) |> arrange(order_id)'],
   ["code","# A tibble: 5 × 6\n  order_id stall_id item    boxes stall    aisle\n     <int>    <int> <chr>   <int> <chr>    <chr>\n1      101        2 quince      3 Coppice  A    \n2      102        1 walnuts     1 Bramble  A    \n3      103        2 medlar      2 Coppice  A    \n4      104        4 damsons     5 Elm Row  B    \n5      106        3 chard       2 Dovecote B    "],
-  ["p","right_join() keeps every row of the right table instead. Fernway placed no orders, so it appears with NA in every column that came from orders — including order_id, which is why the last row sorts to the bottom."],
+  ["p","right_join() keeps every row of the right table instead. Fernway placed no orders, so it appears with NA in every column that came from orders, including order_id, which is why the last row sorts to the bottom."],
   ["code",'orders |> right_join(stalls, join_by(stall_id)) |> arrange(order_id)'],
   ["code","# A tibble: 6 × 6\n  order_id stall_id item    boxes stall    aisle\n     <int>    <int> <chr>   <int> <chr>    <chr>\n1      101        2 quince      3 Coppice  A    \n2      102        1 walnuts     1 Bramble  A    \n3      103        2 medlar      2 Coppice  A    \n4      104        4 damsons     5 Elm Row  B    \n5      106        3 chard       2 Dovecote B    \n6       NA        5 <NA>       NA Fernway  C    "],
   ["p","full_join() keeps everything from both sides. Seven rows: five that matched, the orphan order, and the stall with no orders."],
@@ -99,7 +99,7 @@ sections: [
   ["p","suffix takes a pair of strings and replaces the defaults with something you can read."],
   ["code",'stalls |> left_join(checks, join_by(stall_id), suffix = c("_plan", "_noted")) |> arrange(stall_id)'],
   ["code","# A tibble: 5 × 4\n  stall_id stall    aisle_plan aisle_noted\n     <int> <chr>    <chr>      <chr>      \n1        1 Bramble  A          A          \n2        2 Coppice  A          <NA>       \n3        3 Dovecote B          B          \n4        4 Elm Row  B          <NA>       \n5        5 Fernway  C          D          "],
-  ["p","A key can also be more than one column: join_by(stall_id, week) matches rows only where both agree. Older dplyr code writes the key as a string or a named vector — by = \"stall_id\", or by = c(\"stall_id\" = \"stall_no\") — and that form still runs. join_by() replaced it because it can express far more than equality, which is section 7."],
+  ["p","A key can also be more than one column: join_by(stall_id, week) matches rows only where both agree. Older dplyr code writes the key as a string or a named vector, by = \"stall_id\", or by = c(\"stall_id\" = \"stall_no\"), and that form still runs. join_by() replaced it because it can express far more than equality, which is section 7."],
   ["note","Seeing .x and .y in a result means two columns collided, and it is worth stopping to ask whether you meant to join on that column as well. A join on stall_id alone, where both tables also carry a week column, quietly produces week.x and week.y and a row for every combination of weeks. The suffixes are the symptom; the missing key is the disease."]
 ]},
 { t: "How rows are matched",
@@ -119,15 +119,15 @@ sections: [
   ["code",'orders |> left_join(ratings, join_by(stall_id), relationship = "many-to-many") |> arrange(order_id, month)'],
   ["code","# A tibble: 8 × 6\n  order_id stall_id item    boxes month score\n     <int>    <int> <chr>   <int> <chr> <dbl>\n1      101        2 quince      3 june    4.1\n2      101        2 quince      3 may     3.8\n3      102        1 walnuts     1 may     4.5\n4      103        2 medlar      2 june    4.1\n5      103        2 medlar      2 may     3.8\n6      104        4 damsons     5 <NA>   NA  \n7      105        9 sorrel      4 <NA>   NA  \n8      106        3 chard       2 june    4.9"],
   ["p","Same eight rows, no warning, and now the code records that the multiplication was intended. The other accepted values are \"one-to-one\" and \"one-to-many\", and adding one to a join you rely on is cheap insurance."],
-  ["note","The warning is easy to lose, because the table prints anyway and looks perfectly reasonable. Nothing about eight rows of orders and scores says the total is wrong. Treat an unexpected many-to-many warning as a stop sign: either the key is incomplete — joining on stall_id and month together would give one rating per order — or you are about to sum a column that has been duplicated."]
+  ["note","The warning is easy to lose, because the table prints anyway and looks perfectly reasonable. Nothing about eight rows of orders and scores says the total is wrong. Treat an unexpected many-to-many warning as a stop sign: either the key is incomplete (joining on stall_id and month together would give one rating per order), or you are about to sum a column that has been duplicated."]
 ]},
 { t: "Non-equi joins",
   body: [
-  ["p","Everything so far matched rows by equality. join_by() also understands comparisons, and that opens up questions equality cannot ask — which band a value falls into, which event came most recently before another. These are non-equi joins, and they are the reason join_by() exists as a function rather than a string."],
+  ["p","Everything so far matched rows by equality. join_by() also understands comparisons, and that opens up questions equality cannot ask: which band a value falls into, which event came most recently before another. These are non-equi joins, and they are the reason join_by() exists as a function rather than a string."],
   ["p","between() matches when a value from the left table lies inside a pair of bounds in the right table. Here the bands are order sizes."],
   ["code",'tiers <- tibble(\n  tier = c("small", "medium", "large"),\n  lo   = c(1L, 3L, 5L),\n  hi   = c(2L, 4L, 9L)\n)\n\norders |> inner_join(tiers, join_by(between(boxes, lo, hi))) |> arrange(order_id)'],
   ["code","# A tibble: 6 × 7\n  order_id stall_id item    boxes tier      lo    hi\n     <int>    <int> <chr>   <int> <chr>  <int> <int>\n1      101        2 quince      3 medium     3     4\n2      102        1 walnuts     1 small      1     2\n3      103        2 medlar      2 small      1     2\n4      104        4 damsons     5 large      5     9\n5      105        9 sorrel      4 medium     3     4\n6      106        3 chard       2 small      1     2"],
-  ["p","Six rows in, six rows out, because the bands do not overlap and every order falls in exactly one. Bands that overlap would multiply rows the same way a repeated key does, and bands with a gap would drop rows — an inner join keeps nothing that failed to match, so an order of 12 boxes would vanish here without comment."],
+  ["p","Six rows in, six rows out, because the bands do not overlap and every order falls in exactly one. Bands that overlap would multiply rows the same way a repeated key does, and bands with a gap would drop rows: an inner join keeps nothing that failed to match, so an order of 12 boxes would vanish here without comment."],
   ["p","cross_join() matches every row with every row, no condition at all. It is how you build the full set of combinations, and the result is as large as the two inputs multiplied."],
   ["code",'days <- tibble(day = c("fri", "sat"))\n\nstalls |> distinct(aisle) |> cross_join(days) |> arrange(aisle, day)'],
   ["code","# A tibble: 6 × 2\n  aisle day  \n  <chr> <chr>\n1 A     fri  \n2 A     sat  \n3 B     fri  \n4 B     sat  \n5 C     fri  \n6 C     sat  "],
@@ -138,7 +138,7 @@ sections: [
   ["p","Three picks became six rows, and both tables have a column called day, so the suffixes from section 5 appear. Usually the question is not every earlier restock but the most recent one. closest() wraps the inequality and keeps only the nearest match."],
   ["code",'picks |> left_join(restocks, join_by(closest(day >= day))) |> arrange(order_id)'],
   ["code","# A tibble: 3 × 4\n  order_id day.x day.y crate\n     <int> <int> <int> <chr>\n1      101     4     1 K1   \n2      103     9     7 K2   \n3      104    15    12 K3   "],
-  ["p","Three picks, three rows, each carrying the crate that was last put out before it. That pattern — join to the most recent earlier event — is called a rolling join, and it comes up constantly with anything timestamped: the price in force when an order was placed, the rate in force when a payment cleared."],
+  ["p","Three picks, three rows, each carrying the crate that was last put out before it. That pattern, join to the most recent earlier event, is called a rolling join, and it comes up constantly with anything timestamped: the price in force when an order was placed, the rate in force when a payment cleared."],
   ["note","In join_by(day >= day) the left name and the right name are positional, not literal: the first is the left table's column and the second is the right table's, even though they are spelled the same. Reading it as a comparison of one column with itself is the mistake, and the result looks plausible enough to survive review. When both tables use the same column name, rename one before joining and the code stops needing that explanation."]
 ]},
 { t: "Summary",
@@ -151,25 +151,25 @@ sections: [
 ],
 questions: [
 { sec:1, q:"What is the difference between a primary key and a foreign key, and can one column be both?",
-  a:"A primary key identifies a row in its own table; a foreign key is a column that points at another table's primary key. stall_id is the primary key of stalls and a foreign key in orders, so the same column name is both — which is exactly what makes the two tables joinable." },
+  a:"A primary key identifies a row in its own table; a foreign key is a column that points at another table's primary key. stall_id is the primary key of stalls and a foreign key in orders, so the same column name is both, which is exactly what makes the two tables joinable." },
 { sec:1, q:"How do you check that stall_id really is a primary key of stalls?",
   a:"Count the rows per value and keep the counts above one: stalls |> count(stall_id) |> filter(n > 1). An empty result confirms uniqueness. Running the same check on aisle returns three rows with counts 2, 2 and 1, so aisle is not a key." },
 { sec:2, q:"orders |> left_join(stalls) prints a line before the table. What is that line, and why should you make it stop appearing?",
-  a:"Joining with `by = join_by(stall_id)` — a message telling you which columns dplyr guessed, because none were named. Write join_by(stall_id) yourself instead: the guess is made from shared column names, so adding a column to both tables later would silently change the join without changing your code." },
+  a:"Joining with `by = join_by(stall_id)`: a message telling you which columns dplyr guessed, because none were named. Write join_by(stall_id) yourself instead: the guess is made from shared column names, so adding a column to both tables later would silently change the join without changing your code." },
 { sec:2, q:"orders has 6 rows and stalls has 5. How many rows come back from an inner join, and how many from a full join?",
   a:"Five and seven. The inner join drops order 105, whose stall_id of 9 has no matching stall. The full join keeps that orphan order and also keeps Fernway, the stall that placed no orders, giving five matched rows plus one on each side." },
 { sec:2, q:"Which join would you use to attach stall names to orders without losing any orders, and what appears where a stall is missing?",
   a:"left_join(), with orders on the left. Every order comes back, and the added columns are NA for order 105 because stall 9 does not exist in stalls. inner_join() would answer the same question by quietly deleting that row." },
 { sec:3, q:"What does semi_join() return that anti_join() does not, and how many columns does either add?",
-  a:"semi_join() returns the left rows that have a match; anti_join() returns the left rows that have none. Neither adds a column — orders goes in with four columns and comes out with four, because a filtering join uses the second table only as a test." },
+  a:"semi_join() returns the left rows that have a match; anti_join() returns the left rows that have none. Neither adds a column: orders goes in with four columns and comes out with four, because a filtering join uses the second table only as a test." },
 { sec:3, q:"You want to find stalls that placed no orders. Which call does it, and what would swapping the arguments find instead?",
-  a:"stalls |> anti_join(orders, join_by(stall_id)), which returns Fernway. Swapped, orders |> anti_join(stalls, join_by(stall_id)) returns order 105 — the orphan order. Same function, opposite question; the first argument is the table you keep rows from." },
+  a:"stalls |> anti_join(orders, join_by(stall_id)), which returns Fernway. Swapped, orders |> anti_join(stalls, join_by(stall_id)) returns order 105: the orphan order. Same function, opposite question; the first argument is the table you keep rows from." },
 { sec:4, q:"A join result contains columns called aisle.x and aisle.y. What happened, and what are the two ways to respond?",
-  a:"Both tables had a column named aisle that was not part of the key, so dplyr renamed them rather than lose one. Either set suffix = c(\"_plan\", \"_noted\") to make the names readable, or ask whether aisle should have been part of the key — colliding names often mean a key column was left out." },
+  a:"Both tables had a column named aisle that was not part of the key, so dplyr renamed them rather than lose one. Either set suffix = c(\"_plan\", \"_noted\") to make the names readable, or ask whether aisle should have been part of the key: colliding names often mean a key column was left out." },
 { sec:5, q:"Joining orders to ratings turns 6 rows into 8 and produces a warning. Explain the arithmetic, and say what relationship = \"many-to-one\" would do.",
   a:"A join returns one row per matching pair. Stall 2 placed two orders and has two ratings, so each of those orders matches twice, adding two rows. relationship = \"many-to-one\" would stop the join with Error: Each row in `x` must match at most 1 row in `y`, catching the multiplication at the join instead of in a later total." },
 { sec:6, q:"What does closest() do inside join_by(), and why is a bare inequality usually the wrong tool?",
-  a:"closest(day >= day) keeps only the nearest matching row rather than all of them, so three picks return three rows instead of six. A bare inequality matches every row that satisfies it — every earlier restock, not just the last one — which is rarely the question and grows quickly with the size of the tables." }
+  a:"closest(day >= day) keeps only the nearest matching row rather than all of them, so three picks return three rows instead of six. A bare inequality matches every row that satisfies it (every earlier restock, not just the last one), which is rarely the question and grows quickly with the size of the tables." }
 ],
 exercises: [
 { c:"joins", t:"Attach the depot to each van", book:"r19", sec:2,
@@ -177,7 +177,7 @@ exercises: [
   b:"Attach dplyr inside suppressPackageStartupMessages() so the attach notice stays out of your output. Build a tibble named depots with an integer column depot_id holding 1, 2, 3 and a character column city holding \"Lund\", \"Malmo\", \"Ystad\". Build a tibble named vans with an integer column van_id holding 7, 8, 9, 10, an integer column depot_id holding 2, 1, 3, 2, and an integer column seats holding 3, 2, 3, 5. Add each van's city by joining so that every van survives, name the key explicitly so no Joining message appears, then sort by van_id and print.",
   o:"# A tibble: 4 × 4\n  van_id depot_id seats city \n   <int>    <int> <int> <chr>\n1      7        2     3 Malmo\n2      8        1     2 Lund \n3      9        3     3 Ystad\n4     10        2     5 Malmo",
   h:["Keeping every row of the first table is what one particular mutating join promises. Four vans go in, four come out.",
-     "Name the key with join_by() as the argument after the second table, or dplyr will guess and print a message. Whole numbers need the L suffix — 1L, not 1 — so the printed types read <int>.",
+     "Name the key with join_by() as the argument after the second table, or dplyr will guess and print a message. Whole numbers need the L suffix (1L, not 1), so the printed types read <int>.",
      "Build both tibbles, pipe vans into the join with depots and a join_by() naming the shared key, then pipe that into arrange() on the van column. Depot 2 is used twice, which is fine: repetition on the right side is what would multiply rows, not repetition on the left."]},
 { c:"joins", t:"Members who have not paid", book:"r19", sec:3,
   fb:"A mutating join adds payment columns, which the brief rules out. anti_join() keeps the rows with no match and adds nothing, and the table you keep rows from has to be the first argument.",

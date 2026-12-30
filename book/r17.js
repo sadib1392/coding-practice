@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 17: Dates and times.
+/* Practice Log book, R Chapter 17: Dates and times.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -36,7 +36,7 @@ sections: [
   ["p","Four different inputs, one answer, and the last one was not even text. Slashes, dashes, spaces, a spelled-out month, or no separator at all: the function name supplies the order and the parser handles the rest. Add a time by extending the name with the parts of the clock reading you have."],
   ["code","ymd_hms(\"2026-03-14 09:05:00\")\nymd_hm(\"2026-03-14 09:05\")\nmdy_hms(\"03/14/2026 09:05:00\")"],
   ["code","[1] \"2026-03-14 09:05:00 UTC\"\n[1] \"2026-03-14 09:05:00 UTC\"\n[1] \"2026-03-14 09:05:00 UTC\""],
-  ["p","Every one of those came back as UTC, which is the default when you do not say otherwise. It is a safe default and a quiet one — nothing warns you that the zone was assumed. Name the zone with tz when you know it, and the printed abbreviation changes to match."],
+  ["p","Every one of those came back as UTC, which is the default when you do not say otherwise. It is a safe default and a quiet one: nothing warns you that the zone was assumed. Name the zone with tz when you know it, and the printed abbreviation changes to match."],
   ["code","ymd_hms(\"2026-03-14 09:05:00\", tz = \"Europe/Lisbon\")"],
   ["code","[1] \"2026-03-14 09:05:00 WET\""],
   ["p","Strings that do not parse become NA, and lubridate counts them for you. A date that does not exist counts as a failure just as a sentence does."],
@@ -45,7 +45,7 @@ sections: [
   ["p","Base R does the same job with as.Date and a format string, where each part of the date is a percent code. It is more typing and it is what you will find in older scripts, so it is worth being able to read."],
   ["code","as.Date(\"14/03/2026\", format = \"%d/%m/%Y\")\nas.Date(\"14/03/2026\")"],
   ["code","[1] \"2026-03-14\"\n[1] \"0014-03-20\""],
-  ["note","Look at the second line again. as.Date without a format did not fail — it decided the string was year 14, month 3, day 20, and returned a date two thousand years early with no warning at all. That is the worst kind of wrong answer, because nothing downstream will question it. Either pass format every time you call as.Date, or use the lubridate function whose name states the order."]
+  ["note","Look at the second line again. as.Date without a format did not fail: it decided the string was year 14, month 3, day 20, and returned a date two thousand years early with no warning at all. That is the worst kind of wrong answer, because nothing downstream will question it. Either pass format every time you call as.Date, or use the lubridate function whose name states the order."]
 ]},
 { t: "Building one from components",
   body: [
@@ -55,7 +55,7 @@ sections: [
   ["p","Numbers that are already counts of seconds or days convert directly. as_datetime reads seconds since the start of 1970, as_date reads days since the same point, and either one will also convert between the two classes."],
   ["code","as_datetime(0)\nas_datetime(1773478800)\nas_date(launch_moment)\nas_date(20526)"],
   ["code","[1] \"1970-01-01 UTC\"\n[1] \"2026-03-14 09:00:00 UTC\"\n[1] \"2026-03-14\"\n[1] \"2026-03-14\""],
-  ["p","The table below is the working example for the rest of the chapter: six ferry sailings, each with a route, a departure instant parsed in UTC, and a crossing time in minutes. Parsing the whole column in one call is the normal shape — these functions are vectorised, so a column costs the same one line as a single value."],
+  ["p","The table below is the working example for the rest of the chapter: six ferry sailings, each with a route, a departure instant parsed in UTC, and a crossing time in minutes. Parsing the whole column in one call is the normal shape: these functions are vectorised, so a column costs the same one line as a single value."],
   ["code","sailings <- tibble(\n  route = c(\"Skerry\", \"Rosehill\", \"Marlow\", \"Skerry\", \"Rosehill\", \"Marlow\"),\n  departed = ymd_hms(c(\"2026-03-06 07:15:00\", \"2026-03-14 13:40:00\",\n                       \"2026-03-22 19:05:00\", \"2026-04-02 06:50:00\",\n                       \"2026-04-11 15:25:00\", \"2026-04-19 21:00:00\"),\n                     tz = \"UTC\"),\n  minutes = c(95, 130, 110, 95, 145, 110)\n)\n\nsailings"],
   ["code","# A tibble: 6 × 3\n  route    departed            minutes\n  <chr>    <dttm>                <dbl>\n1 Skerry   2026-03-06 07:15:00      95\n2 Rosehill 2026-03-14 13:40:00     130\n3 Marlow   2026-03-22 19:05:00     110\n4 Skerry   2026-04-02 06:50:00      95\n5 Rosehill 2026-04-11 15:25:00     145\n6 Marlow   2026-04-19 21:00:00     110"],
   ["p","The abbreviation under departed is <dttm>, which is the tibble's word for a date-time. A plain Date column shows as <date>. If either of those columns had come back as <chr>, the parse silently did not happen, and that row of abbreviations is the cheapest place to notice."],
@@ -66,7 +66,7 @@ sections: [
   ["p","Each part of a date has an accessor function named after it. They take a date or a date-time and give back a plain number."],
   ["code","year(launch_moment)\nmonth(launch_moment)\nmday(launch_moment)\nyday(launch_moment)\nhour(launch_moment)\nminute(launch_moment)"],
   ["code","[1] 2026\n[1] 3\n[1] 14\n[1] 73\n[1] 9\n[1] 5"],
-  ["p","mday is the day of the month and yday is the day of the year, which is why the same date answers 14 and 73. lubridate also exports day(), but it is only another name for mday() — it reads as though it might mean either, and it answers the day of the month. Write mday when that is what you mean, and yday when it is not."],
+  ["p","mday is the day of the month and yday is the day of the year, which is why the same date answers 14 and 73. lubridate also exports day(), but it is only another name for mday(): it reads as though it might mean either, and it answers the day of the month. Write mday when that is what you mean, and yday when it is not."],
   ["p","month and wday will also return a label instead of a number. What comes back is an ordered factor, the class from the previous chapter, so the calendar order is carried in the levels rather than left to the alphabet."],
   ["code","month(launch_moment, label = TRUE)\nwday(launch_moment)\nwday(launch_moment, label = TRUE, abbr = FALSE)"],
   ["code","[1] Mar\n12 Levels: Jan < Feb < Mar < Apr < May < Jun < Jul < Aug < Sep < ... < Dec\n[1] 7\n[1] Saturday\n7 Levels: Sunday < Monday < Tuesday < Wednesday < Thursday < ... < Saturday"],
@@ -78,10 +78,10 @@ sections: [
 ]},
 { t: "Rounding and rewriting",
   body: [
-  ["p","Rounding a date means moving it to a boundary — the start of the hour, the start of the month. Three functions do it, and they differ only in which direction they go. The unit is a string naming the boundary."],
+  ["p","Rounding a date means moving it to a boundary: the start of the hour, the start of the month. Three functions do it, and they differ only in which direction they go. The unit is a string naming the boundary."],
   ["code","floor_date(launch_moment, \"hour\")\nround_date(launch_moment, \"hour\")\nceiling_date(launch_moment, \"hour\")"],
   ["code","[1] \"2026-03-14 09:00:00 UTC\"\n[1] \"2026-03-14 09:00:00 UTC\"\n[1] \"2026-03-14 10:00:00 UTC\""],
-  ["p","floor_date always goes back, ceiling_date always goes forward, and round_date goes to whichever boundary is nearer — here 09:05 is nearer the start of the hour, so it agrees with the floor. The same three functions take any unit, including ones bigger than a day."],
+  ["p","floor_date always goes back, ceiling_date always goes forward, and round_date goes to whichever boundary is nearer: here 09:05 is nearer the start of the hour, so it agrees with the floor. The same three functions take any unit, including ones bigger than a day."],
   ["code","floor_date(launch_moment, \"month\")\nfloor_date(launch_day, \"week\")\nceiling_date(launch_day, \"month\")"],
   ["code","[1] \"2026-03-01 UTC\"\n[1] \"2026-03-08\"\n[1] \"2026-04-01\""],
   ["p","Flooring to a month is the standard way to group daily records into monthly ones: it maps every day in March onto the same value, which then becomes the grouping key. Flooring to a week here lands on Sunday the eighth, because a week starts on Sunday unless you tell it otherwise."],
@@ -94,7 +94,7 @@ sections: [
   ["p","Values that overflow their component roll forward instead of erroring. Asking for the forty-fifth day of March gives the fourteenth of April, which is genuinely useful for arithmetic and a trap when the number came from somewhere you did not check."],
   ["code","update(ymd(\"2026-03-14\"), mday = 45)"],
   ["code","[1] \"2026-04-14\""],
-  ["note","year(x) <- 2027 changes x in place, and update() returns a new value while leaving x alone. Writing update(x, year = 2027) on a line by itself therefore looks like it worked — the answer prints — and x is unchanged on the next line. Assign the result of update() to something, or use the accessor form, and be clear about which one you chose."]
+  ["note","year(x) <- 2027 changes x in place, and update() returns a new value while leaving x alone. Writing update(x, year = 2027) on a line by itself therefore looks like it worked (the answer prints), and x is unchanged on the next line. Assign the result of update() to something, or use the accessor form, and be clear about which one you chose."]
 ]},
 { t: "Durations, periods, and intervals",
   body: [
@@ -104,16 +104,16 @@ sections: [
   ["p","lubridate replaces it with three classes that each answer a different question. A duration is an exact number of seconds. It always prints the seconds first, then a human-scale approximation in brackets."],
   ["code","as.duration(gap)\nddays(1)\ndyears(1)"],
   ["code","[1] \"3801600s (~6.29 weeks)\"\n[1] \"86400s (~1 days)\"\n[1] \"31557600s (~1 years)\""],
-  ["p","Every duration constructor starts with d. ddays(1) is exactly 86400 seconds by definition, and dyears(1) is 31557600 seconds, which is 365.25 days — an average year, not any particular one. Adding a duration adds that many seconds."],
+  ["p","Every duration constructor starts with d. ddays(1) is exactly 86400 seconds by definition, and dyears(1) is 31557600 seconds, which is 365.25 days: an average year, not any particular one. Adding a duration adds that many seconds."],
   ["code","launch_moment + ddays(30)"],
   ["code","[1] \"2026-04-13 09:05:00 UTC\""],
   ["p","A period is the other answer: a length measured in human units, which stay attached to their names instead of collapsing into seconds. The constructors are the plain nouns."],
   ["code","days(1)\nmonths(3)\nlaunch_day + months(1)\nlaunch_day + years(1)"],
   ["code","[1] \"1d 0H 0M 0S\"\n[1] \"3m 0d 0H 0M 0S\"\n[1] \"2026-04-14\"\n[1] \"2027-03-14\""],
-  ["p","A month added as a period means the same date next month, whatever that costs in days. That works until the same date next month does not exist, and then the answer is NA — the thirty-first of February is not a date, and lubridate refuses to guess which nearby day you meant."],
+  ["p","A month added as a period means the same date next month, whatever that costs in days. That works until the same date next month does not exist, and then the answer is NA: the thirty-first of February is not a date, and lubridate refuses to guess which nearby day you meant."],
   ["code","ymd(\"2026-01-31\") + months(1)\nymd(\"2026-01-31\") %m+% months(1)"],
   ["code","[1] NA\n[1] \"2026-02-28\""],
-  ["p","The %m+% operator is the version that rolls back to the last valid day of the target month. Use it for anything monthly — billing dates, renewal dates — where an NA once a year is a bug and the end of the month is the intended answer."],
+  ["p","The %m+% operator is the version that rolls back to the last valid day of the target month. Use it for anything monthly (billing dates, renewal dates), where an NA once a year is a bug and the end of the month is the intended answer."],
   ["p","The difference between the two classes only becomes visible when a day is not twenty-four hours long. Clocks in New York go forward in the small hours of the eighth of March 2026, so that day is twenty-three hours."],
   ["code","dst_eve <- ymd_hms(\"2026-03-07 22:00:00\", tz = \"America/New_York\")\n\ndst_eve\ndst_eve + ddays(1)\ndst_eve + days(1)"],
   ["code","[1] \"2026-03-07 22:00:00 EST\"\n[1] \"2026-03-08 23:00:00 EDT\"\n[1] \"2026-03-08 22:00:00 EDT\""],
@@ -137,7 +137,7 @@ sections: [
   ["p","with_tz keeps the instant and changes the display: the same moment, described by a Tokyo clock, is six in the evening. force_tz keeps the display and changes the instant: it declares that the clock reading nine-oh-five was a Tokyo clock all along, which is a different moment entirely. Comparison settles which is which."],
   ["code","lisbon == with_tz(lisbon, \"Asia/Tokyo\")\nlisbon == force_tz(lisbon, \"Asia/Tokyo\")\nas.numeric(force_tz(lisbon, \"Asia/Tokyo\")) - as.numeric(lisbon)"],
   ["code","[1] TRUE\n[1] FALSE\n[1] -32400"],
-  ["p","The forced version is 32400 seconds — nine hours — earlier as an instant, because nine in the morning in Tokyo happens before nine in the morning in Lisbon. Use with_tz to report a known moment in someone else's local time, and force_tz only to repair data whose zone was recorded wrongly or not at all."],
+  ["p","The forced version is 32400 seconds, nine hours, earlier as an instant, because nine in the morning in Tokyo happens before nine in the morning in Lisbon. Use with_tz to report a known moment in someone else's local time, and force_tz only to repair data whose zone was recorded wrongly or not at all."],
   ["p","Every date-time carries its zone as an attribute, which tz() reads back. A Date has no time and therefore no real zone, and reports UTC."],
   ["code","tz(lisbon)\ntz(launch_moment)\ntz(launch_day)"],
   ["code","[1] \"Europe/Lisbon\"\n[1] \"UTC\"\n[1] \"UTC\""],
@@ -147,7 +147,7 @@ sections: [
 ]},
 { t: "Summary",
   body: [
-  ["p","A Date is a calendar day counted in days from 1970, a date-time is an instant counted in seconds from the same point, and both print as quoted text that looks like a string and is not. Check with class() before trusting a column. lubridate parses text with functions named for the order of the parts — ymd, dmy, mdy, and the same names extended with hms or hm for a clock reading — and everything that fails to parse becomes NA with a count in the warning. as.Date without a format argument is the one to avoid: it returns a wrong date rather than an error."],
+  ["p","A Date is a calendar day counted in days from 1970, a date-time is an instant counted in seconds from the same point, and both print as quoted text that looks like a string and is not. Check with class() before trusting a column. lubridate parses text with functions named for the order of the parts (ymd, dmy, mdy, and the same names extended with hms or hm for a clock reading), and everything that fails to parse becomes NA with a count in the warning. as.Date without a format argument is the one to avoid: it returns a wrong date rather than an error."],
   ["p","make_date and make_datetime build one from separate components, as_datetime and as_date convert from numbers and between the two classes, and the accessors year, month, mday, yday, hour and minute read the components back out. month and wday take label = TRUE and return an ordered factor, so counts and sorts come out in calendar order. floor_date, round_date and ceiling_date move a date to a boundary, and the same accessors on the left of an assignment, or update() in one call, rewrite a component in place."],
   ["p","Three classes measure a span. Durations are exact seconds and their constructors begin with d; periods are calendar units and their constructors are the plain nouns; intervals are built with %--% between two known points, report an exact length through int_length, and test membership with %within%. Across a daylight saving change ddays(1) and days(1) give different answers, which is the clearest demonstration that the two are answering different questions. Adding months to a month-end date needs %m+% to avoid an NA."],
   ["p","Time zones are region names from OlsonNames(), not offsets. with_tz keeps the instant and changes the display, force_tz keeps the display and changes the instant, and tz() reports what a value is carrying. Parsers default to UTC without saying so, and Sys.timezone() makes the machine part of the result, so name the zone explicitly."],
@@ -156,17 +156,17 @@ sections: [
 ],
 questions: [
 { sec:0, q:"What is the difference between a Date and a POSIXct, and what number is stored underneath each?",
-  a:"A Date is a calendar day with no time attached; a POSIXct is an instant, meaning a day, a clock reading, and a zone. A Date holds the number of days since the start of 1970 — 20526 for the fourteenth of March 2026 — and a POSIXct holds the number of seconds since the same moment. Both print inside quotation marks, which is why class() is the only reliable way to tell either of them from a character string." },
+  a:"A Date is a calendar day with no time attached; a POSIXct is an instant, meaning a day, a clock reading, and a zone. A Date holds the number of days since the start of 1970 (20526 for the fourteenth of March 2026), and a POSIXct holds the number of seconds since the same moment. Both print inside quotation marks, which is why class() is the only reliable way to tell either of them from a character string." },
 { sec:1, q:"Which lubridate function parses \"14/03/2026\", and what does as.Date(\"14/03/2026\") return?",
-  a:"dmy(), because the parts are in day, month, year order and the function name states that order. as.Date on the same string without a format argument returns \"0014-03-20\" — year 14 — with no warning. It is not an error, it is a wrong date, which makes it far more dangerous than a failure." },
+  a:"dmy(), because the parts are in day, month, year order and the function name states that order. as.Date on the same string without a format argument returns \"0014-03-20\", year 14, with no warning. It is not an error, it is a wrong date, which makes it far more dangerous than a failure." },
 { sec:1, q:"You call ymd_hms(\"2026-03-14 09:05:00\") without a tz argument. What zone do you get, and how would you know?",
   a:"UTC. Nothing warns you; the printed value simply ends in UTC, and tz() on the result returns \"UTC\". That default is correct only when the data really was recorded in UTC, so pass tz explicitly whenever the zone is known." },
 { sec:1, q:"What does ymd() do with a vector containing \"2026-03-14\", \"2026-02-30\", and \"the fourteenth\"?",
-  a:"It returns the first as a date and the other two as NA, and prints the warning \"2 failed to parse.\" The thirtieth of February counts as a failure for the same reason the sentence does — it is not a date that exists. The warning gives a count, not the positions, so is.na() on the result is how you find them." },
+  a:"It returns the first as a date and the other two as NA, and prints the warning \"2 failed to parse.\" The thirtieth of February counts as a failure for the same reason the sentence does: it is not a date that exists. The warning gives a count, not the positions, so is.na() on the result is how you find them." },
 { sec:3, q:"month(x, label = TRUE) does not return a number. What does it return, and why does that matter for a count?",
   a:"An ordered factor whose levels run January through December. Because the calendar order lives in the levels rather than in the spelling, counting or sorting the result comes out in calendar order. The same column stored as character strings would sort alphabetically, which puts April first." },
 { sec:4, q:"For an instant at 09:05, what do floor_date, round_date and ceiling_date give when the unit is \"hour\"?",
-  a:"09:00, 09:00 and 10:00. floor_date always moves back to the boundary, ceiling_date always moves forward, and round_date goes to whichever is nearer — at five minutes past, that is the earlier one. Flooring to \"month\" is the usual way to collapse daily rows into monthly groups." },
+  a:"09:00, 09:00 and 10:00. floor_date always moves back to the boundary, ceiling_date always moves forward, and round_date goes to whichever is nearer; at five minutes past, that is the earlier one. Flooring to \"month\" is the usual way to collapse daily rows into monthly groups." },
 { sec:4, q:"What is the difference between writing year(x) <- 2027 and writing update(x, year = 2027)?",
   a:"The accessor form modifies x in place. update() returns a new value and leaves x untouched, so its result has to be assigned to something. Both leave every component you did not name alone, and update() takes several at once. A component given a value too large rolls forward rather than erroring: mday = 45 in March gives the fourteenth of April." },
 { sec:5, q:"An instant is 22:00 on the seventh of March 2026 in America/New_York, the night the clocks go forward. What do adding ddays(1) and adding days(1) each give?",
@@ -174,7 +174,7 @@ questions: [
 { sec:5, q:"Why is ymd(\"2026-01-31\") + months(1) equal to NA, and what should you write instead?",
   a:"Adding a month as a period means the same day number in the next month, and the thirty-first of February does not exist, so the answer is NA rather than a guess. %m+% is the operator that rolls back to the last valid day, giving the twenty-eighth of February. Use it for anything monthly, where an NA at the end of a long month is a bug." },
 { sec:6, q:"What is the difference between with_tz(x, \"Asia/Tokyo\") and force_tz(x, \"Asia/Tokyo\")?",
-  a:"with_tz keeps the instant and changes how it is displayed, so the result compares as equal to x. force_tz keeps the clock reading and declares it was always in the new zone, which makes it a different instant — nine hours earlier than a Lisbon nine o'clock, and comparison against x returns FALSE. Use with_tz to report a known moment elsewhere, and force_tz only to repair a zone that was recorded wrongly." }
+  a:"with_tz keeps the instant and changes how it is displayed, so the result compares as equal to x. force_tz keeps the clock reading and declares it was always in the new zone, which makes it a different instant: nine hours earlier than a Lisbon nine o'clock, and comparison against x returns FALSE. Use with_tz to report a known moment elsewhere, and force_tz only to repair a zone that was recorded wrongly." }
 ],
 exercises: [
 { c:"factors & dates", t:"One day, three spellings", book:"r17", sec:1,

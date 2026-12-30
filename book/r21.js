@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 21: Databases.
+/* Practice Log book, R Chapter 21: Databases.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -15,11 +15,11 @@ sections: [
   body: [
   ["p","Everything so far has assumed the data is already in R: a tibble in memory, small enough that a copy of it costs nothing. A database breaks that assumption on purpose. The data sits in its own program, on your machine or on a server somewhere, and R asks for pieces of it. That arrangement is what lets many people read the same numbers at once, what keeps a table that will not fit in memory usable, and what makes it somebody else's job to back it up."],
   ["p","The vocabulary maps onto what you know. A database holds tables; a table has rows and columns; a column has one type for the whole column, which is stricter than a spreadsheet and the same as a tibble. The differences that matter are that rows in a database have no inherent order, and that a database column's type is declared up front rather than guessed."],
-  ["p","Two layers of package stand between R and the data. DBI defines the interface — connect, list tables, run a query, disconnect — and every function you call is a DBI function. Underneath it sits a driver package for one particular database engine: RSQLite for SQLite, RPostgres for PostgreSQL, RMariaDB for MySQL and MariaDB, duckdb for DuckDB. Swap the driver and the DBI calls above it stay the same."],
+  ["p","Two layers of package stand between R and the data. DBI defines the interface (connect, list tables, run a query, disconnect), and every function you call is a DBI function. Underneath it sits a driver package for one particular database engine: RSQLite for SQLite, RPostgres for PostgreSQL, RMariaDB for MySQL and MariaDB, duckdb for DuckDB. Swap the driver and the DBI calls above it stay the same."],
   ["code","library(DBI)\nlibrary(RSQLite)\nlibrary(tibble)\nsuppressMessages(library(dplyr))\nsuppressMessages(library(dbplyr))"],
-  ["note","dplyr and dbplyr both print a banner when attached — dbplyr's says it is masking dplyr's ident and sql, which is expected and harmless. Those banners land in the transcript this app grades, so both calls are wrapped in suppressMessages() here and in the exercises. DBI, RSQLite, and tibble attach silently."],
+  ["note","dplyr and dbplyr both print a banner when attached: dbplyr's says it is masking dplyr's ident and sql, which is expected and harmless. Those banners land in the transcript this app grades, so both calls are wrapped in suppressMessages() here and in the exercises. DBI, RSQLite, and tibble attach silently."],
   ["p","This chapter uses SQLite, and it runs for real in this app. SQLite is a complete database engine that keeps its data in a single file, or, when you name it :memory:, in memory for as long as the connection lasts. It needs no server and no network, so everything below was executed here and the outputs were captured from those runs."],
-  ["p","Connecting to a database on a server is the same dbConnect() call with a different driver and the details of where to find it. That cannot run in this app — there is no network from R here — so the block below is shown without output, and it was not run."],
+  ["p","Connecting to a database on a server is the same dbConnect() call with a different driver and the details of where to find it. That cannot run in this app (there is no network from R here), so the block below is shown without output, and it was not run."],
   ["code","con <- dbConnect(\n  RPostgres::Postgres(),\n  dbname = \"orchard\",\n  host = \"db.example.org\",\n  port = 5432,\n  user = \"reader\",\n  password = Sys.getenv(\"PGPASSWORD\")\n)"],
   ["note","The password comes out of an environment variable rather than out of the script. A connection string typed into a file is a password in your history, in your backups, and in the repository the moment you share the code. Sys.getenv() reads it from the environment instead, which keeps the secret out of everything you commit."]
 ]},
@@ -35,12 +35,12 @@ sections: [
   ["p","dbReadTable() pulls a whole table back into R. It is the simplest thing you can do with a connection and usually the wrong one, because it copies every row before you have said which rows you want."],
   ["code","dbReadTable(con, \"hives\")"],
   ["code","  hive apiary frames honey_kg\n1   H1  Rowan      8     14.5\n2   H2  Rowan     10     21.0\n3   H3  Birch      6      9.5\n4   H4  Birch     12     26.5\n5   H5  Birch      9     17.0\n6   H6  Alder     11     23.5"],
-  ["note","What came back is a base data frame, not a tibble — no # A tibble header, no row of column types, and row numbers down the side. Every DBI function returns a plain data frame, because DBI predates tibble and refuses to depend on it. Wrap the result in as_tibble() when you want the printing you are used to, and remember that dbReadTable() on a table of ten million rows will try to bring all ten million into memory."]
+  ["note","What came back is a base data frame, not a tibble: no # A tibble header, no row of column types, and row numbers down the side. Every DBI function returns a plain data frame, because DBI predates tibble and refuses to depend on it. Wrap the result in as_tibble() when you want the printing you are used to, and remember that dbReadTable() on a table of ten million rows will try to bring all ten million into memory."]
 ]},
 { t: "Asking in SQL",
   body: [
   ["p","SQL is the language databases take their instructions in. A query is a single statement built from clauses in a fixed order, and the two that every query has are SELECT, naming the columns you want, and FROM, naming the table. An asterisk means every column. dbGetQuery() sends the statement and returns the answer as a data frame."],
-  ["p","Databases do not promise any particular row order unless you ask for one, so ORDER BY is not decoration — it is the difference between a result you can rely on and one that happens to look right today."],
+  ["p","Databases do not promise any particular row order unless you ask for one, so ORDER BY is not decoration: it is the difference between a result you can rely on and one that happens to look right today."],
   ["code","dbGetQuery(con, \"SELECT * FROM hives ORDER BY hive\")"],
   ["code","  hive apiary frames honey_kg\n1   H1  Rowan      8     14.5\n2   H2  Rowan     10     21.0\n3   H3  Birch      6      9.5\n4   H4  Birch     12     26.5\n5   H5  Birch      9     17.0\n6   H6  Alder     11     23.5"],
   ["p","Naming columns instead of the asterisk is SQL's version of select(). It is worth doing for real: the columns you leave out are never sent, so a narrow query over a wide table moves far less data."],
@@ -65,18 +65,18 @@ sections: [
   ["p","GROUP BY collapses rows that share a value into one row each, and the SELECT list then describes what to compute for each group. It is group_by() and summarise() fused into a single statement. COUNT(*) counts the rows in the group; SUM, AVG, MIN, and MAX do what their names say. AS renames a computed column, which matters because otherwise the column comes back named after the expression."],
   ["code","dbGetQuery(con, \"SELECT apiary, COUNT(*) AS n, SUM(honey_kg) AS total FROM hives GROUP BY apiary ORDER BY apiary\")"],
   ["code","  apiary n total\n1  Alder 1  23.5\n2  Birch 3  53.0\n3  Rowan 2  35.5"],
-  ["p","A query's clauses have to appear in one fixed order: SELECT, then FROM, then WHERE, then GROUP BY, then ORDER BY. That order is not the order the database works in — it filters with WHERE before it groups, and it groups before it evaluates the SELECT list — but it is the order you must write. Getting it wrong is a syntax error rather than a wrong answer, which is the kinder of the two outcomes."],
+  ["p","A query's clauses have to appear in one fixed order: SELECT, then FROM, then WHERE, then GROUP BY, then ORDER BY. That order is not the order the database works in (it filters with WHERE before it groups, and it groups before it evaluates the SELECT list), but it is the order you must write. Getting it wrong is a syntax error rather than a wrong answer, which is the kinder of the two outcomes."],
   ["p","A value that comes from a variable should never be pasted into the statement text. Write a question mark where the value goes and pass the value through params, and the database keeps the value and the code apart. This is also the habit that stops a stray apostrophe in somebody's name from breaking a query."],
   ["code","dbGetQuery(con, \"SELECT hive FROM hives WHERE apiary = ? ORDER BY hive\", params = list(\"Birch\"))"],
   ["code","  hive\n1   H3\n2   H4\n3   H5"],
-  ["note","Building a query with paste0() and a variable is the mistake to never make. Beyond the ordinary bugs — a missing quote, a number formatted with a comma — a value that arrives from outside your program can close the quote and add a clause of its own, and the database will run it because it cannot tell your text from the value's. The question mark and params exist so that this cannot happen."]
+  ["note","Building a query with paste0() and a variable is the mistake to never make. Beyond the ordinary bugs (a missing quote, a number formatted with a comma), a value that arrives from outside your program can close the quote and add a clause of its own, and the database will run it because it cannot tell your text from the value's. The question mark and params exist so that this cannot happen."]
 ]},
 { t: "dbplyr: dplyr verbs that become SQL",
   body: [
-  ["p","Writing SQL by hand is fine for one query and tedious for twenty. dbplyr lets you write dplyr instead: tbl() gives you an object that stands for a database table, the verbs pile up on it as usual, and dbplyr generates the SQL. You do not need to attach dbplyr to use it — dplyr finds it — but attaching it gives you show_query(), which is the whole reason to learn this rather than treat it as magic."],
+  ["p","Writing SQL by hand is fine for one query and tedious for twenty. dbplyr lets you write dplyr instead: tbl() gives you an object that stands for a database table, the verbs pile up on it as usual, and dbplyr generates the SQL. You do not need to attach dbplyr to use it (dplyr finds it), but attaching it gives you show_query(), which is the whole reason to learn this rather than treat it as magic."],
   ["code","bees <- tbl(con, \"hives\")\n\nclass(bees)"],
   ["code","[1] \"tbl_SQLiteConnection\" \"tbl_dbi\"              \"tbl_sql\"             \n[4] \"tbl_lazy\"             \"tbl\"                 "],
-  ["p","That object is a tbl_lazy. It holds a connection and a description of a query, and it contains no data. Printing one runs enough of the query to fill the screen and no more, which is why the header says [?? x 4] — the row count is unknown, because counting the rows would mean running the whole thing."],
+  ["p","That object is a tbl_lazy. It holds a connection and a description of a query, and it contains no data. Printing one runs enough of the query to fill the screen and no more, which is why the header says [?? x 4]: the row count is unknown, because counting the rows would mean running the whole thing."],
   ["code","bees"],
   ["code","# A query:  ?? x 4\n# Database: sqlite 3.54.1 [:memory:]\n  hive  apiary frames honey_kg\n  <chr> <chr>   <int>    <dbl>\n1 H1    Rowan       8     14.5\n2 H2    Rowan      10     21  \n3 H3    Birch       6      9.5\n4 H4    Birch      12     26.5\n5 H5    Birch       9     17  \n6 H6    Alder      11     23.5"],
   ["p","Now stack verbs on it. filter(), select(), and arrange() work exactly as they do on a tibble, and nothing is computed while you do it. show_query() prints the SQL dbplyr would send."],
@@ -94,11 +94,11 @@ sections: [
   ["p","mutate() becomes a computed column in the SELECT list. The AS naming that you would write by hand in SQL is generated from the argument name you used."],
   ["code","m <- bees |>\n  mutate(per_frame = honey_kg / frames) |>\n  select(hive, per_frame) |>\n  arrange(hive)\n\nshow_query(m)"],
   ["code","<SQL>\nSELECT `hive`, `honey_kg` / `frames` AS `per_frame`\nFROM `hives`\nORDER BY `hive`"],
-  ["note","Run show_query() on anything you are about to trust. dbplyr is a translator, and a translator can produce a statement that is valid, runs quickly, and answers a slightly different question than the one you asked — most often around grouping and around what counts as missing. The SQL is the thing the database will actually do, so it is the thing to read."]
+  ["note","Run show_query() on anything you are about to trust. dbplyr is a translator, and a translator can produce a statement that is valid, runs quickly, and answers a slightly different question than the one you asked: most often around grouping and around what counts as missing. The SQL is the thing the database will actually do, so it is the thing to read."]
 ]},
 { t: "When the query actually runs",
   body: [
-  ["p","The point that catches everyone is that a dbplyr pipeline does nothing until something forces it. Printing forces a few rows; collect() forces all of them; show_query() forces none at all. Anything else that expects real data gets a shrug, and nrow() is the clearest demonstration — the lazy table cannot say how many rows it has without running the query, so it answers NA."],
+  ["p","The point that catches everyone is that a dbplyr pipeline does nothing until something forces it. Printing forces a few rows; collect() forces all of them; show_query() forces none at all. Anything else that expects real data gets a shrug, and nrow() is the clearest demonstration: the lazy table cannot say how many rows it has without running the query, so it answers NA."],
   ["code","nrow(bees)\nnrow(collect(bees))"],
   ["code","[1] NA\n[1] 6"],
   ["p","That laziness is the feature, not a limitation. Because the verbs are collected before anything is sent, dbplyr can fold them into one statement that the database runs where the data already lives, and only the result travels. head() becoming LIMIT is the clearest case: the database returns three rows, not the whole table."],
@@ -109,7 +109,7 @@ sections: [
   ["p","Inside a verb, dbplyr translates R functions into the database's own functions where it knows an equivalent. It knows a good number of them, and the translation is textual rather than an execution of your R code."],
   ["code","bad <- bees |>\n  mutate(tag = toupper(hive))\n\nshow_query(bad)"],
   ["code","<SQL>\nSELECT *, UPPER(`hive`) AS `tag`\nFROM `hives`"],
-  ["p","When it does not know an equivalent, it passes the name through unchanged and lets the database refuse it. Your own function is the obvious case: it exists in R, and the database has never heard of it. Nothing complains while the pipeline is being built, because nothing has been sent yet — the failure waits for collect()."],
+  ["p","When it does not know an equivalent, it passes the name through unchanged and lets the database refuse it. Your own function is the obvious case: it exists in R, and the database has never heard of it. Nothing complains while the pipeline is being built, because nothing has been sent yet: the failure waits for collect()."],
   ["code","collect(bees |> mutate(z = my_own_fn(frames)) |> arrange(hive))"],
   ["code","Error: Failed to collect lazy table."],
   ["note","A pipeline that builds without error has not been checked, because building sends nothing. The habit that saves you is show_query() while you write and collect() before you believe the result. Note also which functions can appear at all: a dbplyr pipeline runs in the database, so a function of yours, or any package function the database does not have, cannot be part of it. Bring the data back with collect() first, then use R on it."]
@@ -119,10 +119,10 @@ sections: [
   ["p","Joins are where databases earn their keep, and they work on the same idea as chapter 19: matching rows across two tables by a shared column. Here is a second table naming the county each apiary sits in."],
   ["code","apiaries <- tibble(\n  apiary = c(\"Rowan\", \"Birch\", \"Alder\"),\n  county = c(\"Kerry\", \"Clare\", \"Mayo\")\n)\n\ndbWriteTable(con, \"apiaries\", apiaries)\ndbListTables(con)"],
   ["code","[1] \"apiaries\" \"hives\"   "],
-  ["p","In SQL, JOIN names the second table and ON gives the condition that matches a row of one to a row of the other. Table aliases — h and a below — keep the column references short and unambiguous."],
+  ["p","In SQL, JOIN names the second table and ON gives the condition that matches a row of one to a row of the other. Table aliases (h and a below) keep the column references short and unambiguous."],
   ["code","dbGetQuery(con, \"SELECT h.hive, a.county FROM hives AS h JOIN apiaries AS a ON h.apiary = a.apiary ORDER BY h.hive\")"],
   ["code","  hive county\n1   H1  Kerry\n2   H2  Kerry\n3   H3  Clare\n4   H4  Clare\n5   H5  Clare\n6   H6   Mayo"],
-  ["p","In dbplyr it is left_join(), with both sides being tbl() objects on the same connection. The generated SQL wraps the join in a subquery, which is dbplyr composing rather than optimising — the database will flatten it."],
+  ["p","In dbplyr it is left_join(), with both sides being tbl() objects on the same connection. The generated SQL wraps the join in a subquery, which is dbplyr composing rather than optimising: the database will flatten it."],
   ["code","j <- bees |>\n  left_join(tbl(con, \"apiaries\"), by = \"apiary\") |>\n  select(hive, county) |>\n  arrange(hive)\n\nshow_query(j)"],
   ["code","<SQL>\nSELECT *\nFROM (\n  SELECT `hive`, `county`\n  FROM `hives`\n  LEFT JOIN `apiaries`\n    ON (`hives`.`apiary` = `apiaries`.`apiary`)\n) AS `q01`\nORDER BY `hive`"],
   ["code","collect(j)"],
@@ -139,31 +139,31 @@ sections: [
   body: [
   ["p","DBI is the interface and a driver package is the engine underneath it. dbConnect() opens a connection, dbListTables() and dbListFields() describe what is there, dbGetQuery() sends a query and returns a plain data frame, dbExecute() sends a statement that changes data and returns a row count, and dbDisconnect() closes up. dbWriteTable() and dbReadTable() move a whole table in and out, which is convenient and, on anything large, the thing to avoid."],
   ["p","SQL is the query language, and its shape is fixed: SELECT the columns, FROM a table, WHERE a condition holds, GROUP BY a column with aggregates in the SELECT list, ORDER BY something so the order is yours rather than the database's. Equality is a single =, text goes in single quotes, and any value coming from a variable goes in through a question mark and params rather than through paste0()."],
-  ["p","dbplyr writes that SQL for you from dplyr verbs. tbl() names a table, the verbs accumulate without sending anything, show_query() shows what will be sent, and collect() runs it and returns a tibble. The laziness is the point — the work happens in the database and only the result travels — and it is also the trap: nrow() on a lazy table is NA, an untranslatable function survives until collect() and fails there, and a pipeline that built cleanly has not been checked. Read the SQL, then collect it."],
+  ["p","dbplyr writes that SQL for you from dplyr verbs. tbl() names a table, the verbs accumulate without sending anything, show_query() shows what will be sent, and collect() runs it and returns a tibble. The laziness is the point (the work happens in the database and only the result travels), and it is also the trap: nrow() on a lazy table is NA, an untranslatable function survives until collect() and fails there, and a pipeline that built cleanly has not been checked. Read the SQL, then collect it."],
   ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. Every one of them opens an in-memory SQLite database, so they run here for real, and every one closes its connection at the end. The next chapter is Arrow: reading data that is far too large for memory, stored in files rather than in a database."]
 ]}
 ],
 questions: [
 { sec:0, q:"What is the division of labour between DBI and a package like RSQLite?",
-  a:"DBI defines the interface — dbConnect(), dbListTables(), dbGetQuery(), dbExecute(), dbDisconnect() — and those are the functions you call. The driver package implements that interface for one engine. Swapping RSQLite for RPostgres changes the dbConnect() call and nothing above it." },
+  a:"DBI defines the interface (dbConnect(), dbListTables(), dbGetQuery(), dbExecute(), dbDisconnect()), and those are the functions you call. The driver package implements that interface for one engine. Swapping RSQLite for RPostgres changes the dbConnect() call and nothing above it." },
 { sec:1, q:"What does dbConnect(RSQLite::SQLite(), \":memory:\") give you, and what happens to it when you disconnect?",
   a:"A connection to a complete SQLite database that exists only in memory and only for the life of the connection. It starts with no tables, so dbListTables() returns character(0). dbDisconnect() closes it and the data is gone with it." },
 { sec:1, q:"dbGetQuery() returned something that printed with row numbers down the side and no type row. What did you get, and why?",
   a:"A base data frame. Every DBI function returns a plain data frame rather than a tibble, because DBI does not depend on tibble. Wrap it in as_tibble() if you want tibble printing." },
 { sec:3, q:"Name the five SQL clauses this chapter uses and the order they must be written in.",
-  a:"SELECT, FROM, WHERE, GROUP BY, ORDER BY, in that order. It is not the order the database evaluates them — WHERE filters before GROUP BY groups, and the SELECT list is computed after grouping — but writing them out of order is a syntax error." },
+  a:"SELECT, FROM, WHERE, GROUP BY, ORDER BY, in that order. It is not the order the database evaluates them (WHERE filters before GROUP BY groups, and the SELECT list is computed after grouping), but writing them out of order is a syntax error." },
 { sec:4, q:"Which dplyr verb does each of SELECT, WHERE, GROUP BY, and ORDER BY correspond to?",
   a:"SELECT is select() and, when it computes something, mutate(). WHERE is filter(). GROUP BY with aggregates in the SELECT list is group_by() plus summarise(). ORDER BY is arrange()." },
 { sec:2, q:"SQLite accepted both WHERE apiary == \"Birch\" and WHERE apiary = 'Birch'. Why is only the second one worth writing?",
-  a:"SQLite is forgiving: it takes == as a synonym for =, and a double-quoted name that matches no column falls back to being read as text. The standard is a single = with text in single quotes, and stricter engines enforce it, so the lenient spelling breaks when the query moves. It is also unsafe — if a column of that name does exist, apiary = \"Birch\" compares two columns and returns the wrong rows with no error at all." },
+  a:"SQLite is forgiving: it takes == as a synonym for =, and a double-quoted name that matches no column falls back to being read as text. The standard is a single = with text in single quotes, and stricter engines enforce it, so the lenient spelling breaks when the query moves. It is also unsafe: if a column of that name does exist, apiary = \"Birch\" compares two columns and returns the wrong rows with no error at all." },
 { sec:3, q:"Why should a value from an R variable go into a query through a question mark and params rather than through paste0()?",
   a:"Because pasted text becomes part of the statement. A value containing a quote can end the string and add a clause of its own, and the database runs it, having no way to tell your SQL from the value's. params keeps the code and the value in separate channels, and it also handles quoting and formatting for you." },
 { sec:4, q:"What does tbl(con, \"hives\") return, and how much data does it contain?",
-  a:"A tbl_lazy — an object holding a connection and a description of a query. It contains no data at all. Printing it runs just enough of the query to show a screenful, which is why its header reads [?? x 4] with the row count unknown." },
+  a:"A tbl_lazy: an object holding a connection and a description of a query. It contains no data at all. Printing it runs just enough of the query to show a screenful, which is why its header reads [?? x 4] with the row count unknown." },
 { sec:4, q:"What do show_query() and collect() each do to a dbplyr pipeline?",
   a:"show_query() prints the SQL that would be sent and runs nothing. collect() runs the query and returns the result as a tibble in R's memory. Until one of them, or a print, forces it, the pipeline has sent nothing to the database." },
 { sec:5, q:"nrow() on a lazy table returned NA, and a pipeline using a function of your own built fine but failed at collect(). What single fact explains both?",
-  a:"A dbplyr pipeline is a description of SQL, not an execution of R. The row count is unknown because counting would mean running the query, and your function is passed through into the SQL as a name the database has never heard of — which nothing can object to until the statement is actually sent, at collect()." }
+  a:"A dbplyr pipeline is a description of SQL, not an execution of R. The row count is unknown because counting would mean running the query, and your function is passed through into the SQL as a name the database has never heard of, which nothing can object to until the statement is actually sent, at collect()." }
 ],
 exercises: [
 { c:"dplyr verbs", t:"A first query", book:"r21", sec:2,

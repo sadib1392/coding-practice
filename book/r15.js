@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 15: Regular expressions.
+/* Practice Log book, R Chapter 15: Regular expressions.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -13,7 +13,7 @@ pkgs: ["stringr", "tibble", "dplyr"],
 sections: [
 { t: "Patterns, and the functions that use them",
   body: [
-  ["p","A regular expression is a small language for describing the shape of text. Instead of asking whether a string equals cumin, you describe a shape — a c, then any one character, then an n — and ask which strings fit it. The description is itself just a string, which is why patterns end up quoted inside your code and why quoting them correctly turns out to be most of the difficulty."],
+  ["p","A regular expression is a small language for describing the shape of text. Instead of asking whether a string equals cumin, you describe a shape (a c, then any one character, then an n), and ask which strings fit it. The description is itself just a string, which is why patterns end up quoted inside your code and why quoting them correctly turns out to be most of the difficulty."],
   ["p","Base R has pattern matching built in. The stringr package puts the same engine behind a set of functions whose names all begin with str_ and whose first argument is always the vector of strings. That consistency is the reason to use it: every function in this chapter reads the same way and drops into a pipeline without rearrangement."],
   ["p","None of those functions exist until the package is attached. This app installs a chapter's packages for you and stops there, so the library() call is yours to write, in the graded exercises as well as here."],
   ["code","str_detect(c(\"kestrel\", \"wren\"), \"e\")"],
@@ -36,7 +36,7 @@ sections: [
   ["p","A pattern can match more than once inside one string, and str_view() marks every occurrence. Cardamom has two m characters and both are wrapped."],
   ["code","str_view(spices, \"c.n\")"],
   ["code","[2] │ <cin>namon"],
-  ["p","The dot is the first metacharacter. c.n means a c, then any one character, then an n — three characters in total, and only cinnamon has that run. Note what it did not catch: cumin also has a c and an n, but with three characters between them, and the dot stands for exactly one."],
+  ["p","The dot is the first metacharacter. c.n means a c, then any one character, then an n: three characters in total, and only cinnamon has that run. Note what it did not catch: cumin also has a c and an n, but with three characters between them, and the dot stands for exactly one."],
   ["code","str_view(spices, \"c.+n\")"],
   ["code","[2] │ <cinnamon>\n[4] │ <cumin>"],
   ["p","Adding a plus to the dot means one or more of any character, so the run between c and n can now be any length. Both spices qualify, and each match runs all the way to the final n rather than stopping at the first, because these quantifiers are greedy by default."],
@@ -59,7 +59,7 @@ sections: [
   ["p","str_count() counts non-overlapping matches and returns one integer per element, zero where the pattern never fired. Cardamom has two m characters, clove and saffron have none."],
   ["code","str_replace(spices, \"m\", \"M\")\nstr_replace_all(spices, \"m\", \"M\")"],
   ["code","[1] \"cardaMom\" \"cinnaMon\" \"clove\"    \"cuMin\"    \"nutMeg\"   \"saffron\" \n[1] \"cardaMoM\" \"cinnaMon\" \"clove\"    \"cuMin\"    \"nutMeg\"   \"saffron\" "],
-  ["p","str_replace() changes the first match in each element and stops there. str_replace_all() changes every match. Cardamom is the only element with two m characters, so it is the only place the two lines differ — which is precisely the shape of data that lets the wrong choice pass a quick read."],
+  ["p","str_replace() changes the first match in each element and stops there. str_replace_all() changes every match. Cardamom is the only element with two m characters, so it is the only place the two lines differ, which is precisely the shape of data that lets the wrong choice pass a quick read."],
   ["code","str_extract(spices, \"^c.\")"],
   ["code","[1] \"ca\" \"ci\" \"cl\" \"cu\" NA   NA  "],
   ["p","str_extract() returns the text that matched, and NA where nothing did. That NA is a genuine missing value rather than an empty string, so anything you do downstream has to account for it."],
@@ -92,11 +92,11 @@ sections: [
   ["code","paths <- c(\"data\\\\raw\", \"data/clean\")\n\nwriteLines(paths)\nstr_detect(paths, \"\\\\\\\\\")"],
   ["code","data\\raw\ndata/clean\n[1]  TRUE FALSE"],
   ["p","writeLines() shows one backslash sitting in the data, even though the source that built it had two. The pattern is four characters of source, two characters of string, one escaped backslash of regular expression. Every layer halves the count."],
-  ["note","Count backslashes in the string, not in the source, and reach for writeLines() whenever you lose track. R rejecting the escape outright, as it did above, is the good outcome — the error tells you where you are. The dangerous case is a pattern that parses cleanly and matches far more than you meant, like the bare dot at the top of this section."]
+  ["note","Count backslashes in the string, not in the source, and reach for writeLines() whenever you lose track. R rejecting the escape outright, as it did above, is the good outcome: the error tells you where you are. The dangerous case is a pattern that parses cleanly and matches far more than you meant, like the bare dot at the top of this section."]
 ]},
 { t: "Anchors and character classes",
   body: [
-  ["p","A caret matches the start of a string and a dollar matches the end. Both match a position rather than a character, so neither adds anything to the text a match contains — they only constrain where the rest of the pattern is allowed to sit."],
+  ["p","A caret matches the start of a string and a dollar matches the end. Both match a position rather than a character, so neither adds anything to the text a match contains: they only constrain where the rest of the pattern is allowed to sit."],
   ["code","tokens <- c(\"PX9\", \"px9\", \"P 9\", \"P-9\", \"PX99\")\n\nstr_detect(tokens, \"^P\")\nstr_detect(tokens, \"\\\\d$\")"],
   ["code","[1]  TRUE FALSE  TRUE  TRUE  TRUE\n[1] TRUE TRUE TRUE TRUE TRUE"],
   ["p","Four of the five start with a capital P; px9 is lower case, and patterns are case sensitive until you say otherwise. All five end in a digit. That backslash-d is a character class: a shorthand standing for any one digit."],
@@ -123,7 +123,7 @@ sections: [
   ["code","str_detect(c(\"color\", \"colour\"), \"colou?r\")\nstr_extract(c(\"aaa\", \"ab\", \"b\"), \"a*\")"],
   ["code","[1] TRUE TRUE\n[1] \"aaa\" \"a\"   \"\"   "],
   ["p","The question mark made the u optional, so both spellings passed. The star allows zero, which means a pattern built only from stars can succeed while matching nothing at all: for the string b the extraction is an empty string. NA means no match. An empty string means a match of length zero. They are different answers."],
-  ["p","Parentheses do two jobs at once. They group part of a pattern so a quantifier or a bar applies to the whole group, and they capture whatever that part matched. str_match() is the function that hands the captures back — a matrix with the entire match in the first column and one column per group after it."],
+  ["p","Parentheses do two jobs at once. They group part of a pattern so a quantifier or a bar applies to the whole group, and they capture whatever that part matched. str_match() is the function that hands the captures back: a matrix with the entire match in the first column and one column per group after it."],
   ["code","str_match(codes, \"^([A-Z]+)-(\\\\d+)$\")"],
   ["code","     [,1]     [,2]  [,3] \n[1,] \"AB-1\"   \"AB\"  \"1\"  \n[2,] \"AB-22\"  \"AB\"  \"22\" \n[3,] \"AB-333\" \"AB\"  \"333\"\n[4,] NA       NA    NA   \n[5,] \"ABC-44\" \"ABC\" \"44\" "],
   ["p","The letters and the digits arrive in separate columns, which is the thing str_extract() cannot do. Row 4 is NA the whole way across, because a row that failed the pattern has no captures to report."],
@@ -157,7 +157,7 @@ sections: [
   ["code","str_detect(spices, \"^(c\")"],
   ["code","Error: Incorrectly nested parentheses in regex pattern. (U_REGEX_MISMATCHED_PAREN, context=`^(c`)"],
   ["p","This one comes from the regex engine rather than from R, so it names an engine condition and echoes the fragment it choked on. An unclosed group is the usual cause, and the echoed context is the fastest way to find which of several patterns on a line was the bad one."],
-  ["note","fixed() is not a faster regex(), it is a different kind of match. Nothing inside it is pattern syntax, so a fixed pattern cannot hold a class, a quantifier, or an anchor — writing fixed(\"^AB\") searches for a caret. Use it when the target is genuinely literal text, and escape properly for everything else."]
+  ["note","fixed() is not a faster regex(), it is a different kind of match. Nothing inside it is pattern syntax, so a fixed pattern cannot hold a class, a quantifier, or an anchor: writing fixed(\"^AB\") searches for a caret. Use it when the target is genuinely literal text, and escape properly for everything else."]
 ]},
 { t: "Summary",
   body: [
@@ -187,7 +187,7 @@ questions: [
 { sec:5, q:"What does str_match() give you that str_extract() cannot?",
   a:"The captured groups. str_extract() returns the whole match as a character vector; str_match() returns a matrix whose first column is the whole match and whose remaining columns are the parenthesised groups, so a code like AB-333 comes back split into AB and 333. A non-matching element is NA across the whole row." },
 { sec:6, q:"When would you wrap a pattern in regex(), and when in fixed()?",
-  a:"regex() when you want the pattern language with different defaults — ignore_case for case-insensitive matching, multiline to make ^ and $ mean line starts and ends, dotall to let the dot cross a newline. fixed() when the target is literal text and you want no pattern language at all, so a dot means a dot and nothing needs escaping. A fixed pattern cannot hold a class, quantifier or anchor." }
+  a:"regex() when you want the pattern language with different defaults: ignore_case for case-insensitive matching, multiline to make ^ and $ mean line starts and ends, dotall to let the dot cross a newline. fixed() when the target is literal text and you want no pattern language at all, so a dot means a dot and nothing needs escaping. A fixed pattern cannot hold a class, quantifier or anchor." }
 ],
 exercises: [
 { c:"strings & regex", t:"Six birds", book:"r15", sec:4,
@@ -206,7 +206,7 @@ exercises: [
      "For the extension, anchor to the end and allow one or more lower-case letters or digits after the escaped dot: something of the shape \"\\\\.[a-z0-9]+$\". The third line wraps a plain dot in fixed()."]},
 { c:"strings & regex", t:"Splitting a log line", book:"r15", sec:5,
   fb:"Only str_match() returns a matrix of captures; the others give vectors. Each piece wanted back needs its own parentheses, and the replacement refers to the groups as backslash-numbers in R source.",
-  b:"Attach stringr. Build a character vector named entries holding \"2019-07: hull\", \"2020-11: keel\", \"bad line\", \"2021-03: mast\", in that order. First print the matrix that results from matching each entry against a fully anchored pattern of four digits, a hyphen, two digits, a colon and a space, then one or more word characters — with the year, the month and the word each captured as a group. Then print the entries with the leading year and month rewritten as month slash year, leaving everything else untouched.",
+  b:"Attach stringr. Build a character vector named entries holding \"2019-07: hull\", \"2020-11: keel\", \"bad line\", \"2021-03: mast\", in that order. First print the matrix that results from matching each entry against a fully anchored pattern of four digits, a hyphen, two digits, a colon and a space, then one or more word characters, with the year, the month and the word each captured as a group. Then print the entries with the leading year and month rewritten as month slash year, leaving everything else untouched.",
   o:"     [,1]            [,2]   [,3] [,4]  \n[1,] \"2019-07: hull\" \"2019\" \"07\" \"hull\"\n[2,] \"2020-11: keel\" \"2020\" \"11\" \"keel\"\n[3,] NA              NA     NA   NA    \n[4,] \"2021-03: mast\" \"2021\" \"03\" \"mast\"\n[1] \"07/2019: hull\" \"11/2020: keel\" \"bad line\"      \"03/2021: mast\"",
   h:["A matrix with a column per group is what one particular stringr function returns; the rest return vectors.",
      "Use {4} and {2} for the fixed-width digit runs, wrap each piece you want back in parentheses, and anchor both ends for the first line. The second line does not need to match the whole entry, only its opening.",

@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 27: A field guide to base R.
+/* Practice Log book, R Chapter 27: A field guide to base R.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -13,11 +13,11 @@ pkgs: ["tibble"],
 sections: [
 { t: "Why base R is still in front of you",
   body: [
-  ["p","The tidyverse gives you a verb for most things, and for a while it feels like the whole language. Then you read someone else's script, or an error message from inside a package, or a Stack Overflow answer from 2014, and the code is square brackets and dollar signs and a for loop. None of it is deprecated. The tidyverse sits on top of base R rather than replacing it, so the base vocabulary is what you fall back to whenever you leave a data frame behind — and lists, model objects, and the results of most non-tidyverse functions are not data frames."],
+  ["p","The tidyverse gives you a verb for most things, and for a while it feels like the whole language. Then you read someone else's script, or an error message from inside a package, or a Stack Overflow answer from 2014, and the code is square brackets and dollar signs and a for loop. None of it is deprecated. The tidyverse sits on top of base R rather than replacing it, so the base vocabulary is what you fall back to whenever you leave a data frame behind, and lists, model objects, and the results of most non-tidyverse functions are not data frames."],
   ["p","This chapter is that vocabulary. Two subsetting operators do most of the work: a single bracket, which keeps the container and gives you a smaller one, and a double bracket, which reaches inside and hands you what was stored there. Nearly everything else in the chapter follows from telling those two apart."],
   ["p","Almost every line here is base R, so nothing needs attaching. The one exception is section 4, which compares a data frame against a tibble, and tibble is a package."],
   ["code","library(tibble)"],
-  ["note","The two operators read almost identically and are easy to swap by accident, because on a vector of numbers they often give you the same-looking answer. The difference only bites once the container holds something interesting — a list, a data frame, a fitted model. By then the wrong operator has usually travelled a few lines from where you typed it."]
+  ["note","The two operators read almost identically and are easy to swap by accident, because on a vector of numbers they often give you the same-looking answer. The difference only bites once the container holds something interesting: a list, a data frame, a fitted model. By then the wrong operator has usually travelled a few lines from where you typed it."]
 ]},
 { t: "Selecting many elements with [",
   body: [
@@ -36,7 +36,7 @@ sections: [
   ["p","If the vector has names, a character vector is the fourth kind of index. Names survive subsetting, so the answer arrives labelled."],
   ["code","names(tide_cm) <- c(\"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\", \"sun\")\n\ntide_cm[c(\"wed\", \"sun\")]\ntide_cm[\"thu\"]"],
   ["code","wed sun \n455 428 \nthu \n401"],
-  ["p","Asking for a position past the end is not an error. R returns NA with a missing name, which is how an off-by-one mistake travels quietly into the next calculation. Position zero is legal too and returns nothing at all — a vector of length 0, not an error and not NULL."],
+  ["p","Asking for a position past the end is not an error. R returns NA with a missing name, which is how an off-by-one mistake travels quietly into the next calculation. Position zero is legal too and returns nothing at all: a vector of length 0, not an error and not NULL."],
   ["code","tide_cm[9]\ntide_cm[0]\nlength(tide_cm[0])"],
   ["code","<NA> \n  NA \nnamed numeric(0)\n[1] 0"],
   ["note","A logical index shorter than the vector is recycled to fit rather than rejected. c(TRUE, FALSE) against seven elements repeats to TRUE FALSE TRUE FALSE TRUE FALSE TRUE and takes every other reading, which is occasionally what you wanted and usually a sign that your condition was computed on the wrong vector. Check that the logical vector is the same length as the thing you are indexing."],
@@ -54,7 +54,7 @@ sections: [
   ["p","Put the comma in with nothing after it and the index becomes rows. Same bracket, same number, different answer: one row of all three columns."],
   ["code","crates[1, ]\nclass(crates[1, ])"],
   ["code","  id mass_kg hold\n1 C1    18.5 fore\n[1] \"data.frame\""],
-  ["p","Put the comma in with nothing before it and you ask for a whole column — and here the container quietly disappears. A one-column result from a data frame is simplified to a bare vector by default, which is the behaviour called dropping."],
+  ["p","Put the comma in with nothing before it and you ask for a whole column, and here the container quietly disappears. A one-column result from a data frame is simplified to a bare vector by default, which is the behaviour called dropping."],
   ["code","crates[, 1]\nclass(crates[, 1])"],
   ["code","[1] \"C1\" \"C2\" \"C3\" \"C4\" \"C5\"\n[1] \"character\""],
   ["p","Both halves at once is the usual case, and the row half is normally a condition."],
@@ -70,10 +70,10 @@ sections: [
 ]},
 { t: "Selecting one element with $ and [[",
   body: [
-  ["p","The double bracket reaches inside the container and returns what was stored at that position — for a data frame, the column itself. The dollar sign is shorthand for the same thing with a literal name, and it is the form you will read most often. All three of these give the same vector."],
+  ["p","The double bracket reaches inside the container and returns what was stored at that position, for a data frame, the column itself. The dollar sign is shorthand for the same thing with a literal name, and it is the form you will read most often. All three of these give the same vector."],
   ["code","crates$mass_kg\ncrates[[\"mass_kg\"]]\ncrates[[2]]\nidentical(crates$mass_kg, crates[[\"mass_kg\"]])"],
   ["code","[1] 18.50 42.00  7.25 31.75 12.00\n[1] 18.50 42.00  7.25 31.75 12.00\n[1] 18.50 42.00  7.25 31.75 12.00\n[1] TRUE"],
-  ["p","The convenience of $ comes with a trap. On a data frame it matches partially: an abbreviation that identifies exactly one column is accepted silently, as though you had spelled the column out. A name that matches nothing returns NULL, also silently. The double bracket does neither favour nor guesswork — it wants the whole name."],
+  ["p","The convenience of $ comes with a trap. On a data frame it matches partially: an abbreviation that identifies exactly one column is accepted silently, as though you had spelled the column out. A name that matches nothing returns NULL, also silently. The double bracket does neither favour nor guesswork: it wants the whole name."],
   ["code","crates$mass\ncrates[[\"mass\"]]\ncrates$hatch"],
   ["code","[1] 18.50 42.00  7.25 31.75 12.00\nNULL\nNULL"],
   ["p","A tibble is a data frame with the guessing switched off. Partial matching warns and returns NULL instead of quietly working, so a typo surfaces at the line that made it."],
@@ -86,11 +86,11 @@ sections: [
 ]},
 { t: "Lists, str(), and NULL",
   body: [
-  ["p","A list is the container that makes the bracket distinction impossible to ignore, because its elements can be anything — a string here, a vector there, another list below that. This one describes a single voyage."],
+  ["p","A list is the container that makes the bracket distinction impossible to ignore, because its elements can be anything: a string here, a vector there, another list below that. This one describes a single voyage."],
   ["code","voyage <- list(\n  ship = \"Alder\",\n  crew = 9L,\n  ports = c(\"Vigo\", \"Brest\", \"Cork\"),\n  cargo = list(tonnes = 240, insured = TRUE)\n)\n\nstr(voyage)"],
   ["code","List of 4\n $ ship : chr \"Alder\"\n $ crew : int 9\n $ ports: chr [1:3] \"Vigo\" \"Brest\" \"Cork\"\n $ cargo:List of 2\n  ..$ tonnes : num 240\n  ..$ insured: logi TRUE"],
   ["p","Read that as a map of the structure. Indentation and the leading dots show the nesting, chr and int and num and logi are the types, and [1:3] is a length. On a list you did not build, str() answers the only question that matters first: what shape is this thing."],
-  ["p","Now the two operators. A single bracket returns a list — a shorter list, but still a list, printed with its element name above the value."],
+  ["p","Now the two operators. A single bracket returns a list: a shorter list, but still a list, printed with its element name above the value."],
   ["code","voyage[1]\nclass(voyage[1])"],
   ["code","$ship\n[1] \"Alder\"\n\n[1] \"list\""],
   ["p","A double bracket returns the element itself, with the list peeled away."],
@@ -102,7 +102,7 @@ sections: [
   ["p","Reaching into nested structure is repeated double brackets, or repeated dollar signs, or a mixture. Once you are down to a vector, the single bracket is back to meaning position."],
   ["code","voyage[[\"cargo\"]][[\"tonnes\"]]\nvoyage$cargo$insured\nvoyage[[\"ports\"]][2]"],
   ["code","[1] 240\n[1] TRUE\n[1] \"Brest\""],
-  ["p","An element that was never there comes back as NULL, and assigning NULL is how you delete one. The list gets shorter, which is different from setting a value to NA — that would keep the element and mark it missing."],
+  ["p","An element that was never there comes back as NULL, and assigning NULL is how you delete one. The list gets shorter, which is different from setting a value to NA: that would keep the element and mark it missing."],
   ["code","voyage$captain\nis.null(voyage$captain)\nlength(voyage)\nvoyage$crew <- NULL\nlength(voyage)\nnames(voyage)"],
   ["code","NULL\n[1] TRUE\n[1] 4\n[1] 3\n[1] \"ship\"  \"ports\" \"cargo\""],
   ["p","The same split shows up inside a vector. NULL is the absence of anything and vanishes when combined; NA is a value that happens to be unknown and occupies a slot, so it propagates through arithmetic until you tell a function to ignore it."],
@@ -133,7 +133,7 @@ sections: [
   ["p","So sapply() has returned a numeric vector, a matrix, and a list from the same three-line pattern. That is fine at the console, where you can see which one you got, and dangerous inside a function, where the next line assumes a vector and the code breaks on data you have not seen yet. vapply() takes a third argument that states the shape of each result in advance."],
   ["code","vapply(hauls, mean, numeric(1))"],
   ["code","   Alder    Birch    Cedar \n18.33333 30.75000 10.50000"],
-  ["p","numeric(1) means one double per element. When that promise is broken, the call stops rather than silently changing shape — the same range() that quietly became a matrix under sapply() is now an error you can read."],
+  ["p","numeric(1) means one double per element. When that promise is broken, the call stops rather than silently changing shape: the same range() that quietly became a matrix under sapply() is now an error you can read."],
   ["code","vapply(hauls, range, numeric(1))"],
   ["code","Error: values must be length 1,\n but FUN(X[[1]]) result is length 2"],
   ["note","purrr's map() is lapply() with the arguments in tidyverse order, and map_dbl(), map_int(), map_chr() and map_lgl() are vapply() with the promise baked into the function name. purrr is not attached in this chapter, so no purrr code is shown here. The habit transfers either way: at the console reach for whichever is shortest, and inside a function name the return type, with vapply() or with a suffixed map_."]
@@ -149,7 +149,7 @@ sections: [
   ["p","seq_along() rather than 1:length() is not a style preference. The two agree on every non-empty input and disagree on the one input you did not test."],
   ["code","empty <- numeric(0)\n\nseq_along(empty)\n1:length(empty)"],
   ["code","integer(0)\n[1] 1 0"],
-  ["p","The colon operator counts down when its second number is smaller than its first, so 1:0 is the two-element vector 1 0. A loop written that way over an empty vector does not skip — it runs twice, on positions 1 and 0, which give NA and nothing at all."],
+  ["p","The colon operator counts down when its second number is smaller than its first, so 1:0 is the two-element vector 1 0. A loop written that way over an empty vector does not skip: it runs twice, on positions 1 and 0, which give NA and nothing at all."],
   ["code","for (i in 1:length(empty)) {\n  print(empty[i])\n}"],
   ["code","[1] NA\nnumeric(0)"],
   ["p","seq_along() on an empty vector returns an empty integer vector, so the loop body never runs and there is no output to show."],
@@ -160,7 +160,7 @@ sections: [
   body: [
   ["p","Base R has its own plotting functions, entirely separate from ggplot2. plot() on a numeric vector gives a scatterplot against position, hist() bins a numeric vector, and boxplot() takes a formula of the form value against group. They draw immediately rather than building an object, which makes them quick for a look at your own data and awkward to build up in layers."],
   ["code","plot(crates$mass_kg)\nhist(tide_cm)\nboxplot(mass_kg ~ hold, data = crates)"],
-  ["note","Those three lines are shown with no output because they produce none here. A base plot writes to a graphics device, and in this app there is no device to write to, so nothing comes back — not an error, not a warning, nothing. No output could honestly be shown, so none is. Run the same three lines in R on a desktop to see the pictures."],
+  ["note","Those three lines are shown with no output because they produce none here. A base plot writes to a graphics device, and in this app there is no device to write to, so nothing comes back, not an error, not a warning, nothing. No output could honestly be shown, so none is. Run the same three lines in R on a desktop to see the pictures."],
   ["p","Three subsetting errors account for most of the time you will lose. The first is a comma in a bracket applied to something that has no rows and columns. The message names dimensions, which is a useful clue once you know that a plain vector has none."],
   ["code","tide_cm[1, 2]"],
   ["code","Error: incorrect number of dimensions"],
@@ -177,7 +177,7 @@ sections: [
 ]},
 { t: "Summary",
   body: [
-  ["p","A single bracket keeps the container: on a vector it returns a vector, on a list a list, on a data frame a data frame. It accepts positions, negative positions, a logical vector, or names, and on a data frame it takes rows before the comma and columns after it. A double bracket, and its shorthand $, reaches inside and returns the element itself — one element only, which is why it takes a single index. crates[1] is a one-column data frame, crates[1, ] is a one-row data frame, and crates[, 1] is a bare vector, because a one-column result is dropped unless you pass drop = FALSE."],
+  ["p","A single bracket keeps the container: on a vector it returns a vector, on a list a list, on a data frame a data frame. It accepts positions, negative positions, a logical vector, or names, and on a data frame it takes rows before the comma and columns after it. A double bracket, and its shorthand $, reaches inside and returns the element itself: one element only, which is why it takes a single index. crates[1] is a one-column data frame, crates[1, ] is a one-row data frame, and crates[, 1] is a bare vector, because a one-column result is dropped unless you pass drop = FALSE."],
   ["p","$ on a data frame matches names partially and returns NULL for a name it cannot find, both without complaint; a tibble warns instead, and a tibble never drops. NULL is absence and disappears when combined, so assigning it deletes a list element, while NA is an unknown value that keeps its slot and spreads through arithmetic until na.rm = TRUE stops it. str() prints the shape of anything, nested lists included, and it is the first thing to run on an object you did not build."],
   ["p","lapply() applies a function once per element and always returns a list. sapply() simplifies afterwards and may hand back a vector, a matrix, or a list depending on the data, which makes it fine at the console and unsafe inside a function; vapply() states the result shape up front and errors when the promise is broken. purrr's map() and map_dbl() are the same two ideas under tidyverse names. for loops walk a vector, print nothing on their own, and should be driven by seq_along() rather than 1:length(), which counts backwards to zero on an empty input and runs the body twice."],
   ["p","Base plotting draws straight to a device, so plot(), hist() and boxplot() return no text here and were shown output-free rather than described. The next chapter is Quarto: writing prose, code, and results into one document that regenerates itself, so the numbers in your report cannot drift away from the script that produced them."]
@@ -185,17 +185,17 @@ sections: [
 ],
 questions: [
 { sec:4, q:"For the list voyage, what do voyage[1] and voyage[[1]] return, and what does class() say about each?",
-  a:"voyage[1] returns a list of length 1 — class \"list\" — printed with the element name above the value. voyage[[1]] returns the element itself, the character string \"Alder\", class \"character\". The single bracket keeps the container, the double bracket reaches inside." },
+  a:"voyage[1] returns a list of length 1, class \"list\", printed with the element name above the value. voyage[[1]] returns the element itself, the character string \"Alder\", class \"character\". The single bracket keeps the container, the double bracket reaches inside." },
 { sec:1, q:"What do negative indexes do, and what happens if you put a negative and a positive number in the same index?",
   a:"Negative positions are dropped and everything else is kept, so tide_cm[-1] returns six of the seven readings. Mixing signs is an error: Error: only 0's may be mixed with negative subscripts. Zero is the one value allowed alongside negatives, because it selects nothing." },
 { sec:1, q:"You index a seven-element vector with c(TRUE, FALSE). How many elements come back, and why?",
   a:"Four. A logical index shorter than the vector is recycled to its length, so c(TRUE, FALSE) becomes TRUE FALSE TRUE FALSE TRUE FALSE TRUE and takes positions 1, 3, 5 and 7. R does not treat the length mismatch as a mistake, so a condition computed on the wrong vector silently returns something plausible." },
 { sec:2, q:"Distinguish crates[1], crates[1, ] and crates[, 1].",
-  a:"crates[1] has no comma, so the index means columns: a one-column data frame. crates[1, ] indexes rows: a one-row data frame, still class \"data.frame\". crates[, 1] indexes columns and drops, because a one-column result from a data frame is simplified to a bare vector — here a character vector. Pass drop = FALSE to keep the data frame." },
+  a:"crates[1] has no comma, so the index means columns: a one-column data frame. crates[1, ] indexes rows: a one-row data frame, still class \"data.frame\". crates[, 1] indexes columns and drops, because a one-column result from a data frame is simplified to a bare vector: here a character vector. Pass drop = FALSE to keep the data frame." },
 { sec:3, q:"crates has a column called mass_kg and no column called mass. What do crates$mass and crates[[\"mass\"]] return?",
   a:"crates$mass returns the mass_kg column, because $ on a data frame matches names partially and silently when exactly one column matches. crates[[\"mass\"]] returns NULL, because the double bracket wants the whole name. The dangerous one is $: it succeeds on a column you did not ask for." },
 { sec:3, q:"Which two things does a tibble do differently from a data frame when you subset it?",
-  a:"It refuses to guess a partial name — tcrates$mass emits Warning: Unknown or uninitialised column: `mass`. and returns NULL — and it never drops, so tcrates[, \"mass_kg\"] is a one-column tibble where crates[, \"mass_kg\"] is a bare vector." },
+  a:"It refuses to guess a partial name: tcrates$mass emits Warning: Unknown or uninitialised column: `mass`. and returns NULL, and it never drops, so tcrates[, \"mass_kg\"] is a one-column tibble where crates[, \"mass_kg\"] is a bare vector." },
 { sec:4, q:"What is the difference between NULL and NA, and how do you delete an element from a list?",
   a:"NULL is the absence of anything: it disappears when combined, so length(c(1, NULL, 3)) is 2 and length(NULL) is 0. NA is an unknown value that occupies a slot, so length(c(1, NA, 3)) is 3 and sum() of it is NA until na.rm = TRUE. Assigning NULL to a list element deletes it, and the list gets shorter." },
 { sec:5, q:"Why can sapply() be unsafe inside a function, and what does vapply() add?",
@@ -203,7 +203,7 @@ questions: [
 { sec:6, q:"Why should a for loop be driven by seq_along(x) rather than 1:length(x)?",
   a:"They agree on every non-empty vector and disagree on an empty one. seq_along(numeric(0)) is integer(0), so the loop body never runs; 1:length(numeric(0)) is 1:0, which counts down to the two-element vector 1 0, so the body runs twice on positions 1 and 0 and produces NA and nothing. The result is a wrong answer rather than an error." },
 { sec:7, q:"Why is no output shown for plot(), hist() and boxplot() here, and what does crates[1, 2, 3] return?",
-  a:"Base plotting writes to a graphics device, and this app has none, so those calls produce no text at all — no error and no warning, which is why they are shown output-free rather than described. crates[1, 2, 3] returns 18.5: the third argument of a data frame bracket is drop, so an extra index is read as an instruction to simplify rather than rejected." }
+  a:"Base plotting writes to a graphics device, and this app has none, so those calls produce no text at all: no error and no warning, which is why they are shown output-free rather than described. crates[1, 2, 3] returns 18.5: the third argument of a data frame bracket is drop, so an extra index is read as an instruction to simplify rather than rejected." }
 ],
 exercises: [
 { c:"indexing", t:"Three ways to pick a depth", book:"r27", sec:1,
@@ -219,7 +219,7 @@ exercises: [
   o:"  berth fee\n5    C1  29\n3    B1  38\n1    A1  46",
   h:["Rows and columns go in one pair of brackets, separated by a comma: rows before it, columns after it.",
      "The row half is a logical vector from a comparison on a column. The column half is a character vector of the two names you want. Sorting is a second subset, because order() returns row positions rather than sorted data.",
-     "Subset once into a variable — the depth condition before the comma, c(\"berth\", \"fee\") after it — then subset that variable again with order() of its fee column before the comma and nothing after."]},
+     "Subset once into a variable: the depth condition before the comma, c(\"berth\", \"fee\") after it, then subset that variable again with order() of its fee column before the comma and nothing after."]},
 { c:"apply family", t:"One number per boat, guaranteed", book:"r27", sec:5,
   fb:"vapply() needs a third argument stating each result's shape, numeric(1) for one double. Leaving it out, or using sapply(), drops the guarantee. Sort the named result afterwards.",
   b:"Build a list called catches with Wren holding 12, 18, 9; Heron holding 41, 37; Snipe holding 8, 8, 8, 8; and Egret holding 25, 30, 22. Use vapply, asserting one double per element, to total each boat's catch, then print the totals sorted from smallest to largest.",

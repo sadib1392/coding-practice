@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 14: Strings.
+/* Practice Log book, R Chapter 14: Strings.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -54,7 +54,7 @@ sections: [
   ["p","Characters outside the keyboard are written with a Unicode escape: backslash-u and four hex digits for the common ones, backslash-U and eight for the rest. This matters because a source file with accented characters typed straight into it depends on the file's encoding surviving every editor it passes through, and an escape does not."],
   ["code","\"\\u00e9\"\n\"\\u2713\"\nstr_length(\"\\u2713\")"],
   ["code","[1] \"é\"\n[1] \"✓\"\n[1] 1"],
-  ["note","A raw string cannot be built up in pieces, and there is no raw version of a variable — r\"(...)\" is a way of writing a literal, not a function. If the text has to be assembled from values, you are back to ordinary strings and ordinary escaping, which is what the rest of this chapter does."]
+  ["note","A raw string cannot be built up in pieces, and there is no raw version of a variable: r\"(...)\" is a way of writing a literal, not a function. If the text has to be assembled from values, you are back to ordinary strings and ordinary escaping, which is what the rest of this chapter does."]
 ]},
 { t: "Building many strings with str_c",
   body: [
@@ -80,7 +80,7 @@ sections: [
   ["p","Building a sentence out of str_c() calls means counting spaces across a long argument list. str_glue() takes the sentence as one string and evaluates whatever sits inside curly braces, so the layout of the text is visible in the code."],
   ["code","keeper <- \"Mira\"\njars <- 3L\n\nstr_glue(\"{keeper} sealed {jars} jars\")"],
   ["code","Mira sealed 3 jars"],
-  ["p","Anything inside the braces is R code, not just a name, so a calculation can go straight into the text. Note also that the result printed without quotes and without an index — a glue object prints as the text itself."],
+  ["p","Anything inside the braces is R code, not just a name, so a calculation can go straight into the text. Note also that the result printed without quotes and without an index: a glue object prints as the text itself."],
   ["code","str_glue(\"{jars} jars at {jars * 40} g each\")"],
   ["code","3 jars at 120 g each"],
   ["p","Curly braces are therefore special, and text that needs a real brace has to double it, the same trick a doubled backslash uses."],
@@ -89,14 +89,14 @@ sections: [
   ["p","Inside mutate() the braces see the columns, which is where str_glue() earns its place: one readable template, one label per row."],
   ["code","jam <- tibble(\n  fruit = c(\"plum\", \"quince\", \"sloe\"),\n  jars = c(4L, 2L, 7L)\n)\n\njam |>\n  mutate(label = str_glue(\"{jars} jars of {fruit}\")) |>\n  arrange(fruit)"],
   ["code","# A tibble: 3 × 3\n  fruit   jars label           \n  <chr>  <int> <glue>          \n1 plum       4 4 jars of plum  \n2 quince     2 2 jars of quince\n3 sloe       7 7 jars of sloe  "],
-  ["p","The new column's type prints as <glue> rather than <chr>. It behaves as text almost everywhere; as.character() converts it when a function objects. Note too that {jars} inside mutate() used the column of 4, 2, 7 rather than the loose variable holding 3 — inside a dplyr verb, columns win."],
+  ["p","The new column's type prints as <glue> rather than <chr>. It behaves as text almost everywhere; as.character() converts it when a function objects. Note too that {jars} inside mutate() used the column of 4, 2, 7 rather than the loose variable holding 3: inside a dplyr verb, columns win."],
   ["p","str_flatten() is the reduce-to-one-string function, the same job as str_c() with collapse but built for it. Its last argument sets what goes before the final element, which is the difference between a machine list and an English one."],
   ["code","str_flatten(herbs, \", \")\nstr_flatten(herbs, \", \", last = \" and \")"],
   ["code","[1] \"bay, dill, sage\"\n[1] \"bay, dill and sage\""],
   ["p","Because it returns exactly one value it belongs in summarise(), where every other function also returns one value per group. Sort the vector first so the sentence is not written in whatever order the rows arrived."],
   ["code","jam |>\n  summarise(shelf = str_flatten(sort(fruit), \", \", last = \" and \"))"],
   ["code","# A tibble: 1 × 1\n  shelf                \n  <chr>                \n1 plum, quince and sloe"],
-  ["note","str_glue() evaluates the braces in the calling environment, so a typo inside braces is an error about an object that was not found, pointing at a name buried in the middle of a sentence. Keep the expressions inside braces short — a column name, or a column and an operator — and do the real work in a mutate() step before the template."]
+  ["note","str_glue() evaluates the braces in the calling environment, so a typo inside braces is an error about an object that was not found, pointing at a name buried in the middle of a sentence. Keep the expressions inside braces short (a column name, or a column and an operator), and do the real work in a mutate() step before the template."]
 ]},
 { t: "Pulling strings apart",
   body: [
@@ -107,7 +107,7 @@ sections: [
   ["code","labels <- tibble(code = c(\"NW-2024-11\", \"SE-2023-04\"))\n\nlabels |>\n  separate_wider_delim(code, delim = \"-\", names = c(\"region\", \"year\", \"week\"))"],
   ["code","# A tibble: 2 × 3\n  region year  week \n  <chr>  <chr> <chr>\n1 NW     2024  11   \n2 SE     2023  04   "],
   ["p","Every piece comes back as character, including the ones that look like numbers. 2024 and 04 are text until you convert them, and 04 is a good reminder of why: as a number it would lose its leading zero."],
-  ["p","A row with the wrong number of pieces stops the whole call. This is deliberate — a silent partial split is a much worse outcome than an error — but it means real data usually needs a decision about what to do with the exceptions."],
+  ["p","A row with the wrong number of pieces stops the whole call. This is deliberate (a silent partial split is a much worse outcome than an error), but it means real data usually needs a decision about what to do with the exceptions."],
   ["code","ragged <- tibble(code = c(\"NW-2024-11\", \"SE-2023\"))\n\nragged |>\n  separate_wider_delim(code, delim = \"-\", names = c(\"region\", \"year\", \"week\"))"],
   ["code","Error: Expected 3 pieces in each element of `code`."],
   ["p","too_few says what to do with a short value. Setting it to \"align_start\" fills the pieces from the left and leaves NA at the end. There is a matching too_many for values with extra pieces, where \"drop\" discards the surplus and \"merge\" glues it onto the last column."],
@@ -134,17 +134,17 @@ sections: [
   ["p","str_sub() can also appear on the left of an assignment, which replaces the characters at those positions and leaves the rest alone."],
   ["code","word <- \"rosemary\"\nstr_sub(word, 1, 1) <- \"R\"\n\nword"],
   ["code","[1] \"Rosemary\""],
-  ["note","str_sub() with a single position argument does not give you one character — the second argument defaults to the end of the string, so str_sub(x, 2) is everything from the second character onward. That is what makes the capitalising trick above short, and it surprises anyone expecting the behaviour of an index."]
+  ["note","str_sub() with a single position argument does not give you one character: the second argument defaults to the end of the string, so str_sub(x, 2) is everything from the second character onward. That is what makes the capitalising trick above short, and it surprises anyone expecting the behaviour of an index."]
 ]},
 { t: "Non-English text",
   body: [
-  ["p","Everything above assumed that a character is a character. Once text stops being plain English that assumption needs care, because the same visible letter can be stored in more than one way. An accented e can be one character with the accent built in, or two characters — a plain e followed by a combining accent that draws on top of it."],
+  ["p","Everything above assumed that a character is a character. Once text stops being plain English that assumption needs care, because the same visible letter can be stored in more than one way. An accented e can be one character with the accent built in, or two characters: a plain e followed by a combining accent that draws on top of it."],
   ["code","composed <- \"\\u00e9\"\ndecomposed <- \"e\\u0301\"\n\ncomposed\ndecomposed\nstr_length(composed)\nstr_length(decomposed)\ncomposed == decomposed"],
   ["code","[1] \"é\"\n[1] \"é\"\n[1] 1\n[1] 2\n[1] FALSE"],
   ["p","They print identically and they are not equal. Nothing on screen tells you which one a value came in as, and text pasted from different sources routinely mixes the two. str_equal() compares them the way a reader would, by normalising first."],
   ["code","str_equal(composed, decomposed)"],
   ["code","[1] TRUE"],
-  ["p","Changing case is also not a fixed rule. Turkish has a dotted and a dotless i, and the upper case of a dotted i keeps its dot. Every stringr function whose answer depends on language takes a locale argument, given as a two-letter code, and the default is a locale-free standard rather than whatever the machine happens to be set to — which is what makes results reproducible on someone else's computer."],
+  ["p","Changing case is also not a fixed rule. Turkish has a dotted and a dotless i, and the upper case of a dotted i keeps its dot. Every stringr function whose answer depends on language takes a locale argument, given as a two-letter code, and the default is a locale-free standard rather than whatever the machine happens to be set to, which is what makes results reproducible on someone else's computer."],
   ["code","str_to_upper(\"istanbul\")\nstr_to_upper(\"istanbul\", locale = \"tr\")"],
   ["code","[1] \"ISTANBUL\"\n[1] \"İSTANBUL\""],
   ["p","Sorting depends on language for the same reason. In English and German an a with an umlaut sorts among the a words; in Swedish it is a separate letter that comes after z."],
@@ -168,23 +168,23 @@ sections: [
 ],
 questions: [
 { sec:0, q:"Are 'badger' and \"badger\" different strings, and how do you decide which quote to use?",
-  a:"They are the same string — identical() on the two returns TRUE, and R keeps no record of which you typed. Choose the quote the text itself does not contain: double quotes for text with an apostrophe, single quotes for text with a double quote. The tidyverse convention is double quotes unless the content forces the other." },
+  a:"They are the same string: identical() on the two returns TRUE, and R keeps no record of which you typed. Choose the quote the text itself does not contain: double quotes for text with an apostrophe, single quotes for text with a double quote. The tidyverse convention is double quotes unless the content forces the other." },
 { sec:1, q:"path holds a Windows file path and prints as \"C:\\\\field\\\\notes.txt\". How many backslashes are actually in the string, and how would you confirm it?",
-  a:"One between each part, three characters fewer than the printout suggests — str_length(path) is 18. Printing a string shows its source form, where a real backslash has to be written twice. cat(path) shows the string itself, and str_view(path) shows it with invisible characters marked instead of escaped." },
+  a:"One between each part, three characters fewer than the printout suggests: str_length(path) is 18. Printing a string shows its source form, where a real backslash has to be written twice. cat(path) shows the string itself, and str_view(path) shows it with invisible characters marked instead of escaped." },
 { sec:1, q:"What is the difference between printing a string and passing it to cat()?",
-  a:"Printing shows the source form: quotes around the value, escapes spelled out, so the line could be pasted back into a script. cat() writes the string itself, so a backslash-t becomes an actual tab and a backslash-n starts a new line. One value, two renderings — the string never changes." },
+  a:"Printing shows the source form: quotes around the value, escapes spelled out, so the line could be pasted back into a script. cat() writes the string itself, so a backslash-t becomes an actual tab and a backslash-n starts a new line. One value, two renderings: the string never changes." },
 { sec:2, q:"What does a raw string do, and when is it worth using?",
-  a:"r\"(...)\" turns escaping off, so every character between the brackets is taken literally and backslashes need no doubling. The brackets can be round, square, or curly. It is worth it for paths and, from the next chapter, for patterns full of backslashes. It only works for a literal — there is no raw version of a variable." },
+  a:"r\"(...)\" turns escaping off, so every character between the brackets is taken literally and backslashes need no doubling. The brackets can be round, square, or curly. It is worth it for paths and, from the next chapter, for patterns full of backslashes. It only works for a literal: there is no raw version of a variable." },
 { sec:3, q:"str_c(\"plot \", c(\"north\", NA, \"east\")) returns NA in the middle. Why, and what are the two fixes?",
   a:"Joining anything to a missing value gives a missing value, because R cannot know what the text would have said. coalesce() replaces the NA with wording you choose before the join, so the label reads \"plot unnamed\". str_replace_na() turns it into the literal string \"NA\", so the gap stays visible in the output. They are different decisions, not two spellings of one." },
 { sec:3, q:"What is the difference between the sep and collapse arguments of str_c()?",
   a:"sep goes between the arguments of a single result and leaves the length of the answer alone. collapse goes between the elements of the vector and folds the whole thing into one string. Using sep when you needed collapse fails quietly by returning a vector of nearly right pieces instead of the one string you wanted." },
 { sec:4, q:"How do you write a literal curly brace inside str_glue(), and what does {jars} refer to inside mutate()?",
-  a:"Double it: str_glue(\"{{this}}\") produces {this}. Inside mutate() the braces are evaluated where the columns are visible, so {jars} is the jars column even when a loose variable of the same name exists — columns win inside a dplyr verb." },
+  a:"Double it: str_glue(\"{{this}}\") produces {this}. Inside mutate() the braces are evaluated where the columns are visible, so {jars} is the jars column even when a loose variable of the same name exists: columns win inside a dplyr verb." },
 { sec:5, q:"separate_longer_delim() and separate_wider_delim() both split a column. What does each produce, and what happens to a row with the wrong number of pieces?",
-  a:"separate_longer_delim() gives each piece its own row and repeats the other columns to match. separate_wider_delim() gives each piece its own column, named by you, and every piece comes back as character. A row with too few or too many pieces stops the call with an error until too_few or too_many says what to do, which is deliberate — a silent partial split is worse than a failure." },
+  a:"separate_longer_delim() gives each piece its own row and repeats the other columns to match. separate_wider_delim() gives each piece its own column, named by you, and every piece comes back as character. A row with too few or too many pieces stops the call with an error until too_few or too_many says what to do, which is deliberate: a silent partial split is worse than a failure." },
 { sec:6, q:"What does str_sub(\"rosemary\", -4, -1) return, and what does str_sub(x, 2) return?",
-  a:"\"mary\" — negative positions count back from the end, so -1 is the last character. str_sub(x, 2) is everything from the second character to the end, because the second argument defaults to the end of the string rather than to a single character. Asking for a position past the end returns what exists rather than raising an error." },
+  a:"\"mary\": negative positions count back from the end, so -1 is the last character. str_sub(x, 2) is everything from the second character to the end, because the second argument defaults to the end of the string rather than to a single character. Asking for a position past the end returns what exists rather than raising an error." },
 { sec:7, q:"Two values both print as \"é\" but a filter comparing them returns FALSE. What has happened, and what do you use instead?",
   a:"One is a single composed character and the other is a plain e followed by a combining accent, so str_length() gives 1 and 2 and == gives FALSE. Nothing on screen distinguishes them. str_equal() normalises before comparing and returns TRUE. The same problem makes joins drop rows of accented text for no visible reason." }
 ],
@@ -195,7 +195,7 @@ exercises: [
   o:"[1] \"4 jars of plum\"   \"2 jars of quince\" \"7 jars of sloe\"  ",
   h:["One call produces all three labels, because the joining function works on whole vectors at once.",
      "str_c() takes several pieces and pastes them in order, recycling any argument of length one. The spaces have to be part of the pieces you pass, since no separator is being set.",
-     "The shape is str_c(jars, \" jars of \", fruit) — three arguments, the middle one a literal with a space at each end. No sep argument and no collapse argument."]},
+     "The shape is str_c(jars, \" jars of \", fruit): three arguments, the middle one a literal with a space at each end. No sep argument and no collapse argument."]},
 { c:"strings & regex", t:"One line for the shelf", book:"r14", sec:4,
   fb:"If the herbs came out in their original order or with a comma before the last one, the vector was not sorted first or the last argument of str_flatten() was left unset.",
   b:"Attach stringr with library(stringr). Build a character vector named herbs holding \"sage\", \"bay\", \"dill\", in that order. Print a single string listing them in alphabetical order, separated by a comma and a space, with the word and before the final one: bay, dill and sage.",

@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 12: Logical vectors.
+/* Practice Log book, R Chapter 12: Logical vectors.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -13,14 +13,14 @@ pkgs: ["dplyr", "tibble"],
 sections: [
 { t: "Comparisons make logical vectors",
   body: [
-  ["p","A logical vector holds three possible values: TRUE, FALSE, and NA. You have been making them since the first filter() you wrote, because that is what a comparison returns. Pulling the comparison out of the pipeline and looking at it on its own is the point of this chapter — once you can see the vector, the behaviour of every verb that takes a condition stops being mysterious."],
+  ["p","A logical vector holds three possible values: TRUE, FALSE, and NA. You have been making them since the first filter() you wrote, because that is what a comparison returns. Pulling the comparison out of the pipeline and looking at it on its own is the point of this chapter: once you can see the vector, the behaviour of every verb that takes a condition stops being mysterious."],
   ["p","Two packages. tibble builds the table, and dplyr supplies the verbs plus three functions that appear later: near(), if_else(), and case_when()."],
   ["code","library(tibble)\nlibrary(dplyr)"],
   ["code","\nAttaching package: ‘dplyr’\n\nThe following objects are masked from ‘package:stats’:\n\n    filter, lag\n\nThe following objects are masked from ‘package:base’:\n\n    intersect, setdiff, setequal, union\n"],
   ["p","The table is a week of weather from six forest stations: a name, rainfall in millimetres, and a temperature in degrees Celsius. Two readings never arrived, and they are in the table as NA rather than as zero, because a gauge that was not read is not a gauge that read nothing."],
   ["code","readings <- tibble(\n  station = c(\"alder\", \"birch\", \"cedar\", \"dogwood\", \"elm\", \"fir\"),\n  rain_mm = c(0, 12, 4, NA, 31, 7),\n  temp_c  = c(18.5, 14.2, 21.0, 16.8, 11.4, NA)\n)\n\nreadings"],
   ["code","# A tibble: 6 × 3\n  station rain_mm temp_c\n  <chr>     <dbl>  <dbl>\n1 alder         0   18.5\n2 birch        12   14.2\n3 cedar         4   21  \n4 dogwood      NA   16.8\n5 elm          31   11.4\n6 fir           7   NA  "],
-  ["p","A comparison is applied element by element and hands back a vector of the same length. R has five comparison operators you can write without special characters — greater than, greater than or equal, less than, less than or equal, and == for equality — and each of them turns numbers into TRUE, FALSE, or NA."],
+  ["p","A comparison is applied element by element and hands back a vector of the same length. R has five comparison operators you can write without special characters (greater than, greater than or equal, less than, less than or equal, and == for equality), and each of them turns numbers into TRUE, FALSE, or NA."],
   ["code","readings$rain_mm > 5\nreadings$temp_c <= 15"],
   ["code","[1] FALSE  TRUE FALSE    NA  TRUE  TRUE\n[1] FALSE  TRUE FALSE FALSE  TRUE    NA"],
   ["p","Six values in, six values out, in the same order, with NA wherever the input was NA. Putting the result back beside the data with mutate() is often the fastest way to see what a condition is doing; .keep = \"used\" prints only the columns involved."],
@@ -29,7 +29,7 @@ sections: [
   ["p","filter() is that comparison plus one rule: keep the rows where the condition is TRUE. Three rows come back out of six."],
   ["code","readings |> filter(rain_mm > 5)"],
   ["code","# A tibble: 3 × 3\n  station rain_mm temp_c\n  <chr>     <dbl>  <dbl>\n1 birch        12   14.2\n2 elm          31   11.4\n3 fir           7   NA  "],
-  ["p","Six rows became three, and only two of the three that left were FALSE. Section 3 is about the other one. To ask the opposite question, compare the logical vector to FALSE — a logical vector is data like any other, so comparing it flips every TRUE and every FALSE and leaves NA alone."],
+  ["p","Six rows became three, and only two of the three that left were FALSE. Section 3 is about the other one. To ask the opposite question, compare the logical vector to FALSE: a logical vector is data like any other, so comparing it flips every TRUE and every FALSE and leaves NA alone."],
   ["code","(readings$rain_mm > 5) == FALSE"],
   ["code","[1]  TRUE FALSE  TRUE    NA FALSE FALSE"],
   ["note","R has two more operators for this job: a negation operator written as an exclamation mark in front of a logical vector, and a not-equal operator written as an exclamation mark followed by an equals sign. Both are everywhere in real code, and both do exactly what the comparison above does, NA included. This book writes == FALSE instead so its text carries no exclamation marks, which is a house rule and not a fact about R. Read the two operators as a shorter spelling of what you see here."]
@@ -39,7 +39,7 @@ sections: [
   ["p","Here is the first result in this book that looks like a bug in R."],
   ["code","0.1 + 0.2 == 0.3"],
   ["code","[1] FALSE"],
-  ["p","R stores these numbers as doubles, in binary, with a fixed number of digits. A tenth cannot be written exactly in binary any more than a third can be written exactly in decimal, so both sides of that comparison are approximations — and they are not the same approximation. Printing more digits than R normally shows makes the gap visible."],
+  ["p","R stores these numbers as doubles, in binary, with a fixed number of digits. A tenth cannot be written exactly in binary any more than a third can be written exactly in decimal, so both sides of that comparison are approximations, and they are not the same approximation. Printing more digits than R normally shows makes the gap visible."],
   ["code","print(0.1 + 0.2, digits = 18)\nprint(0.3, digits = 18)"],
   ["code","[1] 0.300000000000000044\n[1] 0.299999999999999989"],
   ["p","The two values differ from the seventeenth digit onward. R rounds to seven significant digits when it prints, so on screen both are 0.3, and == compares what is stored rather than what is shown. Anything that goes through arithmetic can land in the same place."],
@@ -55,7 +55,7 @@ sections: [
 ]},
 { t: "Missing values",
   body: [
-  ["p","NA is not a value. It is a note saying a value should be here and is unknown, which is why almost anything you do with it produces another NA — the result is unknown too."],
+  ["p","NA is not a value. It is a note saying a value should be here and is unknown, which is why almost anything you do with it produces another NA: the result is unknown too."],
   ["code","NA > 5\nNA == NA\nNA + 10"],
   ["code","[1] NA\n[1] NA\n[1] NA"],
   ["p","The middle line is the one that catches people. It looks like it should be TRUE, and it is not, because the question being asked is whether one unknown number equals another unknown number. Two people whose ages you do not know are not thereby the same age. R answers that it does not know, which is correct."],
@@ -65,13 +65,13 @@ sections: [
   ["p","That also makes is.na() the way to look at the rows a filter dropped. In section 1, filter(rain_mm > 5) returned three rows out of six: two were FALSE, and this one was neither."],
   ["code","readings |> filter(is.na(rain_mm))"],
   ["code","# A tibble: 1 × 3\n  station rain_mm temp_c\n  <chr>     <dbl>  <dbl>\n1 dogwood      NA   16.8"],
-  ["p","filter() keeps TRUE rows, so a row whose condition is NA is discarded along with the FALSE ones, and nothing tells you the difference. When the unknown rows matter — and for a rainfall gauge that failed, they matter — ask for them explicitly."],
+  ["p","filter() keeps TRUE rows, so a row whose condition is NA is discarded along with the FALSE ones, and nothing tells you the difference. When the unknown rows matter (and for a rainfall gauge that failed, they matter), ask for them explicitly."],
   ["code","readings |> filter(rain_mm > 5 | is.na(rain_mm))"],
   ["code","# A tibble: 4 × 3\n  station rain_mm temp_c\n  <chr>     <dbl>  <dbl>\n1 birch        12   14.2\n2 dogwood      NA   16.8\n3 elm          31   11.4\n4 fir           7   NA  "],
   ["p","Reaching for == to find the missing rows instead produces a table with no rows and no complaint, because every comparison in the condition evaluated to NA and no row was ever TRUE."],
   ["code","readings |> filter(rain_mm == NA)"],
   ["code","# A tibble: 0 × 3\n# ℹ 3 variables: station <chr>, rain_mm <dbl>, temp_c <dbl>"],
-  ["note","Zero rows and no error is the worst possible answer, because an empty result reads as a fact about the data — nothing is missing — rather than as a broken condition. Any time a filter returns nothing at all, check whether the column you tested has NA in it before you believe the emptiness."]
+  ["note","Zero rows and no error is the worst possible answer, because an empty result reads as a fact about the data (nothing is missing) rather than as a broken condition. Any time a filter returns nothing at all, check whether the column you tested has NA in it before you believe the emptiness."]
 ]},
 { t: "Boolean algebra",
   body: [
@@ -112,7 +112,7 @@ sections: [
   ["p","Numeric summaries work too, because R treats TRUE as 1 and FALSE as 0 when a number is wanted. sum() over a logical vector counts the TRUE values, and mean() gives the proportion that are TRUE."],
   ["code","sum(readings$rain_mm > 5, na.rm = TRUE)\nmean(readings$rain_mm > 5, na.rm = TRUE)"],
   ["code","[1] 3\n[1] 0.6"],
-  ["p","Read that 0.6 slowly. Three stations out of six recorded more than 5 mm, which would be 0.5 — but na.rm dropped the unknown before the mean was taken, so the denominator is 5, not 6. The proportion is of the stations that reported, and nothing on screen says so."],
+  ["p","Read that 0.6 slowly. Three stations out of six recorded more than 5 mm, which would be 0.5, but na.rm dropped the unknown before the mean was taken, so the denominator is 5, not 6. The proportion is of the stations that reported, and nothing on screen says so."],
   ["code","sum(is.na(readings$rain_mm) == FALSE)\n3 / 5"],
   ["code","[1] 5\n[1] 0.6"],
   ["p","Inside summarise(), the same three ideas give a count, a share, and an honest note of how much data the share was computed from."],
@@ -148,7 +148,7 @@ sections: [
   ["p","More than two outcomes means case_when(). Each argument is a condition, then a tilde, then the value to use; the first condition that is TRUE for an element wins, and .default covers whatever is left."],
   ["code","case_when(\n  readings$rain_mm == 0 ~ \"none\",\n  readings$rain_mm < 10 ~ \"light\",\n  readings$rain_mm < 30 ~ \"steady\",\n  .default = \"heavy\"\n)"],
   ["code","[1] \"none\"   \"steady\" \"light\"  \"heavy\"  \"heavy\"  \"light\" "],
-  ["p","Position four is the station with no reading, and it has been labelled heavy. None of the three conditions was TRUE for it — they were all NA — so .default swept it up along with the genuinely heavy rainfall at elm. Give missingness a branch of its own, above the default and first for readability, and the row gets a label rather than a guess."],
+  ["p","Position four is the station with no reading, and it has been labelled heavy. None of the three conditions was TRUE for it (they were all NA), so .default swept it up along with the genuinely heavy rainfall at elm. Give missingness a branch of its own, above the default and first for readability, and the row gets a label rather than a guess."],
   ["code","case_when(\n  is.na(readings$rain_mm) ~ \"unrecorded\",\n  readings$rain_mm == 0 ~ \"none\",\n  readings$rain_mm < 10 ~ \"light\",\n  readings$rain_mm < 30 ~ \"steady\",\n  .default = \"heavy\"\n)"],
   ["code","[1] \"none\"       \"steady\"     \"light\"      \"unrecorded\" \"heavy\"     \n[6] \"light\"     "],
   ["p","Both functions insist that every branch produces the same type, because a vector holds one type and they have to return a vector. Mixing a string and a number is an error rather than a silent conversion."],
@@ -163,15 +163,15 @@ sections: [
 ]},
 { t: "Summary",
   body: [
-  ["p","A comparison returns a logical vector the same length as its input, holding TRUE, FALSE, and NA. Doubles that have been through decimal arithmetic rarely compare equal — 0.1 + 0.2 == 0.3 is FALSE, and near() is the function that asks whether two numbers are close enough instead. NA means unknown, so any comparison involving it is unknown too, including NA == NA; is.na() is the only way to test for it."],
-  ["p","& and | propagate NA only when the unknown could still change the answer, which is why NA & FALSE is FALSE and NA | TRUE is TRUE. Writing x == 0 | 12 gives every row TRUE with no complaint, because | received a bare number and treated it as TRUE; write both comparisons out, or use %in%, remembering that %in% treats NA as a value it can match. any() and all() collapse a logical vector, sum() counts its TRUE values, and mean() gives the proportion — with na.rm = TRUE quietly shrinking the denominator to the values that were recorded."],
+  ["p","A comparison returns a logical vector the same length as its input, holding TRUE, FALSE, and NA. Doubles that have been through decimal arithmetic rarely compare equal: 0.1 + 0.2 == 0.3 is FALSE, and near() is the function that asks whether two numbers are close enough instead. NA means unknown, so any comparison involving it is unknown too, including NA == NA; is.na() is the only way to test for it."],
+  ["p","& and | propagate NA only when the unknown could still change the answer, which is why NA & FALSE is FALSE and NA | TRUE is TRUE. Writing x == 0 | 12 gives every row TRUE with no complaint, because | received a bare number and treated it as TRUE; write both comparisons out, or use %in%, remembering that %in% treats NA as a value it can match. any() and all() collapse a logical vector, sum() counts its TRUE values, and mean() gives the proportion, with na.rm = TRUE quietly shrinking the denominator to the values that were recorded."],
   ["p","filter() keeps only TRUE rows, so NA rows disappear along with the FALSE ones; ask for them with is.na() when they matter. Subsetting a vector with brackets keeps an NA placeholder where filter() would have dropped the row, and which() removes the difference. if_else() handles two outcomes and takes a missing argument, case_when() handles more with its branches tried in order, and both require every branch to return the same type."],
   ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is numbers: turning strings into numbers, counting, the arithmetic that runs element by element, rounding, and the summary functions that go beyond mean and sum."]
 ]}
 ],
 questions: [
 { sec:0, q:"What does readings$rain_mm > 5 return, and how long is it?",
-  a:"A logical vector the same length as the column — six elements here — holding TRUE where the comparison holds, FALSE where it does not, and NA at every position where the input was NA. Comparisons work element by element and never change the length." },
+  a:"A logical vector the same length as the column, six elements here, holding TRUE where the comparison holds, FALSE where it does not, and NA at every position where the input was NA. Comparisons work element by element and never change the length." },
 { sec:1, q:"Why is 0.1 + 0.2 == 0.3 FALSE, and what do you write instead?",
   a:"Doubles are stored in binary with a fixed number of digits, and a tenth has no exact binary form, so the two sides are different approximations: printed to 18 digits they are 0.300000000000000044 and 0.299999999999999989. R shows seven digits, so both look like 0.3. Use near(0.1 + 0.2, 0.3), which returns TRUE, whenever the numbers have been through decimal arithmetic." },
 { sec:2, q:"Why is NA == NA not TRUE?",
@@ -187,9 +187,9 @@ questions: [
 { sec:4, q:"When do any() and all() return NA, and what does na.rm = TRUE change?",
   a:"When the missing value could still decide the answer. any(readings$rain_mm > 20) is TRUE because one element is already TRUE, and all(readings$rain_mm > 20) is FALSE because one is already FALSE. But any(temp_c > 25) and all(temp_c > 10) are both NA, since the unrecorded temperature could go either way. na.rm = TRUE answers the question about the recorded values only, giving FALSE and TRUE." },
 { sec:4, q:"What does mean() over a logical vector give you, and what is its denominator with na.rm = TRUE?",
-  a:"The proportion of TRUE values, because R counts TRUE as 1 and FALSE as 0. mean(readings$rain_mm > 5, na.rm = TRUE) is 0.6, which is three out of five — na.rm drops the missing reading, so the denominator is the number of stations that reported, not the six in the table. Report the count of missing values beside any such share." },
+  a:"The proportion of TRUE values, because R counts TRUE as 1 and FALSE as 0. mean(readings$rain_mm > 5, na.rm = TRUE) is 0.6, which is three out of five: na.rm drops the missing reading, so the denominator is the number of stations that reported, not the six in the table. Report the count of missing values beside any such share." },
 { sec:6, q:"Give the two mistakes case_when() invites, and the fix for each.",
-  a:"Branches are tried in order, so a broad condition above a narrow one hides it — read them top to bottom the way R does. And a row whose conditions are all NA falls through to .default, which is why the missing station was labelled \"heavy\" — no branch can match NA, so give missingness one of its own above the default. Both if_else() and case_when() also require every branch to return the same type, so mixing \"wet\" with 0 is an error rather than a conversion." }
+  a:"Branches are tried in order, so a broad condition above a narrow one hides it: read them top to bottom the way R does. And a row whose conditions are all NA falls through to .default, which is why the missing station was labelled \"heavy\": no branch can match NA, so give missingness one of its own above the default. Both if_else() and case_when() also require every branch to return the same type, so mixing \"wet\" with 0 is an error rather than a conversion." }
 ],
 exercises: [
 { c:"vectors", t:"Counting the clear days", book:"r12", sec:5,
@@ -197,7 +197,7 @@ exercises: [
   b:"Given sightings <- c(4, 0, 9, NA, 12, 3), print five things on five lines: the logical vector saying which sightings are greater than 3, the number of them that are, the proportion of the recorded values that are, the number of elements you get when you pull those sightings out of the vector, and those sightings in increasing order. The fourth line must agree with the second.",
   o:"[1]  TRUE FALSE  TRUE    NA  TRUE FALSE\n[1] 3\n[1] 0.6\n[1] 3\n[1]  4  9 12",
   h:["The first line is just the comparison. The next two are summary functions applied to that same comparison, and the last two subset the vector with it.",
-     "R counts TRUE as 1 and FALSE as 0, so sum() over a logical vector counts and mean() gives a proportion — both need na.rm = TRUE here, and the proportion is out of the values that are not missing.",
+     "R counts TRUE as 1 and FALSE as 0, so sum() over a logical vector counts and mean() gives a proportion: both need na.rm = TRUE here, and the proportion is out of the values that are not missing.",
      "Subsetting with the raw comparison keeps an NA placeholder, so the fourth line would come out as 4 and contradict the second. Turn the condition into positions first, and use that same subset for the last line with sort() around it."]},
 { c:"data types", t:"Almost the same number", book:"r12", sec:1,
   fb:"Both comparisons look like they should agree, but == tests the stored binary value. near() asks whether two doubles are close enough, and print() needs its digits argument to show the gap.",
@@ -205,7 +205,7 @@ exercises: [
   o:"[1] FALSE\n[1] TRUE\n[1] 0.300000000000000044",
   h:["Three lines, all about the same number. Two of them are comparisons that disagree.",
      "== compares what is stored; the dplyr function for close enough is near(), which takes the two numbers.",
-     "The third line needs print() with its digits argument set to 18 — the default of seven is what hides the problem in the first place."]},
+     "The third line needs print() with its digits argument set to 18: the default of seven is what hides the problem in the first place."]},
 { c:"vectors", t:"Handling the unknowns", book:"r12", sec:2,
   fb:"== NA never finds a missing value, it only returns more NA. is.na() is the test, and the recorded values come from subsetting with is.na() == FALSE before sorting or averaging.",
   b:"Given depths <- c(12, NA, 7, 20, NA, 15), print four things on four lines: the logical vector saying which elements are missing, how many are missing, the recorded depths in increasing order, and the mean of the recorded depths.",

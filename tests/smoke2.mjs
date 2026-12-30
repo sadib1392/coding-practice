@@ -101,7 +101,13 @@ setTimeout(async ()=>{
   check(lc.includes('Reading') && lc.includes('Practice · predict the verdict'), 'Mermaid lesson has Reading and predict-the-verdict practice');
   const mmdReveal=[...d.querySelectorAll('#lessoncard button')].find(b=>b.textContent.includes('Reveal output'));
   mmdReveal.click();
-  check(d.querySelector('#lessoncard').textContent.includes('VALID — parses as flowchart-v2'), 'Mermaid practice reveals a parser-captured verdict');
+  check(d.querySelector('#lessoncard').textContent.includes('VALID: parses as flowchart-v2'), 'Mermaid practice reveals a parser-captured verdict');
+
+  // Highlights saved while the readings still had em dashes.
+  const at=(saved,txt)=>{ const r=w.eval(`anchorRange([0,3,${JSON.stringify(saved)}],${JSON.stringify(txt)})`); return r?txt.slice(r[0],r[1]):null; };
+  check(at('a view \u2014 not a list','What you get is a view, not a list at all.')==='a view, not a list', 'a highlight saved across a dash finds the comma that replaced it');
+  check(at('verbs \u2014 filter, select \u2014 and','Three verbs (filter, select), and more.')==='verbs (filter, select), and', 'and brackets');
+  check(at('gone \u2014 for good','Nothing of the kind here.')===null, 'and stays undrawn when the words are gone');
 
   console.log(fails===0?'\nSMOKE2: ALL PASS':`\nSMOKE2: ${fails} FAILURE(S)`);
   process.exit(fails===0?0:1);

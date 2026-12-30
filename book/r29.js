@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 29: Quarto formats.
+/* Practice Log book, R Chapter 29: Quarto formats.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -8,20 +8,20 @@ window.BOOK_R.chapters.r29 = {
 n: 29,
 title: "Quarto formats",
 src: "https://r4ds.hadley.nz/quarto-formats.html",
-blurb: "One .qmd, many outputs — html, pdf, Word, slides, dashboards, websites and books — plus parameters and self-contained files.",
+blurb: "One .qmd, many outputs (html, pdf, Word, slides, dashboards, websites and books) plus parameters and self-contained files.",
 pkgs: [],
 sections: [
 { t: "One document, many outputs",
   body: [
   ["p","The document from the previous chapter is finished, and now somebody wants it as a pdf. Nothing about the prose or the chunks has to change. The output format is a setting, written on one line of the YAML header, and the rest of the file is format-agnostic by design."],
-  ["note","As in chapter 28, nothing on this page renders inside this app. Choosing a format is a line in a YAML header; turning that line into an html file, a pdf, or a deck of slides is Quarto's job as a command line program on a desktop, and a browser tab has no terminal and no Quarto. So every YAML header, .qmd fragment, and quarto command below stands with nothing under it — inventing a rendered result, a file size, or a description of a screenshot would be a lie. What runs here is the part that is text and arithmetic: reading a format block out of a header, listing the files a render leaves beside your document, splitting a document into slides at its headings, and computing what a parameterised report would say for every value of its parameter. Those are the pieces you get wrong first, and they are checkable."],
+  ["note","As in chapter 28, nothing on this page renders inside this app. Choosing a format is a line in a YAML header; turning that line into an html file, a pdf, or a deck of slides is Quarto's job as a command line program on a desktop, and a browser tab has no terminal and no Quarto. So every YAML header, .qmd fragment, and quarto command below stands with nothing under it: inventing a rendered result, a file size, or a description of a screenshot would be a lie. What runs here is the part that is text and arithmetic: reading a format block out of a header, listing the files a render leaves beside your document, splitting a document into slides at its headings, and computing what a parameterised report would say for every value of its parameter. Those are the pieces you get wrong first, and they are checkable."],
   ["code","---\ntitle: \"Allotment yields\"\nformat: html\n---"],
   ["p","Changing html to pdf on that line changes the output of every future render. To produce a different format once, without touching the file, the --to flag overrides the header for that run. That is how you send a colleague a Word copy of a document that is normally a web page."],
   ["code","$ quarto render report.qmd\n$ quarto render report.qmd --to pdf\n$ quarto render report.qmd --to docx"],
   ["p","Each format name maps to a file extension, and several names share one. revealjs and html both produce an html file; beamer and pdf both produce a pdf. Writing that mapping down as a function is the quickest way to fix which is which, and switch() is the R construct for a lookup with a fallback."],
   ["code","extension_for <- function(fmt) {\n  switch(fmt,\n    html = \".html\",\n    revealjs = \".html\",\n    dashboard = \".html\",\n    pdf = \".pdf\",\n    beamer = \".pdf\",\n    docx = \".docx\",\n    pptx = \".pptx\",\n    \"unknown\")\n}\n\nsapply(sort(c(\"pdf\", \"revealjs\", \"docx\", \"beamer\", \"typst\")), extension_for)"],
   ["code","   beamer      docx       pdf  revealjs     typst \n   \".pdf\"   \".docx\"    \".pdf\"   \".html\" \"unknown\""],
-  ["note","The last entry is the fallback, and it fires for any name switch() was not given — typst above is a real Quarto format that this small table simply does not know about. A lookup with no fallback returns NULL invisibly for an unmatched name, which means a typo produces no error and no output, and you go looking for the bug in the wrong place."]
+  ["note","The last entry is the fallback, and it fires for any name switch() was not given: typst above is a real Quarto format that this small table simply does not know about. A lookup with no fallback returns NULL invisibly for an unmatched name, which means a typo produces no error and no output, and you go looking for the bug in the wrong place."]
 ]},
 { t: "Output options",
   body: [
@@ -50,10 +50,10 @@ sections: [
 ]},
 { t: "Self-contained output",
   body: [
-  ["p","An html render usually produces more than one thing. Beside report.html sits a folder named report_files, holding the stylesheets, the JavaScript, and every plot image the document drew. The html file points at them by relative path, so emailing the html alone delivers a page with no styling and no figures — the single most common way a Quarto document arrives broken."],
+  ["p","An html render usually produces more than one thing. Beside report.html sits a folder named report_files, holding the stylesheets, the JavaScript, and every plot image the document drew. The html file points at them by relative path, so emailing the html alone delivers a page with no styling and no figures, the single most common way a Quarto document arrives broken."],
   ["p","embed-resources fixes it by inlining every one of those assets into the html file itself. The result is one file that works anywhere, at the cost of being considerably larger than the page alone."],
   ["code","---\ntitle: \"Allotment yields\"\nformat:\n  html:\n    embed-resources: true\n---"],
-  ["p","The vector below is a written-by-hand stand-in for that listing, not a capture of a real render — nothing here renders. What it is good for is the check: given a list of paths, which of them are the sidecar files that have to travel with the document."],
+  ["p","The vector below is a written-by-hand stand-in for that listing, not a capture of a real render: nothing here renders. What it is good for is the check: given a list of paths, which of them are the sidecar files that have to travel with the document."],
   ["code","left_behind <- c(\"report.html\",\n                 \"report_files/libs/quarto-html/quarto.js\",\n                 \"report_files/libs/bootstrap/bootstrap.min.css\",\n                 \"report_files/figure-html/fig-yield-1.png\")\n\nlength(left_behind)\nsum(startsWith(left_behind, \"report_files/\"))\nsort(basename(left_behind[startsWith(left_behind, \"report_files/\")]))"],
   ["code","[1] 4\n[1] 3\n[1] \"bootstrap.min.css\" \"fig-yield-1.png\"   \"quarto.js\""],
   ["p","pdf and docx do not have this problem, because both formats embed their images and their styling by construction. It is specific to html, and to the html-based formats built on it, which includes slides and dashboards."],
@@ -103,15 +103,15 @@ sections: [
   body: [
   ["p","The output format is a line in the YAML header. Bare names take the defaults; a format written as a key with an indented block underneath takes options, and several formats can be listed at once. --to overrides the header for a single render. html is the default and the most capable, pdf goes through LaTeX and gives fixed pages, docx exists for collaborators who comment in Word and takes its styles from a reference document. embed-resources inlines the sidecar files into one portable html file."],
   ["p","The same .qmd becomes slides with revealjs, beamer, or pptx, paginated at the level-two headings; a grid of cards with dashboard; or one document among many in a project, ordered by a _quarto.yml, which is how websites and books are built. Widgets survive in a plain html file because they are computed at render time; Shiny needs a hosted R process. Parameters declared in the header arrive in the document as the params list, are overridden with -P, and turn one analysis into a report per value."],
-  ["p","This is the last chapter of the book. Taken together the twenty-nine of them cover a full working cycle: import data and make it tidy, transform it with dplyr, visualise it with ggplot2, handle the awkward types — strings, factors, dates, missing values — write functions and iterate over them instead of copying code, and finally publish the result as a document that rebuilds itself from the data."],
-  ["p","What to do next is not more reading. Open the practice tab and work the R concept ladder — vectors, data types, data frames, indexing, apply family, functions, tibbles and pipes, ggplot2 basics, dplyr verbs, grouping and summaries, tidy data, joins, strings and regex, factors and dates, iteration — until the ones marked shaky stop being shaky. Then go back through the chapter list and find the chapters whose four exercises you have not cleared; an unfinished chapter is a concept you read about and never made run. After that, the only thing left is your own data."]
+  ["p","This is the last chapter of the book. Taken together the twenty-nine of them cover a full working cycle: import data and make it tidy, transform it with dplyr, visualise it with ggplot2, handle the awkward types (strings, factors, dates, missing values), write functions and iterate over them instead of copying code, and finally publish the result as a document that rebuilds itself from the data."],
+  ["p","What to do next is not more reading. Open the practice tab and work the R concept ladder (vectors, data types, data frames, indexing, apply family, functions, tibbles and pipes, ggplot2 basics, dplyr verbs, grouping and summaries, tidy data, joins, strings and regex, factors and dates, iteration) until the ones marked shaky stop being shaky. Then go back through the chapter list and find the chapters whose four exercises you have not cleared; an unfinished chapter is a concept you read about and never made run. After that, the only thing left is your own data."]
 ]}
 ],
 questions: [
 { sec:0, q:"Where is a document's output format set, and how do you produce a different format once without editing the file?",
   a:"On the format line of the YAML header. The --to flag on the render command overrides it for that run, so quarto render report.qmd --to docx produces a Word file from a document whose header says html." },
 { sec:1, q:"What is the difference between format: html and a format: block with html: indented under it?",
-  a:"The bare name takes the format's defaults. Writing it as a key with an indented block underneath lets you set that format's options — toc, code-fold, embed-resources — two spaces in for the format name and four for each of its options. Several formats can be listed at once, each with its own block, and default means take this one unchanged." },
+  a:"The bare name takes the format's defaults. Writing it as a key with an indented block underneath lets you set that format's options (toc, code-fold, embed-resources), two spaces in for the format name and four for each of its options. Several formats can be listed at once, each with its own block, and default means take this one unchanged." },
 { sec:1, q:"Why does code-fold do nothing in a pdf, and documentclass do nothing in html?",
   a:"Options belong to formats. code-fold hides code behind a toggle the reader clicks, which only a web page can do. documentclass is a LaTeX setting, and html never goes near LaTeX. An option under the wrong format is either ignored or an error, and neither tells you what you meant." },
 { sec:2, q:"What does a pdf render need that an html render does not?",
@@ -125,7 +125,7 @@ questions: [
 { sec:4, q:"You render a deck and half of a table is missing from one slide. What happened?",
   a:"The slide overflowed. Slides do not scroll and the render does not warn, so content taller than the slide is cut off in revealjs and runs off the page in beamer. Split the content across more headings, or show fewer rows." },
 { sec:5, q:"What is the difference between an htmlwidget and a Shiny document, in terms of where the result can live?",
-  a:"A widget is computed once at render time and lives inside the html file, so it still works from a file on somebody's desktop. Shiny keeps an R process running behind the page and re-runs code as the reader interacts, so the document has to be hosted on a server — a file on its own has no R to talk to." },
+  a:"A widget is computed once at render time and lives inside the html file, so it still works from a file on somebody's desktop. Shiny keeps an R process running behind the page and re-runs code as the reader interacts, so the document has to be hosted on a server: a file on its own has no R to talk to." },
 { sec:6, q:"You have one analysis and twelve regions. What is the Quarto shape for that, and what is the trap?",
   a:"Declare region in a params block in the header, write the document in terms of params$region, and render once per value with -P region:name and a distinct --output filename. The trap is a parameter value that matches no data: the filter returns zero rows and the document renders successfully with nonsense in it, so check the parameter against the data and stop." }
 ],
@@ -153,7 +153,7 @@ exercises: [
      "Define report <- function(params) whose body subsets tests, then returns paste0 of the name, a colon and space, the row count, the fixed words, and the maximum. Then loop over sort(unique(tests$plot)) calling writeLines on the result."]},
 { c:"vectors", t:"What a render leaves behind", book:"r29", sec:3,
   fb:"Sidecar files are those whose path starts with the folder prefix; startsWith() gives a logical vector you can sum and subscript with. basename() drops the folders before sorting.",
-  b:"An html render left these paths behind: build them as left <- c(\"soil.html\", \"soil_files/libs/bootstrap/bootstrap.min.css\", \"soil_files/figure-html/fig-ph-1.png\", \"soil_files/libs/quarto-html/quarto.js\"). Print how many of them sit inside the soil_files folder, then the file names of those ones — without their folders — in alphabetical order.",
+  b:"An html render left these paths behind: build them as left <- c(\"soil.html\", \"soil_files/libs/bootstrap/bootstrap.min.css\", \"soil_files/figure-html/fig-ph-1.png\", \"soil_files/libs/quarto-html/quarto.js\"). Print how many of them sit inside the soil_files folder, then the file names of those ones, without their folders, in alphabetical order.",
   o:"[1] 3\n[1] \"bootstrap.min.css\" \"fig-ph-1.png\"      \"quarto.js\"",
   h:["The sidecar files are the ones whose path begins with the folder name; the document itself does not.",
      "startsWith() gives a logical vector you can both sum and use as a subscript. basename() strips the directories off a path.",

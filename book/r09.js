@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 9: Layers.
+/* Practice Log book, R Chapter 9: Layers.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -8,13 +8,13 @@ window.BOOK_R.chapters.r09 = {
 n: 9,
 title: "Layers",
 src: "https://r4ds.hadley.nz/layers.html",
-blurb: "The seven parts every ggplot is made of — data, mapping, geom, stat, position, facet, coordinate system — and how to read each one off the object.",
+blurb: "The seven parts every ggplot is made of (data, mapping, geom, stat, position, facet, coordinate system), and how to read each one off the object.",
 pkgs: ["ggplot2", "tibble"],
 sections: [
 { t: "Layers, one at a time",
   body: [
   ["p","Chapter 1 built plots out of three parts: data, a mapping written inside aes(), and a geom. That description is true and incomplete. A ggplot actually has seven parts, and five of them were being filled in for you by defaults. This chapter names all seven, shows where each one is stored, and works through what changes when you set them yourself."],
-  ["p","The parts are the data, the aesthetic mappings, the geom, the stat, the position adjustment, the facet, and the coordinate system. Every plot you have built already has all seven. A scatterplot has a stat that computes nothing, a position that moves nothing, one panel, and ordinary Cartesian axes — but they are there, and each is a slot you can change."],
+  ["p","The parts are the data, the aesthetic mappings, the geom, the stat, the position adjustment, the facet, and the coordinate system. Every plot you have built already has all seven. A scatterplot has a stat that computes nothing, a position that moves nothing, one panel, and ordinary Cartesian axes, but they are there, and each is a slot you can change."],
   ["note","This app grades text, and a chart is an image. Every output below is text read off the plot object or out of ggplot_build(), never a description of a picture. Printing a plot object on its own produces no text at all in this app's R console, so an answer that ends on a bare plot object submits nothing. Run the same code in R on a desktop when you want to see the drawings."],
   ["code","library(ggplot2)\nlibrary(tibble)"],
   ["p","The table below holds twelve food stalls at a two-site market. Each row has a stall name, the queue length in minutes, the price of one plate, the kind of food, and which of the two venues it stands in. Two numeric columns and two categorical ones is enough to reach every part of the grammar."],
@@ -34,7 +34,7 @@ sections: [
   ["p","Mappings can sit on the plot, where every layer sees them, or on a single layer, where only that layer does. Both are aes() calls; only the place changes."],
   ["code","q <- p + geom_point(aes(colour = cuisine, shape = venue))\n\nnames(q$mapping)\nnames(q$layers[[1]]$mapping)"],
   ["code","[1] \"x\" \"y\"\n[1] \"colour\" \"shape\" "],
-  ["p","Two lists, not one. The plot's mapping still holds only x and y, because that is what was handed to ggplot(); colour and shape belong to the point layer. When the plot is drawn the two are merged, so the points get all four — but they are stored apart, and the next section shows why that separation matters."],
+  ["p","Two lists, not one. The plot's mapping still holds only x and y, because that is what was handed to ggplot(); colour and shape belong to the point layer. When the plot is drawn the two are merged, so the points get all four, but they are stored apart, and the next section shows why that separation matters."],
   ["p","size and alpha are the other two aesthetics you will reach for early. size scales the mark, alpha controls how see-through it is, and both take a numeric column happily."],
   ["code","sized <- ggplot(stalls, aes(x = wait_min, y = price, size = price, alpha = wait_min)) +\n  geom_point()\n\nnames(sized$mapping)"],
   ["code","[1] \"x\"     \"y\"     \"size\"  \"alpha\""],
@@ -65,24 +65,24 @@ sections: [
   ["p","A facet splits one plot into a grid of panels, one panel per value of a column, with the same mapping and the same scales in each. It is the alternative to a third aesthetic: instead of three colours on one set of axes, three sets of axes side by side. facet_wrap() takes one column, written after a tilde because it is a formula."],
   ["code","f1 <- pts + facet_wrap(~cuisine)\n\nclass(f1$facet)[1]\nnames(f1$facet$params$facets)\nnrow(ggplot_build(f1)$layout$layout)"],
   ["code","[1] \"FacetWrap\"\n[1] \"cuisine\"\n[1] 3"],
-  ["p","Three panels, because cuisine has three values. The layout is not a fact about the plot object — it is worked out during the build, which is why the panel count comes from ggplot_build() rather than from the facet itself."],
+  ["p","Three panels, because cuisine has three values. The layout is not a fact about the plot object: it is worked out during the build, which is why the panel count comes from ggplot_build() rather than from the facet itself."],
   ["p","facet_grid() takes two columns in one formula, rows on the left of the tilde and columns on the right. It makes every combination, whether or not any rows land in it."],
   ["code","f2 <- pts + facet_grid(venue ~ cuisine)\n\nclass(f2$facet)[1]\nnames(f2$facet$params$rows)\nnames(f2$facet$params$cols)"],
   ["code","[1] \"FacetGrid\"\n[1] \"venue\"\n[1] \"cuisine\""],
   ["p","The layout table itself names every panel, with the row and column it occupies and the values that define it. Reading it is the honest way to check a faceted plot in this app."],
   ["code","ggplot_build(f2)$layout$layout"],
   ["code","  PANEL ROW COL venue cuisine SCALE_X SCALE_Y COORD\n1     1   1   1 north   grill       1       1     1\n2     2   1   2 north noodles       1       1     1\n3     3   1   3 north  sweets       1       1     1\n4     4   2   1 south   grill       1       1     1\n5     5   2   2 south noodles       1       1     1\n6     6   2   3 south  sweets       1       1     1"],
-  ["p","Six panels, two venues by three cuisines. SCALE_X and SCALE_Y are all 1, meaning every panel shares one x scale and one y scale — that is what makes panels comparable. The scales argument relaxes it, one axis at a time."],
+  ["p","Six panels, two venues by three cuisines. SCALE_X and SCALE_Y are all 1, meaning every panel shares one x scale and one y scale: that is what makes panels comparable. The scales argument relaxes it, one axis at a time."],
   ["code","free <- pts + facet_wrap(~venue, scales = \"free_y\")\n\nfree$facet$params$free$x\nfree$facet$params$free$y"],
   ["code","[1] FALSE\n[1] TRUE"],
   ["note","Free scales are easy to switch on and hard to read. Once the y axes differ between panels, two bars of the same height are two different numbers, and every comparison across panels has to be done by reading the axis. Reach for scales = \"free_y\" when the panels hold quantities on genuinely different ranges, not to fill the empty space in a panel."]
 ]},
 { t: "Statistical transformations",
   body: [
-  ["p","Every layer carries a stat as well as a geom. The stat is the calculation that happens between the data and the marks. For a scatterplot it is StatIdentity and nothing happens. For a bar chart of one categorical column it is StatCount, which counts the rows per category and hands the counts on as the bar heights — which is why geom_bar() needs an x and no y."],
+  ["p","Every layer carries a stat as well as a geom. The stat is the calculation that happens between the data and the marks. For a scatterplot it is StatIdentity and nothing happens. For a bar chart of one categorical column it is StatCount, which counts the rows per category and hands the counts on as the bar heights, which is why geom_bar() needs an x and no y."],
   ["code","bars <- ggplot(stalls, aes(x = cuisine)) + geom_bar()\n\nclass(bars$layers[[1]]$geom)[1]\nclass(bars$layers[[1]]$stat)[1]\nggplot_build(bars)$data[[1]]$count"],
   ["code","[1] \"GeomBar\"\n[1] \"StatCount\"\n[1] 5 4 3"],
-  ["p","Five, four, three — the same numbers table() gave in section 1, computed by the plot this time. ggplot_build() returns the data each layer will actually draw, as an ordinary data frame with one row per mark, so you can pull out whichever columns the stat produced."],
+  ["p","Five, four, three: the same numbers table() gave in section 1, computed by the plot this time. ggplot_build() returns the data each layer will actually draw, as an ordinary data frame with one row per mark, so you can pull out whichever columns the stat produced."],
   ["code","ggplot_build(bars)$data[[1]][, c(\"count\", \"prop\", \"flipped_aes\")]"],
   ["code","  count prop flipped_aes\n1     5    1       FALSE\n2     4    1       FALSE\n3     3    1       FALSE"],
   ["p","When the heights are already in a column of your data, you do not want a stat that counts. geom_col() is geom_bar() with StatIdentity in place of StatCount: it takes x and y, and draws each row at the height you gave it."],
@@ -98,7 +98,7 @@ sections: [
 ]},
 { t: "Position adjustments",
   body: [
-  ["p","A position adjustment decides what happens when two marks would occupy the same spot. Bars of a stacked chart, points sitting on identical values, boxes of two groups at one x — all of them are collisions, and the position is the rule for resolving them. It is stored on the layer, next to the geom and the stat."],
+  ["p","A position adjustment decides what happens when two marks would occupy the same spot. Bars of a stacked chart, points sitting on identical values, boxes of two groups at one x: all of them are collisions, and the position is the rule for resolving them. It is stored on the layer, next to the geom and the stat."],
   ["p","Map a second categorical column to fill and the default takes over: PositionStack, which piles the segments on top of each other. The built data has a ymin and a ymax per segment, and reading them shows the stacking."],
   ["code","stacked <- ggplot(stalls, aes(x = cuisine, fill = venue)) + geom_bar()\n\nclass(stacked$layers[[1]]$position)[1]\nggplot_build(stacked)$data[[1]]$ymin\nggplot_build(stacked)$data[[1]]$ymax"],
   ["code","[1] \"PositionStack\"\n[1] 2 0 2 0 2 0\n[1] 5 2 4 2 3 2"],
@@ -108,7 +108,7 @@ sections: [
   ["p","Every bar now tops out at 1, and the inner boundaries are the shares: 0.4 of the grill stalls in one venue, 0.5 of the noodle stalls, 0.667 of the sweets. That chart answers a question about proportions and destroys the information about totals, which is the trade you are making. Position dodge puts the segments side by side instead, which keeps both."],
   ["code","dodged <- ggplot(stalls, aes(x = cuisine, fill = venue)) + geom_bar(position = \"dodge\")\n\nclass(dodged$layers[[1]]$position)[1]\nround(as.numeric(ggplot_build(dodged)$data[[1]]$xmin), 2)\nround(as.numeric(ggplot_build(dodged)$data[[1]]$xmax), 2)"],
   ["code","[1] \"PositionDodge\"\n[1] 0.55 1.00 1.55 2.00 2.55 3.00\n[1] 1.00 1.45 2.00 2.45 3.00 3.45"],
-  ["p","The heights are untouched and the widths moved: at the first category two half-width bars sit at 0.55 to 1.00 and 1.00 to 1.45 rather than one bar from 0.55 to 1.45. Position jitter is the odd one out — it adds a small random offset so that points landing on identical values stop hiding each other. Random means it draws differently every time unless you fix a seed."],
+  ["p","The heights are untouched and the widths moved: at the first category two half-width bars sit at 0.55 to 1.00 and 1.00 to 1.45 rather than one bar from 0.55 to 1.45. Position jitter is the odd one out: it adds a small random offset so that points landing on identical values stop hiding each other. Random means it draws differently every time unless you fix a seed."],
   ["code","jittered <- ggplot(stalls, aes(x = cuisine, y = price)) +\n  geom_point(position = position_jitter(width = 0.2, seed = 7))\n\nclass(jittered$layers[[1]]$position)[1]\njittered$layers[[1]]$position$width\njittered$layers[[1]]$position$seed"],
   ["code","[1] \"PositionJitter\"\n[1] 0.2\n[1] 7"],
   ["note","The string form and the function form are not interchangeable once you want to configure anything. position = \"jitter\" is legal and gives you the defaults; the moment you need a width or a seed you have to write position = position_jitter(width = 0.2). Passing width straight to geom_point() sets the geom's own width instead and the jitter stays at its default, with no error to tell you."]
@@ -148,31 +148,31 @@ sections: [
   body: [
   ["p","A ggplot has seven parts. The data and the aesthetic mappings say what is being shown; the geom says what shape the marks take; the stat is the calculation between data and marks; the position resolves collisions between marks; the facet splits the plot into panels; the coordinate system puts the result on the page. Five of the seven have defaults, which is why a three-part description of a plot works until it does not."],
   ["p","Mappings live in two places and the difference is real. An aes() inside ggplot() reaches every layer, including layers added later, which is why a plot-level colour turns one trend line into one per group. An aes() inside a geom reaches that layer alone. Stats are what makes geom_bar() different from geom_col(): StatCount computes the heights, StatIdentity takes yours, and handing a y to the one that counts is an error about the stat, not about the bar."],
-  ["p","Everything above was checked by reading the object rather than by looking at a picture: length(p$layers), names(p$mapping), class of the layer's geom, stat, and position, class(p$facet)[1], class(p$coordinates)[1], and ggplot_build() for the numbers a stat produced and the panels a facet made. Two traps are worth remembering — a plot that assembles cleanly has not been checked, since nothing has read the data until the build, and coord_fixed() reports CoordCartesian rather than the CoordFixed you would expect."],
+  ["p","Everything above was checked by reading the object rather than by looking at a picture: length(p$layers), names(p$mapping), class of the layer's geom, stat, and position, class(p$facet)[1], class(p$coordinates)[1], and ggplot_build() for the numbers a stat produced and the panels a facet made. Two traps are worth remembering: a plot that assembles cleanly has not been checked, since nothing has read the data until the build, and coord_fixed() reports CoordCartesian rather than the CoordFixed you would expect."],
   ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is exploratory data analysis: using counts, summaries, and plots to ask what varies in a table, what varies together, and which values do not belong."]
 ]}
 ],
 questions: [
 { sec:0, q:"Name the seven parts of a ggplot and say which ones you usually leave to defaults.",
-  a:"Data, aesthetic mappings, geom, stat, position adjustment, facet, and coordinate system. You normally supply the data, the mapping, and the geom; the stat, position, facet, and coordinate system come from defaults — StatIdentity, PositionIdentity, FacetNull, and CoordCartesian for a plain scatterplot." },
+  a:"Data, aesthetic mappings, geom, stat, position adjustment, facet, and coordinate system. You normally supply the data, the mapping, and the geom; the stat, position, facet, and coordinate system come from defaults: StatIdentity, PositionIdentity, FacetNull, and CoordCartesian for a plain scatterplot." },
 { sec:1, q:"aes(colour = cuisine) is written inside geom_point() rather than inside ggplot(). What do names(p$mapping) and names(p$layers[[1]]$mapping) report?",
   a:"\"x\" \"y\" for the plot and \"colour\" for the layer. A mapping given to a geom is stored on that layer, not on the plot; the two are merged only when the plot is drawn." },
 { sec:2, q:"Why does moving colour = cuisine from geom_point() up into ggplot() change a single trend line into three?",
-  a:"A plot-level mapping reaches every layer, including geom_smooth(). Mapping colour to a categorical column splits the data into groups, and a layer that fits a model fits one per group — length(unique(ggplot_build(p)$data[[2]]$group)) goes from 1 to 3." },
+  a:"A plot-level mapping reaches every layer, including geom_smooth(). Mapping colour to a categorical column splits the data into groups, and a layer that fits a model fits one per group: length(unique(ggplot_build(p)$data[[2]]$group)) goes from 1 to 3." },
 { sec:3, q:"How do you find out how many panels a faceted plot has, and why is the answer not on the facet itself?",
-  a:"nrow(ggplot_build(p)$layout$layout). The panel layout is worked out during the build, from the values actually present in the data, so the facet object only stores which columns to split on — names(p$facet$params$facets) for facet_wrap, or params$rows and params$cols for facet_grid." },
+  a:"nrow(ggplot_build(p)$layout$layout). The panel layout is worked out during the build, from the values actually present in the data, so the facet object only stores which columns to split on: names(p$facet$params$facets) for facet_wrap, or params$rows and params$cols for facet_grid." },
 { sec:4, q:"What is the difference between geom_bar() and geom_col(), in terms of the grammar?",
   a:"Only the stat. geom_bar() uses StatCount, which counts rows per category and produces the heights itself, so it takes an x and no y. geom_col() uses StatIdentity and draws the y you supply. geom_bar(stat = \"identity\") is the same layer as geom_col()." },
 { sec:4, q:"ggplot_build(p) on a bar chart of one categorical column returns what, and where are the bar heights?",
-  a:"A built plot whose $data is a list with one data frame per layer. For the bar layer, $data[[1]] has one row per bar and a count column holding the heights — 5, 4, 3 for the stalls table — alongside columns like prop and flipped_aes that the stat also produced." },
+  a:"A built plot whose $data is a list with one data frame per layer. For the bar layer, $data[[1]] has one row per bar and a count column holding the heights (5, 4, 3 for the stalls table) alongside columns like prop and flipped_aes that the stat also produced." },
 { sec:4, q:"geom_bar() is handed both an x and a y and ggplot_build() stops. What is the error, and what is it really about?",
   a:"Error: Problem while computing stat. StatCount computes the y itself, so a supplied y leaves it with two answers. The word to read is stat: the fix is geom_col(), or geom_bar(stat = \"identity\")." },
 { sec:5, q:"For a bar chart with fill mapped to a second column, what do PositionStack, PositionFill, and PositionDodge each do to the built data?",
-  a:"Stack leaves the widths alone and sets ymin and ymax so segments sit on top of each other — 0 to 2 then 2 to 5. Fill rescales every bar so ymax reaches 1 and the boundaries become proportions. Dodge leaves the heights alone and changes xmin and xmax so the segments sit side by side at half width." },
+  a:"Stack leaves the widths alone and sets ymin and ymax so segments sit on top of each other: 0 to 2 then 2 to 5. Fill rescales every bar so ymax reaches 1 and the boundaries become proportions. Dodge leaves the heights alone and changes xmin and xmax so the segments sit side by side at half width." },
 { sec:6, q:"Why does class(p$coordinates)[1] report \"CoordCartesian\" on a plot built with coord_fixed(ratio = 2)?",
-  a:"Because coord_fixed() does not return an object of that class. It hands back an ordinary Cartesian coordinate system with its ratio slot filled in, so the test is p$coordinates$ratio rather than the class name. A CoordFixed object does exist in ggplot2, which is what makes the wrong guess tempting — inherits(coord_fixed(), \"CoordFixed\") is FALSE all the same. coord_flip() by contrast does have its own class, CoordFlip, ahead of CoordCartesian." },
+  a:"Because coord_fixed() does not return an object of that class. It hands back an ordinary Cartesian coordinate system with its ratio slot filled in, so the test is p$coordinates$ratio rather than the class name. A CoordFixed object does exist in ggplot2, which is what makes the wrong guess tempting: inherits(coord_fixed(), \"CoordFixed\") is FALSE all the same. coord_flip() by contrast does have its own class, CoordFlip, ahead of CoordCartesian." },
 { sec:1, q:"Name two mistakes that leave a plot object looking healthy and fail only when it is drawn.",
-  a:"Mapping a continuous column to shape, and misspelling a column inside aes(). Both assemble with the layer intact — length(p$layers) is 1 — and both stop at ggplot_build() with Error: Problem while computing aesthetics. Building a plot never reads the data, so an object that assembled cleanly has not been checked." }
+  a:"Mapping a continuous column to shape, and misspelling a column inside aes(). Both assemble with the layer intact (length(p$layers) is 1), and both stop at ggplot_build() with Error: Problem while computing aesthetics. Building a plot never reads the data, so an object that assembled cleanly has not been checked." }
 ],
 exercises: [
 { c:"ggplot2 basics", t:"Where the mapping lives", book:"r09", sec:1,
@@ -187,7 +187,7 @@ exercises: [
   b:"Attach ggplot2 and tibble. Build a tibble named orchards with tree holding \"a\" through \"l\" in order; yield_kg holding 31, 44, 27, 38, 52, 19, 41, 36, 48, 25, 33, 57; block holding \"east\" six times then \"west\" six times; and season holding \"spring\", \"spring\", \"summer\", \"summer\", \"autumn\", \"autumn\" twice over. Plot tree against yield_kg with points, then split it into a grid with block down the rows and season across the columns. Store it in p and print the class of the facet (first element), the name of the row variable, the name of the column variable, and the number of panels.",
   o:"[1] \"FacetGrid\"\n[1] \"block\"\n[1] \"season\"\n[1] 6",
   h:["facet_grid() takes one formula holding both columns, and the tilde separates rows from columns.",
-     "The facet stores which columns it splits on, in p$facet$params$rows and p$facet$params$cols, and names() reads a name out of each. The panel count is not stored there — it is worked out during the build.",
+     "The facet stores which columns it splits on, in p$facet$params$rows and p$facet$params$cols, and names() reads a name out of each. The panel count is not stored there: it is worked out during the build.",
      "The facet call has the shape facet_grid(rows ~ cols). For the panel count, ggplot_build(p)$layout$layout is a data frame with one row per panel."]},
 { c:"ggplot2 basics", t:"Bars scaled to one", book:"r09", sec:5,
   fb:"Bars scaled to one are a position adjustment passed to geom_bar() as position = \"fill\", not a different geom. Read the position and stat classes off the layer with [1].",

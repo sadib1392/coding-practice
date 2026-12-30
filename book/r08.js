@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 8: Workflow: getting help.
+/* Practice Log book, R Chapter 8: Workflow: getting help.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -21,7 +21,7 @@ sections: [
   ["code","reading <- \"16\"\nclass(reading)\nsqrt(as.numeric(reading))"],
   ["code","[1] \"character\"\n[1] 4"],
   ["p","class() confirmed the diagnosis and the conversion fixed it. That is the whole loop: read the message, turn it into a question about one specific value, ask R the question, change one thing. It is slower than guessing for the first week and faster than guessing forever after."],
-  ["note","The mistake: running the same code again to see whether the error was a fluke. R is deterministic — the same input produces the same error every time, and the second run costs you the attention you were going to spend reading the first one."]
+  ["note","The mistake: running the same code again to see whether the error was a fluke. R is deterministic: the same input produces the same error every time, and the second run costs you the attention you were going to spend reading the first one."]
 ]},
 { t: "What an R error message names",
   body: [
@@ -33,7 +33,7 @@ sections: [
   ["p","On the desktop, traceback() is the tool for that: called immediately after an error, it prints the chain of calls that led to the failure, innermost first. Here it has nothing to report, because each submission runs in a fresh evaluation and the stack is gone by the time you could ask."],
   ["code","traceback()"],
   ["code","No traceback available "],
-  ["note","This app runs R through WebR, which reports errors as Error: followed by the message and drops the Error in <call> : prefix that desktop R prints. Nothing about the error itself is different — only how much of it reaches the screen. When you need the call here, catch the condition as above; when you are on the desktop, traceback() answers the same question with more context."]
+  ["note","This app runs R through WebR, which reports errors as Error: followed by the message and drops the Error in <call> : prefix that desktop R prints. Nothing about the error itself is different, only how much of it reaches the screen. When you need the call here, catch the condition as above; when you are on the desktop, traceback() answers the same question with more context."]
 ]},
 { t: "Errors you will actually meet",
   body: [
@@ -56,24 +56,24 @@ sections: [
   ["code","library(dplyrr)"],
   ["code","Error: there is no package called ‘dplyrr’"],
   ["p","A package that is not installed, or a package name that is misspelled, and there is no way for R to tell those apart. Check the spelling first, because it is free."],
-  ["note","One more worth recognising on sight: object of type 'closure' is not subsettable. A closure is a function, so this means you used [ ] or $ on a function name. It happens because several base R functions have short, tempting names — df is the F distribution density, data is a function, c is a function — so df$reading fails while looking exactly like ordinary data frame code. Naming your objects something less generic prevents it entirely."]
+  ["note","One more worth recognising on sight: object of type 'closure' is not subsettable. A closure is a function, so this means you used [ ] or $ on a function name. It happens because several base R functions have short, tempting names (df is the F distribution density, data is a function, c is a function), so df$reading fails while looking exactly like ordinary data frame code. Naming your objects something less generic prevents it entirely."]
 ]},
 { t: "Warnings are quieter and worse",
   body: [
   ["p","An error stops the program. A warning does not: R tells you something was odd, produces a result anyway, and carries on. That makes warnings easier to miss and more expensive to miss, because the result is already in a variable and already being used."],
   ["code","log(-4)"],
   ["code","Warning in log(-4) : NaNs produced\n[1] NaN"],
-  ["p","NaN means not a number, and it is now a value that will spread through every calculation it touches. Notice that the warning names its call, log(-4), where the errors in this chapter did not — warnings carry the call to the screen even here."],
+  ["p","NaN means not a number, and it is now a value that will spread through every calculation it touches. Notice that the warning names its call, log(-4), where the errors in this chapter did not: warnings carry the call to the screen even here."],
   ["code","mean(c(\"12\", \"31\"))"],
   ["code","Warning in mean.default(c(\"12\", \"31\")) :\n  argument is not numeric or logical: returning NA\n[1] NA"],
   ["p","mean() was handed text, declined to guess, and returned NA rather than stopping. If that line sat in the middle of a script you would get a report full of NA and no indication of which step introduced them. The next warning is subtler still, because the answer looks completely normal."],
   ["code","c(1, 2, 3, 4, 5) + c(10, 20)"],
   ["code","Warning in c(1, 2, 3, 4, 5) + c(10, 20) :\n  longer object length is not a multiple of shorter object length\n[1] 11 22 13 24 15"],
-  ["p","R recycled the short vector to the length of the long one: 10, 20, 10, 20, 10. Five numbers came back, every one of them a plausible value, and only the warning says that the pairing was invented. Recycling is a deliberate feature, and it is silent when the lengths divide evenly — which is why this warning appears exactly when the vectors were probably meant to match and did not."],
+  ["p","R recycled the short vector to the length of the long one: 10, 20, 10, 20, 10. Five numbers came back, every one of them a plausible value, and only the warning says that the pairing was invented. Recycling is a deliberate feature, and it is silent when the lengths divide evenly, which is why this warning appears exactly when the vectors were probably meant to match and did not."],
   ["code","to_number <- function(x) as.numeric(x)\nto_number(c(\"12\", \"twelve\", \"7\"))"],
   ["code","Warning in to_number(c(\"12\", \"twelve\", \"7\")) :\n  NAs introduced by coercion\n[1] 12 NA  7"],
   ["p","NAs introduced by coercion is the one you will see most. It means a conversion was asked for and some values could not make the trip. Two of three converted, one became NA, and the vector is now shorter in usable values than its length suggests."],
-  ["note","In this app the warning is printed before the value, because it is signalled while the expression is being evaluated and the value is printed after. A desktop console usually prints warnings after the result instead. Either way the ordering is a display detail — what matters is that a warning means the number you are about to use was produced under protest."]
+  ["note","In this app the warning is printed before the value, because it is signalled while the expression is being evaluated and the value is printed after. A desktop console usually prints warnings after the result instead. Either way the ordering is a display detail: what matters is that a warning means the number you are about to use was produced under protest."]
 ]},
 { t: "The failures that print nothing at all",
   body: [
@@ -83,20 +83,20 @@ sections: [
   ["code","sum(d$readings)"],
   ["code","[1] 0"],
   ["p","Asking a data frame for a column it does not have returns NULL rather than an error, and the sum of nothing is zero. So a typo produces the number 0, which is a perfectly plausible total, and nothing anywhere says the column was never found. Whenever a total is suspiciously round, print names(d) before you look for anything cleverer."],
-  ["p","Misspelled argument names can behave the same way, depending on the function. This one does warn — but read what it returned."],
+  ["p","Misspelled argument names can behave the same way, depending on the function. This one does warn, but read what it returned."],
   ["code","seq(1, 10, step = 2)"],
   ["code","Warning: In seq.default(1, 10, step = 2) :\n extra argument ‘step’ will be disregarded\n [1]  1  2  3  4  5  6  7  8  9 10"],
-  ["p","The argument is called by, not step. R disregarded the unknown name and used its defaults, so the answer is a complete, correct sequence in steps of one — a full answer to a question you did not ask. Ten numbers came back where five were wanted, and nothing about the shape of the result looks wrong."],
+  ["p","The argument is called by, not step. R disregarded the unknown name and used its defaults, so the answer is a complete, correct sequence in steps of one: a full answer to a question you did not ask. Ten numbers came back where five were wanted, and nothing about the shape of the result looks wrong."],
   ["p","Missing values are the third quiet failure, because they spread rather than stop."],
   ["code","readings <- c(12, NA, 7)\nreadings > 10\nmean(readings)"],
   ["code","[1]  TRUE    NA FALSE\n[1] NA"],
   ["p","The comparison answers for two of three values and refuses for the third, and mean() of anything containing NA is NA. That is R being careful rather than R failing: it will not average around a hole without being told to, which is what na.rm = TRUE says."],
-  ["note","The mistake: treating no error as evidence that the code is right. Those are different claims. After every step that matters, look at the thing you just made — nrow(), names(), summary(), or simply printing it — because the only failures that survive a session are the ones that never announced themselves."]
+  ["note","The mistake: treating no error as evidence that the code is right. Those are different claims. After every step that matters, look at the thing you just made (nrow(), names(), summary(), or simply printing it) because the only failures that survive a session are the ones that never announced themselves."]
 ]},
 { t: "Asking R itself",
   body: [
   ["p","Before searching the web, ask R. It ships with documentation for every function it has, and it will also answer smaller questions about the objects in front of you, usually faster than a search would."],
-  ["note","?mean and help(mean) open a documentation page. This app has no help pane to open one in, so no help page can be shown here — and inventing what it says would be worse than showing nothing. Everything else in this section runs, and prints exactly what you see. On the desktop, make ? the first thing you try: the Arguments section answers most questions faster than a search does, and the Examples at the bottom are runnable."],
+  ["note","?mean and help(mean) open a documentation page. This app has no help pane to open one in, so no help page can be shown here, and inventing what it says would be worse than showing nothing. Everything else in this section runs, and prints exactly what you see. On the desktop, make ? the first thing you try: the Arguments section answers most questions faster than a search does, and the Examples at the bottom are runnable."],
   ["p","args() prints a function's argument list, including the defaults, and it works here. It is the fastest way to check the name of the argument you half remember."],
   ["code","args(round)"],
   ["code","function (x, digits = 0, ...) \nNULL"],
@@ -109,7 +109,7 @@ sections: [
   ["p","The other half of asking R is asking about your own values rather than its functions. class() and is.numeric() settle the single commonest confusion in one line each."],
   ["code","reading <- \"12\"\nclass(reading)\nis.numeric(reading)"],
   ["code","[1] \"character\"\n[1] FALSE"],
-  ["p","str() is the general version: it prints the structure of anything — type, length, and a sample of contents — and it is the right first move on an object you did not build yourself."],
+  ["p","str() is the general version: it prints the structure of anything (type, length, and a sample of contents), and it is the right first move on an object you did not build yourself."],
   ["code","rec <- list(station = \"north\", reading = 12)\nstr(rec)"],
   ["code","List of 2\n $ station: chr \"north\"\n $ reading: num 12"],
   ["note","The mistake: reading the whole help page for a function you have already used ten times, when the question was only what an argument is called. args() answers that in one line. Save ? for the first time you meet a function, and for the Examples section when a call is not doing what you expected."]
@@ -127,37 +127,37 @@ sections: [
 ]},
 { t: "Summary",
   body: [
-  ["p","An R error names a category before it names anything else, and the loop is always the same: read the message, turn it into a question about one specific value, ask R that question, change one thing. This app prints Error: followed by the message and leaves out the call that desktop R shows, so when the call matters, tryCatch() with conditionMessage() and conditionCall() recovers both halves. The handful of messages in this chapter — non-numeric argument, subscript out of bounds, missing value where TRUE/FALSE needed, argument missing with no default, unused argument, no package called — cover most of a beginner's first months."],
-  ["p","Warnings are the harder problem, because the program keeps going and hands you a result produced under protest: NaN, NA, or a silently recycled vector. Quieter still is the code that produces no message at all, like a misspelled column that returns NULL and sums to zero. No error is not evidence of correctness, so look at what you just made after every step that matters. Ask R first — args(), formals(), class(), is.numeric() and str() all run here, and ? is the desktop starting point. When you do ask a person, hand them a reprex: self-contained, minimal, and clear about what you expected."],
-  ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is Layers, which goes back to ggplot2 and takes the grammar apart properly — aesthetics, geoms, statistical transformations, position adjustments, and coordinate systems."]
+  ["p","An R error names a category before it names anything else, and the loop is always the same: read the message, turn it into a question about one specific value, ask R that question, change one thing. This app prints Error: followed by the message and leaves out the call that desktop R shows, so when the call matters, tryCatch() with conditionMessage() and conditionCall() recovers both halves. The handful of messages in this chapter (non-numeric argument, subscript out of bounds, missing value where TRUE/FALSE needed, argument missing with no default, unused argument, no package called) cover most of a beginner's first months."],
+  ["p","Warnings are the harder problem, because the program keeps going and hands you a result produced under protest: NaN, NA, or a silently recycled vector. Quieter still is the code that produces no message at all, like a misspelled column that returns NULL and sums to zero. No error is not evidence of correctness, so look at what you just made after every step that matters. Ask R first: args(), formals(), class(), is.numeric() and str() all run here, and ? is the desktop starting point. When you do ask a person, hand them a reprex: self-contained, minimal, and clear about what you expected."],
+  ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is Layers, which goes back to ggplot2 and takes the grammar apart properly: aesthetics, geoms, statistical transformations, position adjustments, and coordinate systems."]
 ]}
 ],
 questions: [
 { sec:0, q:"What are the three questions to ask of any error message?",
   a:"What was running, what did it object to, and what would satisfy it. For non-numeric argument to mathematical function the answers are: a mathematical function, an argument that was not numeric, and a number. That turns the message into a question about one specific value." },
 { sec:1, q:"Desktop R prints Error in sqrt(\"16\") : non-numeric argument to mathematical function. What does this app print, and is anything lost?",
-  a:"Only Error: non-numeric argument to mathematical function. The call is not lost, just not displayed — this app runs R through WebR, which drops the Error in <call> : prefix. tryCatch() with conditionCall() recovers the call when you need it." },
+  a:"Only Error: non-numeric argument to mathematical function. The call is not lost, just not displayed: this app runs R through WebR, which drops the Error in <call> : prefix. tryCatch() with conditionCall() recovers the call when you need it." },
 { sec:1, q:"What does traceback() do, and why is it no use here?",
   a:"On the desktop, called straight after an error, it prints the chain of calls that led to the failure, innermost first. In this app each submission runs in a fresh evaluation, so the stack is already gone and traceback() reports that none is available." },
 { sec:2, q:"What is the difference between argument \"limit\" is missing, with no default and unused argument (units = \"mm\")?",
-  a:"The first means the function needs an argument you did not supply, and it names the one it is short of. The second means you supplied something the function has no argument for — usually a misspelled argument name. One is too few, the other is one too many." },
+  a:"The first means the function needs an argument you did not supply, and it names the one it is short of. The second means you supplied something the function has no argument for, usually a misspelled argument name. One is too few, the other is one too many." },
 { sec:2, q:"You get object of type 'closure' is not subsettable. What did you do?",
-  a:"You used [ ] or $ on a function. A closure is a function, and it has no elements to take. It usually happens with short base R names — df, data, c — so df$reading fails while looking like ordinary data frame code. Give your objects less generic names." },
+  a:"You used [ ] or $ on a function. A closure is a function, and it has no elements to take. It usually happens with short base R names (df, data, c), so df$reading fails while looking like ordinary data frame code. Give your objects less generic names." },
 { sec:3, q:"Why is a warning more dangerous than an error?",
-  a:"An error stops the program, so you deal with it. A warning produces a result and carries on, so the questionable value is already stored and already being used by the time you notice — or you never notice, because the report is finished and the numbers look plausible." },
+  a:"An error stops the program, so you deal with it. A warning produces a result and carries on, so the questionable value is already stored and already being used by the time you notice, or you never notice, because the report is finished and the numbers look plausible." },
 { sec:3, q:"c(1, 2, 3, 4, 5) + c(10, 20) returns five numbers and a warning. What did R do?",
   a:"It recycled the shorter vector to the length of the longer one, pairing 1 with 10, 2 with 20, 3 with 10 and so on, and warned only because the lengths do not divide evenly. Every returned value is plausible, and the pairing after the second element was invented." },
 { sec:4, q:"A data frame d has a column called reading. What does sum(d$readings) return, and why is that the worst possible behaviour?",
   a:"0. A column that does not exist evaluates to NULL rather than raising an error, and the sum of nothing is zero. A typo produces a perfectly plausible total with no message anywhere, which is why a suspiciously round number should send you to names(d)." },
 { sec:5, q:"Which of args(), formals(), class(), str() and ?mean can this app show you, and what is each for?",
-  a:"All except ?mean, which needs a help pane this app does not have. args() prints a function's arguments with defaults, formals() gives the argument names as a vector, class() reports what one value is, and str() prints the structure of any object — type, length and a sample of contents." },
+  a:"All except ?mean, which needs a help pane this app does not have. args() prints a function's arguments with defaults, formals() gives the argument names as a vector, class() reports what one value is, and str() prints the structure of any object: type, length and a sample of contents." },
 { sec:6, q:"What are the three properties of a good reprex?",
   a:"It runs on somebody else's machine from the top, with no files and no objects they do not have. It is the smallest program that still shows the problem. And it states what you expected as well as what happened. Half of them answer themselves while you are cutting them down." }
 ],
 exercises: [
 { c:"data types", t:"The number that was text", book:"r08", sec:0,
   fb:"The quotes make the vector character, and as.numeric() converts it. Assignment prints nothing, so only class() of each vector and max() should appear as bare lines.",
-  b:"Given readings <- c(\"12\", \"31\", \"7\"), print the class of readings, then convert it to numbers and store that under the name numbers, then print the class of numbers, then print the largest of them. Four printed lines are not wanted — print the class, the class, and the maximum, in that order, on three lines.",
+  b:"Given readings <- c(\"12\", \"31\", \"7\"), print the class of readings, then convert it to numbers and store that under the name numbers, then print the class of numbers, then print the largest of them. Four printed lines are not wanted: print the class, the class, and the maximum, in that order, on three lines.",
   o:"[1] \"character\"\n[1] \"numeric\"\n[1] 31",
   h:["The quotes in the vector are the whole story. One function reports what a value is, another changes it.",
      "class() reports the type. as.numeric() converts text to numbers. Assignment prints nothing, so only the lines you want shown should be bare expressions.",

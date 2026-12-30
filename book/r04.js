@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 4: Workflow: code style.
+/* Practice Log book, R Chapter 4: Workflow: code style.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -8,7 +8,7 @@ window.BOOK_R.chapters.r04 = {
 n: 4,
 title: "Workflow: code style",
 src: "https://r4ds.hadley.nz/workflow-style.html",
-blurb: "Names, spacing, pipe layout, and sectioning comments — the conventions R ignores and the next reader depends on.",
+blurb: "Names, spacing, pipe layout, and sectioning comments: the conventions R ignores and the next reader depends on.",
 pkgs: ["dplyr"],
 sections: [
 { t: "Style is written for the next reader",
@@ -24,7 +24,7 @@ sections: [
 ]},
 { t: "Naming things",
   body: [
-  ["p","Names should be long enough to say what the thing is. The convention is snake_case: all lowercase, words separated by underscores. Nothing enforces it, but consistency is the whole point — a reader who has seen ten of your names should be able to guess the eleventh."],
+  ["p","Names should be long enough to say what the thing is. The convention is snake_case: all lowercase, words separated by underscores. Nothing enforces it, but consistency is the whole point: a reader who has seen ten of your names should be able to guess the eleventh."],
   ["code","x1 <- c(12, 5, 9, 14, 3, 7)\nx2 <- x1[x1 > 6]\nsum(x2)"],
   ["code","[1] 42"],
   ["code","daily_cups <- c(12, 5, 9, 14, 3, 7)\nbusy_days <- daily_cups[daily_cups > 6]\nsum(busy_days)"],
@@ -34,7 +34,7 @@ sections: [
   ["p","Dots in names are legal and were common in older R code. Avoid them in new code: R uses the dot to mark S3 methods, so print.data.frame is a function that prints data frames, and a variable called cups.per.shop reads like a method for objects of class shop."],
   ["code","cups.per.shop <- 3\ncups.per.shop"],
   ["code","[1] 3"],
-  ["note","T and F are the trap. They are not keywords — they are ordinary variables that happen to start out equal to TRUE and FALSE, and nothing stops you from assigning over them. Do it once, deep in a long script, and every test below it quietly flips. TRUE and FALSE are reserved and cannot be reassigned, which is the only reason to type them in full."],
+  ["note","T and F are the trap. They are not keywords: they are ordinary variables that happen to start out equal to TRUE and FALSE, and nothing stops you from assigning over them. Do it once, deep in a long script, and every test below it quietly flips. TRUE and FALSE are reserved and cannot be reassigned, which is the only reason to type them in full."],
   ["code","T <- FALSE\nT"],
   ["code","[1] FALSE"],
   ["code","TRUE <- FALSE"],
@@ -56,7 +56,7 @@ sections: [
   ["code","[1] 3"],
   ["code","count <- 5\ncount < -3"],
   ["code","[1] FALSE"],
-  ["note","The second block is a comparison and prints FALSE; the first is an assignment and silently replaces the 5 with a 3. If you write count<-3 in a spot where you meant to ask whether count is below negative three, R does not warn you — it just overwrites the variable and moves on. Spacing your assignments consistently makes this impossible to write by accident."]
+  ["note","The second block is a comparison and prints FALSE; the first is an assignment and silently replaces the 5 with a 3. If you write count<-3 in a spot where you meant to ask whether count is below negative three, R does not warn you: it just overwrites the variable and moves on. Spacing your assignments consistently makes this impossible to write by accident."]
 ]},
 { t: "The pipe",
   body: [
@@ -78,7 +78,7 @@ sections: [
   ["p","The pipe has to end the line rather than begin it. R reads a line that could stand alone as finished, so putting |> at the front of the next line leaves it dangling with nothing to its left."],
   ["code","c(1, 4, 9)\n  |> sqrt()"],
   ["code","Error: <text>:2:3: unexpected '|>'\n1: c(1, 4, 9)\n2:   |>\n     ^"],
-  ["note","That is a parse error, which means nothing in the file runs — not even the lines above the mistake. It looks alarming and it is the friendly case, because R stops and points at the character it choked on. The next section has the same mistake with a different operator and no error at all."]
+  ["note","That is a parse error, which means nothing in the file runs, not even the lines above the mistake. It looks alarming and it is the friendly case, because R stops and points at the character it choked on. The next section has the same mistake with a different operator and no error at all."]
 ]},
 { t: "Stacking layers with +",
   body: [
@@ -90,7 +90,7 @@ sections: [
   ["code","[1] 1\n[1] 2"],
   ["code","1 +\n  2"],
   ["code","[1] 3"],
-  ["p","Two results instead of one sum. No error, no warning — R did exactly what the characters said. In a plotting script the same break means the layers below it are no longer part of the plot above them."],
+  ["p","Two results instead of one sum. No error, no warning: R did exactly what the characters said. In a plotting script the same break means the layers below it are no longer part of the plot above them."],
   ["note","This is the mistake worth remembering from the whole chapter: the misplaced pipe stops your script, and the misplaced plus lets it run and hands you the wrong thing. A convention that saves you from a silent wrong answer is not decoration."]
 ]},
 { t: "Sectioning comments",
@@ -101,8 +101,8 @@ sections: [
   ["p","Strip every comment out and R produces the same 42. The comments are not doing arithmetic; they are telling a reader which part of the file to jump to and why the chai rows were separated out at all."],
   ["code","chai <- sales |>\n  filter(drink == \"chai\")\n\nsum(chai$cups)"],
   ["code","[1] 42"],
-  ["p","The useful comment explains why, not what. A reader who knows R can see that filter() keeps rows; what they cannot see is the decision behind it. Comments that restate the code — add one to the counter, load the data — are noise that has to be read and discarded."],
-  ["note","Comments are the only part of a script nothing checks. Change the code, forget the comment above it, and R will not say a word — it never read the comment in the first place. A stale comment is worse than no comment, because a reader will believe it and spend an hour reconciling it with code that stopped matching it months ago."]
+  ["p","The useful comment explains why, not what. A reader who knows R can see that filter() keeps rows; what they cannot see is the decision behind it. Comments that restate the code (add one to the counter, load the data) are noise that has to be read and discarded."],
+  ["note","Comments are the only part of a script nothing checks. Change the code, forget the comment above it, and R will not say a word: it never read the comment in the first place. A stale comment is worse than no comment, because a reader will believe it and spend an hour reconciling it with code that stopped matching it months ago."]
 ]},
 { t: "Two shapes, one answer",
   body: [
@@ -112,23 +112,23 @@ sections: [
   ["p","The second version applies the whole chapter: a name that says what the object holds, spaces around the operators, one verb per line, the two summary columns split onto lines of their own, and a heading above it."],
   ["code","# Busy shop-days ----------------------------------------------------------\n\nbusy_days <- sales |>\n  filter(cups > 6) |>\n  group_by(shop) |>\n  summarize(\n    total_cups = sum(cups),\n    days = n()\n  )\n\nbusy_days"],
   ["code","# A tibble: 3 × 3\n  shop  total_cups  days\n  <chr>      <dbl> <int>\n1 east           7     1\n2 north         12     1\n3 south         23     2"],
-  ["p","The two transcripts match exactly. Nothing in this chapter has bought a single correct answer that was not already there, which is precisely why style has to be a habit rather than a reward — the payoff never shows up in the output, only in how long the next reading takes."],
+  ["p","The two transcripts match exactly. Nothing in this chapter has bought a single correct answer that was not already there, which is precisely why style has to be a habit rather than a reward: the payoff never shows up in the output, only in how long the next reading takes."],
   ["p","Two packages will do some of this for you. styler rewrites code to match the style guide, and lintr reads code and reports where it departs from the guide without changing anything. Both are installed the ordinary way, with install.packages()."],
   ["code","styler::style_text(\"x<-c(1,2,3)\")\nlintr::lint(text = \"x<-c(1,2,3)\")"],
-  ["note","Neither package is loaded by this chapter — it declares dplyr only — so the two calls above are shown without output rather than with an invented one. Neither tool decides anything for you either: they enforce spacing and layout, and they have nothing to say about whether a variable called x2 should have been called busy_days."]
+  ["note","Neither package is loaded by this chapter (it declares dplyr only), so the two calls above are shown without output rather than with an invented one. Neither tool decides anything for you either: they enforce spacing and layout, and they have nothing to say about whether a variable called x2 should have been called busy_days."]
 ]},
 { t: "Summary",
   body: [
   ["p","Names go in snake_case and should be long enough to say what they hold; dots belong to S3 methods and T and F belong to nobody, because they can be assigned over. Operators between two values get spaces around them, ^ and : and $ do not, and commas take a space after and never before. Pipelines put a space before |>, end the line with it, and indent each verb two spaces; ggplot2 layers do the same with +. Sectioning comments give a long script headings, and the comments in between explain why rather than what."],
   ["p","The verified thread running through the chapter is that every one of these pairs printed the same thing. Style changes nothing R does. It changes how long it takes a person to see what R is doing, which is the only part of the cost you actually pay twice."],
-  ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is data tidying — what makes a table tidy, and how to reshape one that is not."]
+  ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is data tidying: what makes a table tidy, and how to reshape one that is not."]
 ]}
 ],
 questions: [
 { sec:0, q:"What does R gain when you follow the style guide?",
   a:"Nothing. The parser discards spacing and comments and does not care what a variable is called, which is why every paired example in this chapter printed identical output. The gain belongs entirely to whoever reads the code next, usually you." },
 { sec:1, q:"What is the naming convention, and what makes a name good beyond its casing?",
-  a:"snake_case: all lowercase, words joined by underscores. Beyond casing, a name should say what the object holds — daily_cups rather than x1 — and objects in the same family should share a leading word so they sort and autocomplete together." },
+  a:"snake_case: all lowercase, words joined by underscores. Beyond casing, a name should say what the object holds, daily_cups rather than x1, and objects in the same family should share a leading word so they sort and autocomplete together." },
 { sec:1, q:"Why avoid dots in variable names in new R code?",
   a:"R uses the dot to mark S3 methods, so print.data.frame is the printing method for data frames. A variable named cups.per.shop is legal and assigns fine, but it reads like a method for a class called shop." },
 { sec:1, q:"T is shorter than TRUE. What is wrong with using it?",
@@ -139,12 +139,12 @@ questions: [
   a:"count<-3 is an assignment: it replaces the 5 with a 3, and printing count afterwards gives 3. count < -3 is a comparison of 5 against negative three and evaluates to FALSE. The only difference on the keyboard is a space." },
 { sec:3, q:"Where does |> go when a pipeline spans several lines, and how is the next line indented?",
   a:"A space before |>, then |> as the last thing on the line, then the next verb on its own line indented two spaces. It has to end the line rather than start one." },
-{ sec:3, q:"c(1, 4, 9) |> sqrt() — what is this equivalent to without the pipe?",
+{ sec:3, q:"c(1, 4, 9) |> sqrt(): what is this equivalent to without the pipe?",
   a:"sqrt(c(1, 4, 9)). The pipe passes the value on its left as the first argument of the call on its right; both forms print [1] 1 2 3." },
 { sec:4, q:"What happens if you start a line with |>, and what happens if you start a line with +?",
-  a:"A leading |> is a parse error — R reports unexpected '|>' and nothing in the file runs. A leading + is not an error at all: R reads the line above as finished and the plus as unary, so 1 followed by an indented + 2 prints [1] 1 and then [1] 2 instead of [1] 3. The silent one is the dangerous one." },
+  a:"A leading |> is a parse error: R reports unexpected '|>' and nothing in the file runs. A leading + is not an error at all: R reads the line above as finished and the plus as unary, so 1 followed by an indented + 2 prints [1] 1 and then [1] 2 instead of [1] 3. The silent one is the dangerous one." },
 { sec:5, q:"What are sectioning comments for, and what makes an ordinary comment worth keeping?",
-  a:"A sectioning comment is a title padded with dashes to the margin; it gives a long script headings you can scroll to and editors can fold on. An ordinary comment earns its place by explaining why a decision was made — comments that restate what the code plainly does are noise, and nothing in R checks whether either kind has gone stale." }
+  a:"A sectioning comment is a title padded with dashes to the margin; it gives a long script headings you can scroll to and editors can fold on. An ordinary comment earns its place by explaining why a decision was made: comments that restate what the code plainly does are noise, and nothing in R checks whether either kind has gone stale." }
 ],
 exercises: [
 { c:"tibbles & pipes", t:"One pipeline, three lines", book:"r04", sec:3,
@@ -152,14 +152,14 @@ exercises: [
   b:"Given daily_cups <- c(12, 5, 9, 14, 3, 7), use the native pipe to send the vector to mean(), then send that result to round() so it shows one decimal place, and print it. Lay the pipeline out over three lines, with |> ending each line that has one.",
   o:"[1] 8.3",
   h:["x |> f() is another way of writing f(x), so two pipes chain three steps together.",
-     "round() still needs to be told how many decimal places to keep — the piped value fills its first argument, not its second.",
+     "round() still needs to be told how many decimal places to keep: the piped value fills its first argument, not its second.",
      "The first line is daily_cups |>, the second is mean() |>, and the third is the rounding call. Nothing needs assigning; the last expression prints itself."]},
 { c:"tibbles & pipes", t:"Untangle the one-liner", book:"r04", sec:3,
   fb:"Two verbs: filter() for the chai rows, then arrange() with desc() for most cups first. If R reported unexpected '|>', a pipe started a line instead of ending one.",
   b:"Start with suppressPackageStartupMessages(library(dplyr)), then build sales <- tibble(shop = c(\"north\", \"north\", \"south\", \"south\", \"south\", \"east\"), drink = c(\"chai\", \"matcha\", \"chai\", \"chai\", \"matcha\", \"chai\"), cups = c(12, 5, 9, 14, 3, 7)). Keep only the chai rows, order them from most cups to fewest, and print the result. Write the pipeline one verb per line.",
   o:"# A tibble: 4 × 3\n  shop  drink  cups\n  <chr> <chr> <dbl>\n1 south chai     14\n2 north chai     12\n3 south chai      9\n4 east  chai      7",
   h:["Two verbs are needed: one that keeps rows, and one that changes the order of the rows it kept.",
-     "filter() keeps the rows where a condition is TRUE. arrange() sorts, and by default it sorts ascending — desc() around a column reverses that.",
+     "filter() keeps the rows where a condition is TRUE. arrange() sorts, and by default it sorts ascending: desc() around a column reverses that.",
      "sales |> filter(...) |> arrange(...), broken across lines. The condition tests drink, and the sort is on cups."]},
 { c:"dplyr verbs", t:"Name what you counted", book:"r04", sec:6,
   fb:"group_by(drink) has to come before summarize(), and the summary column is named inside summarize(). Assigning the pipeline prints nothing, so the variable has to be printed on its own line.",

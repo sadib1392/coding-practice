@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 5: Data tidying.
+/* Practice Log book, R Chapter 5: Data tidying.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -8,7 +8,7 @@ window.BOOK_R.chapters.r05 = {
 n: 5,
 title: "Data tidying",
 src: "https://r4ds.hadley.nz/data-tidy.html",
-blurb: "One variable per column, one observation per row — and the two pivots that get a table into that shape.",
+blurb: "One variable per column, one observation per row, and the two pivots that get a table into that shape.",
 pkgs: ["tidyr","dplyr"],
 sections: [
 { t: "What tidy data means",
@@ -19,11 +19,11 @@ sections: [
   ["p","Here is a season of yields from three vegetable plots, written the way a person would write it on paper: one row per plot, one column per season."],
   ["code",'harvest <- tibble(\n  plot   = c("north", "south", "east"),\n  spring = c(12, 9, 15),\n  summer = c(31, 24, 28),\n  autumn = c(18, 21, 11)\n)\n\nharvest'],
   ["code","# A tibble: 3 × 4\n  plot  spring summer autumn\n  <chr>  <dbl>  <dbl>  <dbl>\n1 north     12     31     18\n2 south      9     24     21\n3 east      15     28     11"],
-  ["p","Tidy data obeys three rules: every column is a variable, every row is an observation, and every cell holds a single value. Hold the table above against them. The quantity being measured is kilos harvested, and there is no kilos column — those numbers are scattered across three columns named after seasons. Season is a variable too, and it is not a column at all; it has been promoted into the headings. One layout, two rules broken."],
+  ["p","Tidy data obeys three rules: every column is a variable, every row is an observation, and every cell holds a single value. Hold the table above against them. The quantity being measured is kilos harvested, and there is no kilos column: those numbers are scattered across three columns named after seasons. Season is a variable too, and it is not a column at all; it has been promoted into the headings. One layout, two rules broken."],
   ["p","Written tidily, the same nine numbers look like this:"],
   ["code",'harvest_tidy <- tibble(\n  plot   = c("north", "north", "north", "south", "south", "south", "east", "east", "east"),\n  season = rep(c("spring", "summer", "autumn"), 3),\n  kilos  = c(12, 31, 18, 9, 24, 21, 15, 28, 11)\n)\n\nharvest_tidy'],
   ["code","# A tibble: 9 × 3\n  plot  season kilos\n  <chr> <chr>  <dbl>\n1 north spring    12\n2 north summer    31\n3 north autumn    18\n4 south spring     9\n5 south summer    24\n6 south autumn    21\n7 east  spring    15\n8 east  summer    28\n9 east  autumn    11"],
-  ["p","Every column is now a variable — plot, season, kilos — and every row is one observation: one plot in one season. The table is taller and far more repetitive than the first one. That repetition is the whole point, because it is what lets one function call reach every value."],
+  ["p","Every column is now a variable (plot, season, kilos), and every row is one observation: one plot in one season. The table is taller and far more repetitive than the first one. That repetition is the whole point, because it is what lets one function call reach every value."],
   ["note","Tidy does not mean clean, and it does not mean neat. The wide table is easier for a person to read, and the tidy one is easier for a computer to work with. Tidy is a technical claim about which things are variables, not a judgement about how the table looks."]
 ]},
 { t: "Why tidy data pays off",
@@ -37,7 +37,7 @@ sections: [
   ["p","Now the wide table, where the same kind of question needs every column named by hand:"],
   ["code",'harvest |>\n  mutate(total = spring + summer + autumn)'],
   ["code","# A tibble: 3 × 5\n  plot  spring summer autumn total\n  <chr>  <dbl>  <dbl>  <dbl> <dbl>\n1 north     12     31     18    61\n2 south      9     24     21    54\n3 east      15     28     11    54"],
-  ["p","That line is correct for exactly the columns it lists, and only those. Record a winter column and it keeps totalling three seasons out of four, without complaint, because nothing about it is wrong — it is just answering an older question."],
+  ["p","That line is correct for exactly the columns it lists, and only those. Record a winter column and it keeps totalling three seasons out of four, without complaint, because nothing about it is wrong: it is just answering an older question."],
   ["note","Wide layouts are not a mistake. They are usually how data arrives, and often how people prefer to read it. The cost is that every calculation has to be rewritten whenever the columns change. Pivoting once at the start is cheaper than special-casing forever."]
 ]},
 { t: "Lengthening data with pivot_longer()",
@@ -96,7 +96,7 @@ sections: [
   ["code",'menu <- tibble(\n  shop            = c("hill", "dale"),\n  tea_2024        = c(3, 6),\n  iced_latte_2024 = c(5, 2)\n)\n\nmenu |>\n  pivot_longer(cols = -shop, names_to = c("drink", "year"), names_sep = "_", values_to = "cups")'],
   ["code","Warning: Expected 2 pieces. Additional pieces discarded in 1 rows [2].\n# A tibble: 4 × 4\n  shop  drink year   cups\n  <chr> <chr> <chr> <dbl>\n1 hill  tea   2024      3\n2 hill  iced  latte     5\n3 dale  tea   2024      6\n4 dale  iced  latte     2"],
   ["p","Read what came back. The tea rows are correct. The other two now report a drink called iced sold in a year called latte, and the 2024 has been thrown away. Nothing failed; a warning was printed and a table was returned, and the table looks entirely reasonable if you are not checking."],
-  ["p","When the headings are irregular, stop describing where to cut and describe what the pieces look like instead. names_pattern takes a regular expression with one capture group per name, so the split can be anchored to the part that is predictable — here, the four digits at the end:"],
+  ["p","When the headings are irregular, stop describing where to cut and describe what the pieces look like instead. names_pattern takes a regular expression with one capture group per name, so the split can be anchored to the part that is predictable; here, the four digits at the end:"],
   ["code",'menu |>\n  pivot_longer(\n    cols = -shop,\n    names_to = c("drink", "year"),\n    names_pattern = "(.*)_(\\\\d{4})",\n    values_to = "cups"\n  )'],
   ["code","# A tibble: 4 × 4\n  shop  drink      year   cups\n  <chr> <chr>      <chr> <dbl>\n1 hill  tea        2024      3\n2 hill  iced_latte 2024      5\n3 dale  tea        2024      6\n4 dale  iced_latte 2024      2"],
   ["note","names_sep is only trustworthy when the separator appears exactly once in every heading, and you rarely know that until you check. Treat a warning about discarded or missing pieces as a correctness problem rather than noise: it means some rows are now describing the wrong thing, and the table gives no sign of it afterwards."]
@@ -106,7 +106,7 @@ sections: [
   ["p","pivot_wider() is the other direction: it turns rows into columns. You need it when a single observation has been split across several rows, which usually shows up as one column holding the name of a measurement and another holding its number."],
   ["code",'readings <- tibble(\n  station  = c("alpha", "alpha", "beta", "beta", "gamma", "gamma"),\n  measure  = c("temp", "humidity", "temp", "humidity", "temp", "humidity"),\n  reading  = c(18.5, 62.4, 21.1, 58.2, 16.9, 71.3)\n)\n\nreadings'],
   ["code","# A tibble: 6 × 3\n  station measure  reading\n  <chr>   <chr>      <dbl>\n1 alpha   temp        18.5\n2 alpha   humidity    62.4\n3 beta    temp        21.1\n4 beta    humidity    58.2\n5 gamma   temp        16.9\n6 gamma   humidity    71.3"],
-  ["p","Every station appears twice, so a row here is not an observation of a station — it is half of one. The reading column is also doing double duty, holding temperatures and humidities in the same place, which means the column is not one variable. names_from says which column supplies the new headings and values_from says which supplies the cells."],
+  ["p","Every station appears twice, so a row here is not an observation of a station: it is half of one. The reading column is also doing double duty, holding temperatures and humidities in the same place, which means the column is not one variable. names_from says which column supplies the new headings and values_from says which supplies the cells."],
   ["code",'readings |>\n  pivot_wider(names_from = measure, values_from = reading)'],
   ["code","# A tibble: 3 × 3\n  station  temp humidity\n  <chr>   <dbl>    <dbl>\n1 alpha    18.5     62.4\n2 beta     21.1     58.2\n3 gamma    16.9     71.3"],
   ["p","The two functions undo one another. Widening and then lengthening gets the original rows back, in a different order:"],
@@ -132,12 +132,12 @@ sections: [
   ["p","The message is telling you something true about the data rather than about your code: the duplicates were always there, and the long layout was hiding them. Either they are an error to go and fix, or they are genuine repeated measurements, in which case you have to say how to combine them."],
   ["code",'dupes |>\n  pivot_wider(names_from = measure, values_from = reading, values_fn = mean)'],
   ["code","# A tibble: 2 × 2\n  station  temp\n  <chr>   <dbl>\n1 alpha    18.8\n2 beta     21.1"],
-  ["note","A list-column coming out of pivot_wider() is always a duplicate-key report, never a formatting quirk. Reach for values_fn only after checking that the duplicates are real repeats — if they are two conflicting records of one reading, averaging them buries the problem instead of fixing it."]
+  ["note","A list-column coming out of pivot_wider() is always a duplicate-key report, never a formatting quirk. Reach for values_fn only after checking that the duplicates are real repeats: if they are two conflicting records of one reading, averaging them buries the problem instead of fixing it."]
 ]},
 { t: "Summary",
   body: [
   ["p","Tidy data is a layout defined by three rules: one variable per column, one observation per row, one value per cell. It is the shape the tidyverse expects, which is why reaching it early makes everything downstream shorter. pivot_longer() folds columns into rows when a variable has been stored in the column names, driven by cols, names_to and values_to. pivot_wider() spreads rows into columns when an observation has been split across rows, driven by names_from and values_from. Watch the type of any column recovered from headings, and read the duplicate warning from pivot_wider() as a fact about the data rather than a nuisance to silence."],
-  ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is R Chapter 6, Workflow: scripts and projects — moving out of the console and into files that can be rerun from a clean start."]
+  ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is R Chapter 6, Workflow: scripts and projects, moving out of the console and into files that can be rerun from a clean start."]
 ]}
 ],
 questions: [

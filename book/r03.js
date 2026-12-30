@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 3: Data transformation.
+/* Practice Log book, R Chapter 3: Data transformation.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -14,7 +14,7 @@ sections: [
 { t: "dplyr and the harvest log",
   body: [
   ["p","A data frame is a table, and almost everything you do with a table is one of a handful of moves: keep some rows, sort them, add a column, drop a column, collapse a group down to one number. dplyr gives each move a verb. Learning the package is mostly learning which verb does which move."],
-  ["p","Every verb in this chapter has the same shape. The first argument is a data frame. The arguments after it name columns, written bare — no quotes, no dollar sign — because the verb looks the names up inside the frame you handed it. The return value is a new data frame. No verb edits the frame you passed in; you get a modified copy back, and the original is unchanged until you assign over it."],
+  ["p","Every verb in this chapter has the same shape. The first argument is a data frame. The arguments after it name columns, written bare (no quotes, no dollar sign) because the verb looks the names up inside the frame you handed it. The return value is a new data frame. No verb edits the frame you passed in; you get a modified copy back, and the original is unchanged until you assign over it."],
   ["p","The verbs sort into three families by what they touch. filter(), arrange(), and distinct() act on rows. mutate(), select(), rename(), and relocate() act on columns. group_by() and summarise() act on groups of rows. This chapter takes them in that order."],
   ["p","dplyr is not part of base R, so it has to be attached before any of its verbs exist. Attaching it prints a notice, and the notice is worth reading once."],
   ["code","library(dplyr)"],
@@ -23,7 +23,7 @@ sections: [
   ["p","Every example below uses one small table. A community garden keeps a harvest log: one row for each crop picked in one plot in one week, with the weight picked and the hours spent picking it. Ten rows is small enough to print whole and check by eye, which is the right size for learning a verb."],
   ["code","harvest <- tibble(\n  plot  = c(\"north\", \"north\", \"north\", \"south\", \"south\",\n            \"south\", \"east\", \"east\", \"east\", \"east\"),\n  crop  = c(\"kale\", \"kale\", \"beans\", \"kale\", \"beans\",\n            \"beans\", \"kale\", \"beans\", \"squash\", \"squash\"),\n  week  = c(1L, 2L, 2L, 1L, 1L, 2L, 1L, 2L, 1L, 2L),\n  kg    = c(4.2, 5.1, 2.8, 3.9, 6.0, NA, 7.4, 1.5, 9.2, 8.6),\n  hours = c(2.0, 2.5, 1.0, 3.0, 2.0, 2.0, 1.5, 1.0, 4.0, 3.5)\n)\n\nharvest"],
   ["code","# A tibble: 10 × 5\n   plot  crop    week    kg hours\n   <chr> <chr>  <int> <dbl> <dbl>\n 1 north kale       1   4.2   2  \n 2 north kale       2   5.1   2.5\n 3 north beans      2   2.8   1  \n 4 south kale       1   3.9   3  \n 5 south beans      1   6     2  \n 6 south beans      2  NA     2  \n 7 east  kale       1   7.4   1.5\n 8 east  beans      2   1.5   1  \n 9 east  squash     1   9.2   4  \n10 east  squash     2   8.6   3.5"],
-  ["p","The header line is a summary of the object: ten rows, five columns. The row of abbreviations under the column names gives each column's type — <chr> for text, <int> for whole numbers, <dbl> for numbers that can carry a decimal part. Row 6 has NA in the kg column: nobody wrote down what the south plot's beans weighed in week 2. NA is R's marker for a missing value, and it is not a zero. It will change the answer twice before this chapter is over."],
+  ["p","The header line is a summary of the object: ten rows, five columns. The row of abbreviations under the column names gives each column's type: <chr> for text, <int> for whole numbers, <dbl> for numbers that can carry a decimal part. Row 6 has NA in the kg column: nobody wrote down what the south plot's beans weighed in week 2. NA is R's marker for a missing value, and it is not a zero. It will change the answer twice before this chapter is over."],
   ["p","Here is the verb shape in action, and the proof that the original survives it. filter() hands back the two squash rows; harvest still has all ten."],
   ["code","filter(harvest, crop == \"squash\")\nnrow(harvest)"],
   ["code","# A tibble: 2 × 5\n  plot  crop    week    kg hours\n  <chr> <chr>  <int> <dbl> <dbl>\n1 east  squash     1   9.2   4  \n2 east  squash     2   8.6   3.5\n[1] 10"]
@@ -36,14 +36,14 @@ sections: [
   ["p","Give filter() more than one condition, separated by commas, and they combine with and: a row survives only if every condition holds. Read the comma as \"and also\"."],
   ["code","filter(harvest, plot == \"east\", week == 2)"],
   ["code","# A tibble: 2 × 5\n  plot  crop    week    kg hours\n  <chr> <chr>  <int> <dbl> <dbl>\n1 east  beans      2   1.5   1  \n2 east  squash     2   8.6   3.5"],
-  ["p","There is no comma form for or — write it with | yourself. When one column is being tested against a list of acceptable values, %in% says the same thing as a chain of | tests and is much harder to get wrong."],
+  ["p","There is no comma form for or: write it with | yourself. When one column is being tested against a list of acceptable values, %in% says the same thing as a chain of | tests and is much harder to get wrong."],
   ["code","filter(harvest, crop %in% c(\"beans\", \"squash\"))"],
   ["code","# A tibble: 6 × 5\n  plot  crop    week    kg hours\n  <chr> <chr>  <int> <dbl> <dbl>\n1 north beans      2   2.8   1  \n2 south beans      1   6     2  \n3 south beans      2  NA     2  \n4 east  beans      2   1.5   1  \n5 east  squash     1   9.2   4  \n6 east  squash     2   8.6   3.5"],
-  ["p","Now the first trap. Testing for equality takes a doubled ==. A single = inside a function call means \"this is the value for the argument named on the left\", so filter(harvest, plot = \"north\") is not a comparison at all — it is an attempt to pass an argument called plot. dplyr recognises the slip and stops."],
+  ["p","Now the first trap. Testing for equality takes a doubled ==. A single = inside a function call means \"this is the value for the argument named on the left\", so filter(harvest, plot = \"north\") is not a comparison at all: it is an attempt to pass an argument called plot. dplyr recognises the slip and stops."],
   ["code","filter(harvest, plot = \"north\")"],
   ["code","Error: We detected a named input."],
   ["note","= assigns or names, == compares. The reason this one keeps happening is that = works fine in tibble(), in mutate(), and in summarise(), where naming is exactly what you want. Inside filter() you are asking a question, so it has to be ==."],
-  ["p","The second trap produces no error at all, which is what makes it worse. NA means \"unknown\", and a comparison against an unknown value cannot answer yes or no — so it answers NA."],
+  ["p","The second trap produces no error at all, which is what makes it worse. NA means \"unknown\", and a comparison against an unknown value cannot answer yes or no, so it answers NA."],
   ["code","NA > 1\nNA == NA"],
   ["code","[1] NA\n[1] NA"],
   ["p","filter() keeps rows where the condition is TRUE. NA is not TRUE, so any row whose tested column is missing gets dropped, even by a test the row would obviously have passed. Every recorded weight in the log is above 1 kg, and the log has ten rows, but this filter returns nine."],
@@ -71,7 +71,7 @@ sections: [
   ["p","Naming columns also throws the other columns away, which is often not what you wanted. .keep_all = TRUE keeps the full first row of each distinct group instead."],
   ["code","distinct(harvest, crop, .keep_all = TRUE)"],
   ["code","# A tibble: 3 × 5\n  plot  crop    week    kg hours\n  <chr> <chr>  <int> <dbl> <dbl>\n1 north kale       1   4.2     2\n2 north beans      2   2.8     1\n3 east  squash     1   9.2     4"],
-  ["note","With .keep_all = TRUE the row you keep is whichever one happened to come first, which is a property of how the data was entered rather than a decision you made. If it matters which row survives — the heaviest pick, the latest week — arrange() first, then distinct()."]
+  ["note","With .keep_all = TRUE the row you keep is whichever one happened to come first, which is a property of how the data was entered rather than a decision you made. If it matters which row survives (the heaviest pick, the latest week), arrange() first, then distinct()."]
 ]},
 { t: "Columns: mutate() and select()",
   body: [
@@ -79,7 +79,7 @@ sections: [
   ["code","mutate(harvest, kg_per_hour = kg / hours)"],
   ["code","# A tibble: 10 × 6\n   plot  crop    week    kg hours kg_per_hour\n   <chr> <chr>  <int> <dbl> <dbl>       <dbl>\n 1 north kale       1   4.2   2          2.1 \n 2 north kale       2   5.1   2.5        2.04\n 3 north beans      2   2.8   1          2.8 \n 4 south kale       1   3.9   3          1.3 \n 5 south beans      1   6     2          3   \n 6 south beans      2  NA     2         NA   \n 7 east  kale       1   7.4   1.5        4.93\n 8 east  beans      2   1.5   1          1.5 \n 9 east  squash     1   9.2   4          2.3 \n10 east  squash     2   8.6   3.5        2.46"],
   ["p","Row 6 shows NA spreading. An unknown weight divided by two known hours is still unknown, so the missing value survives the arithmetic and appears in the new column too. Missing data does not get fixed by being computed with."],
-  ["p","On a wide table a new column at the far right is easy to miss. .before = 1 puts it first instead, and .keep = \"used\" returns only the columns the expression touched plus the one it produced — handy for checking a calculation without scrolling."],
+  ["p","On a wide table a new column at the far right is easy to miss. .before = 1 puts it first instead, and .keep = \"used\" returns only the columns the expression touched plus the one it produced, handy for checking a calculation without scrolling."],
   ["code","mutate(harvest, kg_per_hour = kg / hours, .before = 1)"],
   ["code","# A tibble: 10 × 6\n   kg_per_hour plot  crop    week    kg hours\n         <dbl> <chr> <chr>  <int> <dbl> <dbl>\n 1        2.1  north kale       1   4.2   2  \n 2        2.04 north kale       2   5.1   2.5\n 3        2.8  north beans      2   2.8   1  \n 4        1.3  south kale       1   3.9   3  \n 5        3    south beans      1   6     2  \n 6       NA    south beans      2  NA     2  \n 7        4.93 east  kale       1   7.4   1.5\n 8        1.5  east  beans      2   1.5   1  \n 9        2.3  east  squash     1   9.2   4  \n10        2.46 east  squash     2   8.6   3.5"],
   ["code","mutate(harvest, kg_per_hour = kg / hours, .keep = \"used\")"],
@@ -96,7 +96,7 @@ sections: [
   ["p","rename() changes a column's name and leaves everything else alone. The argument reads new_name = old_name, the same direction as mutate(): what you are creating goes on the left of the =."],
   ["code","rename(harvest, weight_kg = kg)"],
   ["code","# A tibble: 10 × 5\n   plot  crop    week weight_kg hours\n   <chr> <chr>  <int>     <dbl> <dbl>\n 1 north kale       1       4.2   2  \n 2 north kale       2       5.1   2.5\n 3 north beans      2       2.8   1  \n 4 south kale       1       3.9   3  \n 5 south beans      1       6     2  \n 6 south beans      2      NA     2  \n 7 east  kale       1       7.4   1.5\n 8 east  beans      2       1.5   1  \n 9 east  squash     1       9.2   4  \n10 east  squash     2       8.6   3.5"],
-  ["p","The reflex to fight is writing it the way you would say it out loud — \"rename kg to weight_kg\" — because that puts the names the wrong way round. There is no column called weight_kg to rename, so the call stops."],
+  ["p","The reflex to fight is writing it the way you would say it out loud, \"rename kg to weight_kg\", because that puts the names the wrong way round. There is no column called weight_kg to rename, so the call stops."],
   ["code","rename(harvest, kg = weight_kg)"],
   ["code","Error: "],
   ["note","That is the whole message: a bare Error line with no detail behind it. dplyr does have more to say about a missing column, but the extra lines do not survive the trip through this app's R runtime, so a naming mistake shows up as an error with nothing in it. Treat an empty Error from select(), rename(), or relocate() as \"you named a column that is not there\", and check the direction of the = first."],
@@ -105,18 +105,18 @@ sections: [
   ["code","# A tibble: 10 × 5\n      kg plot  crop    week hours\n   <dbl> <chr> <chr>  <int> <dbl>\n 1   4.2 north kale       1   2  \n 2   5.1 north kale       2   2.5\n 3   2.8 north beans      2   1  \n 4   3.9 south kale       1   3  \n 5   6   south beans      1   2  \n 6  NA   south beans      2   2  \n 7   7.4 east  kale       1   1.5\n 8   1.5 east  beans      2   1  \n 9   9.2 east  squash     1   4  \n10   8.6 east  squash     2   3.5"],
   ["code","relocate(harvest, plot, .after = last_col())"],
   ["code","# A tibble: 10 × 5\n   crop    week    kg hours plot \n   <chr>  <int> <dbl> <dbl> <chr>\n 1 kale       1   4.2   2   north\n 2 kale       2   5.1   2.5 north\n 3 beans      2   2.8   1   north\n 4 kale       1   3.9   3   south\n 5 beans      1   6     2   south\n 6 beans      2  NA     2   south\n 7 kale       1   7.4   1.5 east \n 8 beans      2   1.5   1   east \n 9 squash     1   9.2   4   east \n10 squash     2   8.6   3.5 east "],
-  ["p","Neither verb changes a single value. Between them, rename() and relocate() are the two ways to make a table readable without touching what it says — which matters right at the end of a pipeline, when the result is about to be looked at by a person."]
+  ["p","Neither verb changes a single value. Between them, rename() and relocate() are the two ways to make a table readable without touching what it says, which matters right at the end of a pipeline, when the result is about to be looked at by a person."]
 ]},
 { t: "The pipe",
   body: [
-  ["p","Real work is several verbs in a row: keep some rows, compute a column, sort by it, show three columns. Written as nested calls, that pipeline has to be read from the inside out — the first thing that happens is buried deepest, and the reader's eye has to travel to the middle of the line and back."],
+  ["p","Real work is several verbs in a row: keep some rows, compute a column, sort by it, show three columns. Written as nested calls, that pipeline has to be read from the inside out: the first thing that happens is buried deepest, and the reader's eye has to travel to the middle of the line and back."],
   ["code","select(arrange(filter(harvest, crop == \"kale\"), desc(kg)), plot, week, kg)"],
   ["code","# A tibble: 4 × 3\n  plot   week    kg\n  <chr> <int> <dbl>\n1 east      1   7.4\n2 north     2   5.1\n3 north     1   4.2\n4 south     1   3.9"],
   ["p","The pipe operator |> takes the value on its left and passes it as the first argument of the call on its right. Because every dplyr verb takes its data frame first, a chain of pipes puts the steps in the order they actually happen, one per line, top to bottom."],
   ["code","harvest |>\n  filter(crop == \"kale\") |>\n  mutate(kg_per_hour = kg / hours) |>\n  arrange(desc(kg_per_hour)) |>\n  select(plot, week, kg_per_hour)"],
   ["code","# A tibble: 4 × 3\n  plot   week kg_per_hour\n  <chr> <int>       <dbl>\n1 east      1        4.93\n2 north     1        2.1 \n3 north     2        2.04\n4 south     1        1.3 "],
   ["p","Read that as a sentence: take harvest, then keep the kale, then work out kilos per hour, then sort by it, then show three columns. Each verb receives whatever the line above produced. Nothing is stored along the way, and harvest itself is still the ten-row table it always was."],
-  ["note","|> has to sit at the end of a line, not the start of the next one. R finishes a statement as soon as the line is complete on its own, so a line ending in harvest is a whole expression — and the next line, beginning with |>, is a syntax error. When a pipeline fails with an unexpected '|>' complaint, look at where the line breaks are, not at the verbs."],
+  ["note","|> has to sit at the end of a line, not the start of the next one. R finishes a statement as soon as the line is complete on its own, so a line ending in harvest is a whole expression, and the next line, beginning with |>, is a syntax error. When a pipeline fails with an unexpected '|>' complaint, look at where the line breaks are, not at the verbs."],
   ["p","You will also meet %>%, an older pipe from the magrittr package that dplyr re-exports. It does the same job in nearly every case. |> is built into R itself and needs no package, so it is the one to reach for now."]
 ]},
 { t: "Groups: group_by(), summarise(), and n()",
@@ -124,7 +124,7 @@ sections: [
   ["p","group_by() changes none of the values and drops none of the rows. It attaches a note to the frame saying which column marks the groups, and every later verb reads that note. You can see it in the print: a Groups line appears, with the number of distinct groups in brackets."],
   ["code","group_by(harvest, plot)"],
   ["code","# A tibble: 10 × 5\n# Groups:   plot [3]\n   plot  crop    week    kg hours\n   <chr> <chr>  <int> <dbl> <dbl>\n 1 north kale       1   4.2   2  \n 2 north kale       2   5.1   2.5\n 3 north beans      2   2.8   1  \n 4 south kale       1   3.9   3  \n 5 south beans      1   6     2  \n 6 south beans      2  NA     2  \n 7 east  kale       1   7.4   1.5\n 8 east  beans      2   1.5   1  \n 9 east  squash     1   9.2   4  \n10 east  squash     2   8.6   3.5"],
-  ["p","summarise() is what makes the grouping pay. It collapses each group down to a single row, with one column for each summary you ask for. Three plots in, three rows out — and the groups come back in sorted order, not the order they appeared."],
+  ["p","summarise() is what makes the grouping pay. It collapses each group down to a single row, with one column for each summary you ask for. Three plots in, three rows out, and the groups come back in sorted order, not the order they appeared."],
   ["code","harvest |>\n  group_by(plot) |>\n  summarise(total_kg = sum(kg))"],
   ["code","# A tibble: 3 × 2\n  plot  total_kg\n  <chr>    <dbl>\n1 east      26.7\n2 north     12.1\n3 south     NA  "],
   ["p","The south plot's total is NA. This is the missing weight surfacing a second time, and it is R being careful rather than R failing: the true total is genuinely unknown, because one of the numbers going into it is unknown. Base R's arithmetic behaves the same way on any vector."],
@@ -167,15 +167,15 @@ sections: [
   body: [
   ["p","dplyr's verbs all take a data frame first, name columns bare, and return a new frame rather than editing the old one. filter() keeps rows by a condition, arrange() sorts them, and distinct() removes duplicates. mutate() builds columns, select() picks them, rename() renames them, and relocate() reorders them. The pipe |> feeds each verb's result into the next, turning nested calls into a list of steps in the order they happen."],
   ["p","group_by() marks a column as the grouping key and summarise() collapses each group to one row; n() counts the rows in a group and count() is the shorthand for doing only that. The slice_ helpers keep whole winning rows instead of computing new ones. Grouping persists after summarise() unless you drop it, so ungroup(), .groups = \"drop\", or per-operation .by are how you decide when it ends."],
-  ["p","Two mistakes are worth carrying out of this chapter. A single = inside filter() is a named argument, not a comparison, and dplyr stops with \"We detected a named input.\" And NA is not FALSE — filter() silently drops rows whose tested value is missing, and sum() and mean() return NA unless you pass na.rm = TRUE, which quietly narrows the question you are answering."],
-  ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. Chapter 4 is workflow: code style — how to lay out the pipelines you just learned to write so that you can still read them next month."]
+  ["p","Two mistakes are worth carrying out of this chapter. A single = inside filter() is a named argument, not a comparison, and dplyr stops with \"We detected a named input.\" And NA is not FALSE: filter() silently drops rows whose tested value is missing, and sum() and mean() return NA unless you pass na.rm = TRUE, which quietly narrows the question you are answering."],
+  ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. Chapter 4 is workflow: code style, how to lay out the pipelines you just learned to write so that you can still read them next month."]
 ]}
 ],
 questions: [
 { sec:0, q:"What do the three parts of the header line # A tibble: 10 × 5 tell you, and what does <chr> mean under a column name?",
   a:"The table has 10 rows and 5 columns. The abbreviation under each column name is its type: <chr> is text, <int> is whole numbers, <dbl> is numbers that can hold a decimal part." },
 { sec:0, q:"After running filter(harvest, crop == \"squash\"), how many rows does harvest have?",
-  a:"Ten — the same as before. No dplyr verb edits the frame you pass in. filter() returned a new two-row frame and harvest was untouched, which is why a pipeline has to end in an assignment if you want to keep the result." },
+  a:"Ten: the same as before. No dplyr verb edits the frame you pass in. filter() returned a new two-row frame and harvest was untouched, which is why a pipeline has to end in an assignment if you want to keep the result." },
 { sec:1, q:"Why does filter(harvest, plot = \"north\") fail, and what does R print?",
   a:"A single = inside a function call names an argument instead of comparing, so the call is trying to pass an argument called plot. dplyr catches it and prints: Error: We detected a named input. Equality needs ==." },
 { sec:1, q:"Every recorded weight in the log is above 1 kg. How many rows does filter(harvest, kg > 1) return, and why?",
@@ -187,11 +187,11 @@ questions: [
 { sec:3, q:"Where does mutate() put a new column by default, and what does .before = 1 change?",
   a:"On the right-hand end, after every existing column. .before = 1 puts the new column first instead, so on a wide table you can see it without scrolling. The column order is all that changes." },
 { sec:4, q:"Which way round does rename() read, and what does the backwards form print here?",
-  a:"new_name = old_name, the same direction as mutate — what you are creating is on the left. Written backwards as rename(harvest, kg = weight_kg) it fails, because no column called weight_kg exists. In this app the failure prints as a bare Error: with no detail, so an empty error from a column-naming verb means a name that is not there." },
+  a:"new_name = old_name, the same direction as mutate: what you are creating is on the left. Written backwards as rename(harvest, kg = weight_kg) it fails, because no column called weight_kg exists. In this app the failure prints as a bare Error: with no detail, so an empty error from a column-naming verb means a name that is not there." },
 { sec:3, q:"You want to move one column to the front. Why is select() the wrong verb for that?",
   a:"select() keeps only the columns you name, so it deletes every column you did not list. relocate() reorders and keeps everything." },
 { sec:6, q:"summarise(total_kg = sum(kg)) reports NA for the south plot. What causes it, what fixes it, and what does the fix cost?",
-  a:"One of south's weights is missing, and sum() of anything containing NA is NA. Passing na.rm = TRUE adds up the recorded values and returns 9.9. The cost is that the answer is now the total of what was written down, not the total harvested — so report n() beside it and keep the gap visible." }
+  a:"One of south's weights is missing, and sum() of anything containing NA is NA. Passing na.rm = TRUE adds up the recorded values and returns 9.9. The cost is that the answer is now the total of what was written down, not the total harvested, so report n() beside it and keep the gap visible." }
 ],
 exercises: [
 { c:"dplyr verbs", t:"Heavy beds first", book:"r03", sec:1,

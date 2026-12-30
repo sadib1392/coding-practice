@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 28: Quarto.
+/* Practice Log book, R Chapter 28: Quarto.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -8,17 +8,17 @@ window.BOOK_R.chapters.r28 = {
 n: 28,
 title: "Quarto",
 src: "https://r4ds.hadley.nz/quarto.html",
-blurb: "The .qmd source document — markdown prose, code chunks, chunk options, inline code — and how to read one back apart with R.",
+blurb: "The .qmd source document (markdown prose, code chunks, chunk options, inline code), and how to read one back apart with R.",
 pkgs: [],
 sections: [
 { t: "What Quarto is",
   body: [
   ["p","Everything so far has ended at the console. You typed something, R answered, and the answer lived in a scrollback buffer that nobody else will ever see. Quarto is the step after that: one source document that holds your prose and your code together, and one command that turns it into a finished html page, a pdf, or a Word file with the results already computed and dropped into place."],
   ["p","The source file has the extension .qmd, and it is plain text. Rendering it runs three programs in sequence. Quarto reads the file and hands the code chunks to knitr, which runs each one in a fresh R session and writes the results back into the document as plain markdown. Pandoc then converts that markdown into whatever output format you asked for. Nothing about the chain is magic, and every stage of it operates on text."],
-  ["note","Nothing on this page renders inside this app. Quarto is a separate command line program that you install on a desktop next to R, and rendering shells out to it; a browser tab has no terminal and no Quarto, so no .qmd here becomes an html file. Every block below that shows a .qmd document, a YAML header, or a quarto command is therefore printed with nothing under it — inventing a rendered result would be a lie. What does transfer is everything a .qmd is made of. It is a plain text file, and R is good at plain text, so the runnable parts of this chapter write a .qmd from R, read it back, split it into its three ingredients, count its chunks, pull out its options, and compute the exact numbers that inline code would drop into the prose. That is real practice for the format, and it all runs here."],
+  ["note","Nothing on this page renders inside this app. Quarto is a separate command line program that you install on a desktop next to R, and rendering shells out to it; a browser tab has no terminal and no Quarto, so no .qmd here becomes an html file. Every block below that shows a .qmd document, a YAML header, or a quarto command is therefore printed with nothing under it: inventing a rendered result would be a lie. What does transfer is everything a .qmd is made of. It is a plain text file, and R is good at plain text, so the runnable parts of this chapter write a .qmd from R, read it back, split it into its three ingredients, count its chunks, pull out its options, and compute the exact numbers that inline code would drop into the prose. That is real practice for the format, and it all runs here."],
   ["p","On a desktop, the whole workflow is three commands. render produces the output file once. The --to flag overrides the format named in the document. preview renders and then watches the file, rebuilding and refreshing a browser every time you save, which is how you actually work on a report."],
   ["code","$ quarto render report.qmd\n$ quarto render report.qmd --to pdf\n$ quarto preview report.qmd"],
-  ["p","RStudio and Positron put a Render button over the same commands, and both offer a visual editor that shows the document formatted while you type. The visual editor is a convenience over the source file, not a different file — it saves the same plain text either way, which is why everything in this chapter works on the text directly."]
+  ["p","RStudio and Positron put a Render button over the same commands, and both offer a visual editor that shows the document formatted while you type. The visual editor is a convenience over the source file, not a different file: it saves the same plain text either way, which is why everything in this chapter works on the text directly."]
 ]},
 { t: "What is inside a .qmd",
   body: [
@@ -37,7 +37,7 @@ sections: [
   ["p","Between the chunks, a .qmd is markdown: plain text with a handful of punctuation conventions that Pandoc turns into formatting. A line beginning with one to six hash marks and a space is a heading, and the number of hashes is the level. Text wrapped in single asterisks is italic and in double asterisks is bold. A line starting with a hyphen and a space is a bullet, a line starting with a number and a period is a numbered item, and square brackets followed by round brackets make a link. Backticks around a word mark it as code, and a leading angle bracket makes a block quote."],
   ["code","## Beds\n\nThe **north** bed is the oldest, and the *east* bed is new this year.\nSoil tests are in the [notes](notes.html).\n\n- north\n- south\n- east\n\n1. dig\n2. sow\n3. water\n\n> Yields are measured after drying.\n\nUse `mean()` for the average."],
   ["p","Two rules catch everyone. A blank line is what separates one block from the next, so a heading with text jammed against it on the following line is one paragraph rather than a heading and a paragraph. And two spaces at the end of a line force a line break inside a paragraph, which is invisible in your editor and therefore a common source of stray breaks."],
-  ["p","Headings are worth extracting from R, because a document's outline is its headings and nothing else. The pattern below asks for one or more hashes followed by a space, which is why the chunk option lines that also begin with a hash are left alone — a hash followed by a vertical bar is not a heading."],
+  ["p","Headings are worth extracting from R, because a document's outline is its headings and nothing else. The pattern below asks for one or more hashes followed by a space, which is why the chunk option lines that also begin with a hash are left alone: a hash followed by a vertical bar is not a heading."],
   ["code","heads <- grep(\"^#+ \", lines, value = TRUE)\n\nwriteLines(heads)\nnchar(sub(\"^(#+) .*$\", \"\\\\1\", heads))"],
   ["code","## Beds\n## Yields\n[1] 2 2"],
   ["p","Pulling out the prose itself takes one more idea. Fence lines alternate: the first opens a chunk, the second closes it, the third opens the next. So a running total of fence lines is odd inside a chunk and even outside one, and everything that is neither a fence nor inside a chunk is prose."],
@@ -52,7 +52,7 @@ sections: [
   ["p","Since the fences are just lines with a known prefix, finding every chunk in a document is a search. startsWith() takes a fixed string rather than a pattern, which suits the opening fence, and a closing fence is a line that equals three backticks exactly."],
   ["code","opens <- which(startsWith(lines, \"```{r\"))\ncloses <- which(lines == \"```\")\n\nopens\ncloses\nlength(opens)"],
   ["code","[1] 11 21\n[1] 15 26\n[1] 2"],
-  ["p","The first line inside a chunk is usually its label, written as a chunk option. A label is a name for the chunk: it appears in the progress messages during a render, it names the image file a plot writes, and it is what a cross-reference points at. Labels must be unique within a document, and must avoid spaces and underscores — hyphens are the convention."],
+  ["p","The first line inside a chunk is usually its label, written as a chunk option. A label is a name for the chunk: it appears in the progress messages during a render, it names the image file a plot writes, and it is what a cross-reference points at. Labels must be unique within a document, and must avoid spaces and underscores: hyphens are the convention."],
   ["code","label_lines <- grep(\"^#\\\\| label: \", lines, value = TRUE)\nlabels <- sub(\"^#\\\\| label: \", \"\", label_lines)\n\nsort(labels)"],
   ["code","[1] \"fig-yield\" \"setup\""],
   ["p","Before you render anything, check the fences balance. The function below counts openings and closings and compares them; the second call feeds it the document with its last two lines removed, which is what a half-finished paste looks like."],
@@ -114,7 +114,7 @@ sections: [
   ["p","The rule for when a cached result is thrown away is the important part: the cache is invalidated when the chunk's code changes, and only then. A tiny model of that is enough to see the consequence. Store a fingerprint of the code under the chunk's label, and reuse the stored result whenever the fingerprint still matches."],
   ["code","store <- list()\n\nfingerprint <- function(code) {\n  chars <- utf8ToInt(code)\n  sum(chars * seq_along(chars))\n}\n\nrun_chunk <- function(label, code) {\n  fp <- fingerprint(code)\n  if (label %in% names(store) && identical(store[[label]], fp)) {\n    \"cached\"\n  } else {\n    store[[label]] <<- fp\n    \"recomputed\"\n  }\n}\n\nrun_chunk(\"setup\", \"beds <- c(3.5, 4.2, 2.8, 5.1)\")\nrun_chunk(\"setup\", \"beds <- c(3.5, 4.2, 2.8, 5.1)\")\nrun_chunk(\"setup\", \"beds <- c(3.5, 4.2, 2.8, 6.0)\")"],
   ["code","[1] \"recomputed\"\n[1] \"cached\"\n[1] \"recomputed\""],
-  ["p","The multiplication by position is doing real work there. A plain sum of character codes is a tempting fingerprint and a broken one, because rearranging characters leaves the total alone — the two numbers below differ, and their unweighted sums do not. knitr uses a proper hash function rather than arithmetic for exactly this reason, and the first version of the model on this page did use a plain sum, which reported the third call as a cache hit."],
+  ["p","The multiplication by position is doing real work there. A plain sum of character codes is a tempting fingerprint and a broken one, because rearranging characters leaves the total alone: the two numbers below differ, and their unweighted sums do not. knitr uses a proper hash function rather than arithmetic for exactly this reason, and the first version of the model on this page did use a plain sum, which reported the third call as a cache hit."],
   ["code","sum(utf8ToInt(\"5.1\"))\nsum(utf8ToInt(\"6.0\"))"],
   ["code","[1] 148\n[1] 148"],
   ["p","Now read the consequence off the model. Change the data file the chunk reads and the code is byte for byte the same, so the fingerprint matches and the stale result is served again. knitr offers dependson to name chunks a cached chunk depends on, and cache-extra to add anything else that should invalidate it, such as a file's modification time. When a cached document behaves impossibly, delete the cache folder that sits beside it and render again."],
@@ -184,6 +184,6 @@ exercises: [
   o:"[1] 5.9 6.1 6.4 6.8\n[1] 4\n[1] 6.3\n[1] 6.8\n4 samples, mean pH 6.3, highest 6.8.",
   h:["Every value in the sentence is one short expression over the same vector, which is the whole point of inline code.",
      "sort(), length(), round() over mean(), and max() give you the four values. paste0() glues text and numbers together with no separator, so the literal words go in as their own arguments.",
-     "Print the four expressions on four lines first. Then build the sentence as paste0 of the count, the words, the rounded mean, more words, the maximum, and a final period — and hand the whole thing to writeLines()."]}
+     "Print the four expressions on four lines first. Then build the sentence as paste0 of the count, the words, the rounded mean, more words, the maximum, and a final period, and hand the whole thing to writeLines()."]}
 ]
 };

@@ -107,6 +107,7 @@ for (const id of ids.sort()) {
   for (const [ctx, text] of prose) {
     const m = text.match(/!(?!=)/);
     if (m) warn(`exclamation mark in ${ctx}: "...${text.slice(Math.max(0, m.index - 30), m.index + 10)}..."`);
+    if (text.includes('\u2014')) fail(`em dash in ${ctx}: "...${text.slice(Math.max(0, text.indexOf('\u2014') - 30), text.indexOf('\u2014') + 10)}..."`);
   }
   const verify = path.join(root, 'tests', lang === 'python' ? `ch${n}_verify.py` : `rch${n}_verify.mjs`);
   if (!fs.existsSync(verify)) fail(`missing ${path.basename(verify)}`);

@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 16: Factors.
+/* Practice Log book, R Chapter 16: Factors.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -39,7 +39,7 @@ sections: [
   ["p","A value that is not one of the levels becomes NA. There is no warning and no message. The typo mediun did not create a fourth category and did not stop anything; it left a hole. That is the strongest reason to pass levels explicitly, because it converts a misspelling into a missing value you can count rather than a category you never notice."],
   ["code","factor(sizes)\nlevels(factor(sizes))"],
   ["code","[1] small  large  medium large  small \nLevels: large medium small\n[1] \"large\"  \"medium\" \"small\" "],
-  ["p","Leave levels out and factor() uses the sorted unique values of the data, which is alphabetical order again — the very thing a factor was supposed to fix. It is a defensible default and almost never the one you want for a vocabulary that has a natural sequence."],
+  ["p","Leave levels out and factor() uses the sorted unique values of the data, which is alphabetical order again, the very thing a factor was supposed to fix. It is a defensible default and almost never the one you want for a vocabulary that has a natural sequence."],
   ["note","Nothing warns you about the typo. After building a factor from data you did not type yourself, count the missing values with sum(is.na(x)) and compare against what you expected, because a level list is only as good as the spelling in the source, and a category that quietly became NA is indistinguishable from data that was never collected."]
 ]},
 { t: "Counting, and converting back",
@@ -86,17 +86,17 @@ sections: [
   ["code","levels(fct_rev(commutes$mode))"],
   ["code","[1] \"walk\" \"tram\" \"car\"  \"bus\"  \"bike\""],
   ["p","fct_rev() reverses the whole list. It exists because horizontal bar charts draw the first level at the bottom, so the ordering that reads correctly in a table reads upside down in a plot."],
-  ["note","None of these functions modify the factor in place. Each returns a new one, so a call written on its own line changes nothing at all — the result has to be assigned, or piped into mutate(), for the reorder to survive. fct_reorder() additionally wants the factor and the numbers as two vectors from the same rows, so neither argument can be summarised first."]
+  ["note","None of these functions modify the factor in place. Each returns a new one, so a call written on its own line changes nothing at all: the result has to be assigned, or piped into mutate(), for the reorder to survive. fct_reorder() additionally wants the factor and the numbers as two vectors from the same rows, so neither argument can be summarised first."]
 ]},
 { t: "Modifying factor levels",
   body: [
   ["p","Reordering keeps the labels and changes their sequence. Recoding changes the labels themselves, which matters when the values in the data are codes, abbreviations, or wordings you would rather not put in front of a reader."],
   ["code","levels(fct_recode(commutes$mode, cycle = \"bike\", coach = \"bus\"))"],
   ["code","[1] \"cycle\" \"coach\" \"car\"   \"tram\"  \"walk\" "],
-  ["p","fct_recode() takes new = old pairs: the new name on the left of the equals sign, the existing level on the right. Levels you do not mention are left alone, and nothing moves — cycle sits where bike sat."],
+  ["p","fct_recode() takes new = old pairs: the new name on the left of the equals sign, the existing level on the right. Levels you do not mention are left alone, and nothing moves: cycle sits where bike sat."],
   ["code","grouped <- fct_collapse(commutes$mode, public = c(\"bus\", \"tram\"), private = c(\"bike\", \"car\"))\n\nlevels(grouped)\ntable(grouped)"],
   ["code","[1] \"private\" \"public\"  \"walk\"   \ngrouped\nprivate  public    walk \n      6       4       2 "],
-  ["p","fct_collapse() is recoding many levels onto one: each argument names a new level and lists the old ones it absorbs. Six private journeys, four public, and walk left alone because it was never mentioned. The new levels appear in the position of their earliest member rather than in the order the arguments were written, which is why private comes first despite public being named first — bike sat ahead of bus."],
+  ["p","fct_collapse() is recoding many levels onto one: each argument names a new level and lists the old ones it absorbs. Six private journeys, four public, and walk left alone because it was never mentioned. The new levels appear in the position of their earliest member rather than in the order the arguments were written, which is why private comes first despite public being named first: bike sat ahead of bus."],
   ["code","levels(fct_recode(commutes$mode, walk = \"hike\"))"],
   ["code","Warning: Unknown levels in `f`: hike\n[1] \"bike\" \"bus\"  \"car\"  \"tram\" \"walk\""],
   ["p","Naming a level that does not exist warns and changes nothing. The warning is easy to lose in the middle of a long pipeline, and the symptom is a recode that appears to have done nothing at all."],
@@ -109,7 +109,7 @@ sections: [
   ["code","levels(fct_drop(kept))"],
   ["code","[1] \"bike\" \"car\" "],
   ["p","droplevels() in base R and fct_drop() in forcats both discard levels with no rows behind them, and here they agree exactly. Use whichever fits the surrounding code."],
-  ["note","fct_recode() is written new = old, which is the reverse of what most people guess. Read backwards, it either warns about an unknown level or, when both names happen to be real levels, quietly merges the two in the direction you did not intend — and a merge looks like a successful rename until the counts are checked."]
+  ["note","fct_recode() is written new = old, which is the reverse of what most people guess. Read backwards, it either warns about an unknown level or, when both names happen to be real levels, quietly merges the two in the direction you did not intend, and a merge looks like a successful rename until the counts are checked."]
 ]},
 { t: "Lumping rare levels",
   body: [
@@ -158,11 +158,11 @@ questions: [
 { sec:1, q:"Why does sorting a factor give a different answer from sorting the character vector it was built from?",
   a:"Sorting a character vector compares spellings, so the result is alphabetical. Sorting a factor compares the integer codes underneath, which are positions in the level list, so the result follows the order you declared in levels." },
 { sec:2, q:"A column of years was stored as a factor with the labels \"2019\", \"2021\", \"2020\". What does as.numeric() return, and what should you have written?",
-  a:"It returns 1, 3, 2 — the integer codes, which are positions in the alphabetically sorted level list, not the years. The fix is as.numeric(as.character(years)), which reads the labels first. Nothing warns, because small integers are a perfectly valid result." },
+  a:"It returns 1, 3, 2: the integer codes, which are positions in the alphabetically sorted level list, not the years. The fix is as.numeric(as.character(years)), which reads the labels first. Nothing warns, because small integers are a perfectly valid result." },
 { sec:1, q:"What levels does factor() choose when you omit the levels argument?",
-  a:"The sorted unique values of the data, which is alphabetical order — the order a factor was supposed to replace. It is a reasonable default for a vocabulary with no natural sequence and the wrong one for anything ranked." },
+  a:"The sorted unique values of the data, which is alphabetical order, the order a factor was supposed to replace. It is a reasonable default for a vocabulary with no natural sequence and the wrong one for anything ranked." },
 { sec:4, q:"What is the difference between fct_infreq() and fct_reorder()?",
-  a:"fct_infreq() orders the levels by how often each occurs, most common first, using only the factor. fct_reorder() orders them by a summary of a second variable — the median by default — so it needs the factor and the numbers as two vectors from the same rows." },
+  a:"fct_infreq() orders the levels by how often each occurs, most common first, using only the factor. fct_reorder() orders them by a summary of a second variable, the median by default, so it needs the factor and the numbers as two vectors from the same rows." },
 { sec:5, q:"Which way round are the arguments to fct_recode(), and what goes wrong if you reverse them?",
   a:"New name on the left, existing level on the right: fct_recode(f, cycle = \"bike\"). Reversed, you either get a warning that the level is unknown and no change at all, or, if both names happen to be real levels, a quiet merge of the two in the direction you did not intend." },
 { sec:5, q:"You filter a data frame down to two of the five travel modes. What does table() on the factor column show, and how do you change it?",

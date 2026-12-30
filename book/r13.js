@@ -1,4 +1,4 @@
-/* Practice Log book — R Chapter 13: Numbers.
+/* Practice Log book, R Chapter 13: Numbers.
    Original lesson text following the chapter-by-chapter curriculum of
    "R for Data Science" (2nd ed.) by Hadley Wickham, Mine Cetinkaya-Rundel,
    and Garrett Grolemund. Read the original chapter free at the src link below.
@@ -8,7 +8,7 @@ window.BOOK_R.chapters.r13 = {
 n: 13,
 title: "Numbers",
 src: "https://r4ds.hadley.nz/numbers.html",
-blurb: "Turning text into numbers, counting rows, and the arithmetic R does its own way — recycling, remainders, rounding, bins, ranks, offsets, and summaries.",
+blurb: "Turning text into numbers, counting rows, and the arithmetic R does its own way: recycling, remainders, rounding, bins, ranks, offsets, and summaries.",
 pkgs: ["readr", "dplyr", "tibble"],
 sections: [
 { t: "Numbers that arrive as text",
@@ -26,17 +26,17 @@ sections: [
   ["p","Read the third value carefully. \"18%\" parsed to 18, not to 0.18. Throwing away the symbol is the whole of what parse_number() promises, and a percentage that has to become a proportion is a division you write yourself. Both parsers return an ordinary numeric vector, which is what every function in the rest of the chapter expects."],
   ["code","class(parse_double(c(\"3.5\", \"-2.25\")))\nclass(parse_number(\"1,204\"))"],
   ["code","[1] \"numeric\"\n[1] \"numeric\""],
-  ["p","The base R alternative is as.numeric(), and it is the wrong tool for messy text. Handed a string it cannot read, it does not stop — it returns NA and warns."],
+  ["p","The base R alternative is as.numeric(), and it is the wrong tool for messy text. Handed a string it cannot read, it does not stop: it returns NA and warns."],
   ["code","as.numeric(\"£3.50\")"],
   ["code","Warning in eval(ei, envir) : NAs introduced by coercion\n[1] NA"],
-  ["note","That NA is the failure mode to watch for. A whole column of prices run through as.numeric() becomes a whole column of NA, the warning scrolls past, and the first symptom is a mean of NA several steps later — by which point the cause is three functions back. The warning line in this app names R's internals before the colon rather than your code; the message you want is the part after it."]
+  ["note","That NA is the failure mode to watch for. A whole column of prices run through as.numeric() becomes a whole column of NA, the warning scrolls past, and the first symptom is a mean of NA several steps later, by which point the cause is three functions back. The warning line in this app names R's internals before the colon rather than your code; the message you want is the part after it."]
 ]},
 { t: "Counting",
   body: [
   ["p","Before any average is worth computing it is worth knowing how many rows went into it. Counting is the cheapest check on a table you have not seen before, and dplyr gives it a verb of its own. The table below records lane bookings at a swimming pool: which session, which lane, how many swimmers turned up, and how long the lane was held."],
   ["code","pool <- tibble(\n  session = c(\"dawn\", \"dawn\", \"midday\", \"midday\", \"midday\", \"evening\", \"evening\", \"evening\"),\n  lane    = c(1L, 2L, 1L, 2L, 3L, 1L, 2L, 3L),\n  swimmers = c(4L, 7L, 12L, 9L, 15L, 22L, 18L, 25L),\n  minutes = c(45, 60, 30, 55, 40, 75, 62, 80)\n)\n\npool"],
   ["code","# A tibble: 8 × 4\n  session  lane swimmers minutes\n  <chr>   <int>    <int>   <dbl>\n1 dawn        1        4      45\n2 dawn        2        7      60\n3 midday      1       12      30\n4 midday      2        9      55\n5 midday      3       15      40\n6 evening     1       22      75\n7 evening     2       18      62\n8 evening     3       25      80"],
-  ["p","count() takes a data frame and one or more columns, and returns one row per distinct combination with the number of rows in a column called n. The result is sorted by the grouping column, which is why evening comes before midday here — alphabetical order, not the order of the day."],
+  ["p","count() takes a data frame and one or more columns, and returns one row per distinct combination with the number of rows in a column called n. The result is sorted by the grouping column, which is why evening comes before midday here: alphabetical order, not the order of the day."],
   ["code","count(pool, session)"],
   ["code","# A tibble: 3 × 2\n  session     n\n  <chr>   <int>\n1 dawn        2\n2 evening     3\n3 midday      3"],
   ["p","sort = TRUE reorders the answer by n, largest first, which is what you want when the question is which category dominates. Ties keep the order they had."],
@@ -64,7 +64,7 @@ sections: [
   ["p","Recycling is not limited to length one. When the longer length is a whole multiple of the shorter, R repeats the short vector as many times as it takes and says nothing about it. A vector of two against a vector of six is three full repeats."],
   ["code","c(1, 2, 3, 4, 5, 6) * c(10, 100)"],
   ["code","[1]  10 200  30 400  50 600"],
-  ["p","When the longer length is not a whole multiple, R still does the work — it recycles as far as it can and stops in the middle of a repeat — but it warns, because that is almost never what anyone meant."],
+  ["p","When the longer length is not a whole multiple, R still does the work (it recycles as far as it can and stops in the middle of a repeat), but it warns, because that is almost never what anyone meant."],
   ["code","c(1, 2, 3, 4, 5) * c(10, 100)"],
   ["code","Warning in c(1, 2, 3, 4, 5) * c(10, 100) :\n  longer object length is not a multiple of shorter object length\n[1]  10 200  30 400  50"],
   ["note","The warning is the only protection you get, and it appears in exactly one case: a mismatch that is not a multiple. Two vectors of length 6 and length 2 recycle silently, so a filtered column that has quietly dropped to a third of its original length can multiply against another column with no complaint at all and produce a plausible, wrong answer. Compare lengths yourself before you multiply columns that came from different places."],
@@ -124,13 +124,13 @@ sections: [
   ["p","Machine-generated labels like (100,150] are precise and unreadable in a report. The labels argument replaces them, and there must be exactly as many labels as intervals. The result is a factor, so table() counts it directly."],
   ["code","zone <- cut(depth_cm,\n            breaks = c(0, 100, 150, 250),\n            labels = c(\"shallow\", \"middle\", \"deep\"))\n\nzone\nclass(zone)\ntable(zone)"],
   ["code","[1] shallow middle  shallow deep    middle  shallow deep   \nLevels: shallow middle deep\n[1] \"factor\"\nzone\nshallow  middle    deep \n      3       2       2 "],
-  ["p","By default the intervals are open on the left and closed on the right, so a value sitting exactly on a break goes into the lower interval. right = FALSE flips every interval the other way, and the printed levels change with it — the brackets in the output always tell you which convention is in force."],
+  ["p","By default the intervals are open on the left and closed on the right, so a value sitting exactly on a break goes into the lower interval. right = FALSE flips every interval the other way, and the printed levels change with it: the brackets in the output always tell you which convention is in force."],
   ["code","cut(c(100, 150), breaks = c(0, 100, 150, 250))\ncut(c(100, 150), breaks = c(0, 100, 150, 250), right = FALSE)"],
   ["code","[1] (0,100]   (100,150]\nLevels: (0,100] (100,150] (150,250]\n[1] [100,150) [150,250)\nLevels: [0,100) [100,150) [150,250)"],
   ["p","The lowest break is the one to think about. With the default settings it is excluded from everything, so a value equal to the smallest break belongs to no interval and comes back as NA. include.lowest = TRUE pulls it into the first interval."],
   ["code","cut(50, breaks = c(50, 100))\ncut(50, breaks = c(50, 100), include.lowest = TRUE)"],
   ["code","[1] <NA>\nLevels: (50,100]\n[1] [50,100]\nLevels: [50,100]"],
-  ["note","Values outside the range of the breaks also become NA, silently. Set your outer breaks from the data — or from -Inf and Inf when you want a catch-all — and count the NA values afterwards with sum(is.na(...)). A binned column that lost a tenth of its rows to out-of-range values looks completely normal until someone adds up the groups and finds they do not reach the row total."]
+  ["note","Values outside the range of the breaks also become NA, silently. Set your outer breaks from the data (or from -Inf and Inf when you want a catch-all), and count the NA values afterwards with sum(is.na(...)). A binned column that lost a tenth of its rows to out-of-range values looks completely normal until someone adds up the groups and finds they do not reach the row total."]
 ]},
 { t: "Cumulative aggregates, ranks, and offsets",
   body: [
@@ -142,7 +142,7 @@ sections: [
   ["p","Ranking asks a different question: where does each value stand against the others. dplyr has three ranking functions and they differ only in how they treat ties, which is exactly the case a small example has to include."],
   ["code","scores <- c(12, 9, 12, 15, 9)\n\nmin_rank(scores)\ndense_rank(scores)\nrow_number(scores)"],
   ["code","[1] 3 1 3 5 1\n[1] 2 1 2 3 1\n[1] 3 1 4 5 2"],
-  ["p","min_rank() gives tied values the same rank and then leaves a gap: the two nines both rank 1, so nothing ranks 2. dense_rank() gives them the same rank and leaves no gap, so its ranks run 1, 2, 3 with no numbers missing. row_number() refuses to tie anything — it breaks ties by position, so the first nine gets 1 and the second gets 2, and the result is always a permutation of 1 to n."],
+  ["p","min_rank() gives tied values the same rank and then leaves a gap: the two nines both rank 1, so nothing ranks 2. dense_rank() gives them the same rank and leaves no gap, so its ranks run 1, 2, 3 with no numbers missing. row_number() refuses to tie anything: it breaks ties by position, so the first nine gets 1 and the second gets 2, and the result is always a permutation of 1 to n."],
   ["p","All three rank smallest first. For largest first, wrap the column in desc()."],
   ["code","min_rank(desc(scores))"],
   ["code","[1] 2 4 2 1 4"],
@@ -180,14 +180,14 @@ sections: [
 { t: "Summary",
   body: [
   ["p","Text becomes numbers through readr: parse_double() for strings that are already clean, parse_number() for strings wearing currency symbols, separators, and percent signs. as.numeric() answers a failure with NA and a warning rather than an error, which is why a bad parse is usually found late. Counting comes before summarising: count() for a tally, count() with wt for a total, n() inside a dplyr verb for rows in a group, n_distinct() for unique values anywhere."],
-  ["p","Arithmetic is elementwise and recycles the shorter vector, silently when the lengths divide and with a warning when they do not. %/% and %% split a division into whole part and remainder, both rounding towards negative infinity so that negatives behave differently from most other languages. round() rounds halves to the nearest even number, a second argument sets decimal places and goes negative to round left of the point, and doubles compared with == will eventually betray you — use near()."],
+  ["p","Arithmetic is elementwise and recycles the shorter vector, silently when the lengths divide and with a warning when they do not. %/% and %% split a division into whole part and remainder, both rounding towards negative infinity so that negatives behave differently from most other languages. round() rounds halves to the nearest even number, a second argument sets decimal places and goes negative to round left of the point, and doubles compared with == will eventually betray you: use near()."],
   ["p","cut() turns a numeric column into a labelled factor, with intervals closed on the right until right = FALSE says otherwise and values outside the breaks silently becoming NA. cumsum() and cummax() carry a running answer along a vector. min_rank(), dense_rank(), and row_number() rank the same values three different ways, differing only over ties. lag() and lead() shift a vector by a position so that row-to-row change becomes a subtraction. mean(), median(), sd(), IQR(), and quantile() summarise, na.rm = TRUE is how missing values are excluded, and sum() or mean() over a comparison counts or proportions it."],
   ["p","Answer the practice questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is Strings: how to write one with quotes and escapes, how to build many of them from the columns of a table, and how to pull them apart again."]
 ]}
 ],
 questions: [
 { sec:0, q:"What is the difference between parse_double() and parse_number(), and what does parse_number() return for \"18%\"?",
-  a:"parse_double() only accepts strings that contain a number and nothing else. parse_number() finds the first number in a string and discards the surrounding characters, so \"1,204\" becomes 1204 and \"£3.50\" becomes 3.5. For \"18%\" it returns 18, not 0.18 — dropping the symbol is all it does, and converting a percentage to a proportion is your own division." },
+  a:"parse_double() only accepts strings that contain a number and nothing else. parse_number() finds the first number in a string and discards the surrounding characters, so \"1,204\" becomes 1204 and \"£3.50\" becomes 3.5. For \"18%\" it returns 18, not 0.18: dropping the symbol is all it does, and converting a percentage to a proportion is your own division." },
 { sec:0, q:"You run as.numeric() over a column of prices written as \"£3.50\". What happens, and why is it a problem?",
   a:"Every value it cannot read becomes NA and R prints a warning rather than stopping. The column looks like a numeric column, so nothing fails until a mean or a sum comes back as NA several steps later, with the cause well out of sight. parse_number() is the tool that handles the symbol." },
 { sec:1, q:"count(pool, session) and count(pool, session, wt = swimmers) both return a column called n. What does each one hold?",
@@ -197,13 +197,13 @@ questions: [
 { sec:3, q:"What do -7 %/% 2 and -7 %% 2 return, and how does that compare with C or JavaScript?",
   a:"-4 and 1. %/% rounds down towards negative infinity rather than towards zero, and the remainder is defined so that -4 times 2 plus 1 gives -7, which makes the remainder take the sign of the divisor. C and JavaScript truncate towards zero and give -3 and -1 instead, so modular arithmetic translated between the two languages breaks on negative values." },
 { sec:4, q:"round(0.5) returns 0 and round(1.5) returns 2. What rule is R following, and why?",
-  a:"Round half to even, also called banker's rounding: a value sitting exactly halfway goes to whichever neighbour is even. Over a whole column it removes the upward bias that always-round-up introduces. The whole run makes the pattern plain — round(c(0.5, 1.5, 2.5, 3.5, 4.5)) gives 0 2 2 4 4." },
+  a:"Round half to even, also called banker's rounding: a value sitting exactly halfway goes to whichever neighbour is even. Over a whole column it removes the upward bias that always-round-up introduces. The whole run makes the pattern plain: round(c(0.5, 1.5, 2.5, 3.5, 4.5)) gives 0 2 2 4 4." },
 { sec:4, q:"Why does 0.1 + 0.2 == 0.3 return FALSE, and what should you use instead?",
   a:"Doubles are stored in binary and 0.1, 0.2, and 0.3 have no exact binary representation, so the sum differs from 0.3 by about 5.55e-17. Use dplyr's near(), which compares with a tolerance. Whole numbers are stored exactly, so == is safe for counts." },
 { sec:5, q:"cut(50, breaks = c(50, 100)) returns NA. What happened, and what are the two arguments that change binning behaviour?",
   a:"By default the intervals are open on the left and closed on the right, so the lowest break is excluded from every interval and a value equal to it belongs to none. include.lowest = TRUE pulls it into the first interval. right = FALSE flips every interval to be closed on the left instead. Values outside the range of the breaks also become NA, silently." },
 { sec:6, q:"For scores of 12, 9, 12, 15, 9, what do min_rank(), dense_rank(), and row_number() return?",
-  a:"min_rank() gives 3 1 3 5 1 — ties share a rank and leave a gap after it. dense_rank() gives 2 1 2 3 1 — ties share a rank and leave no gap. row_number() gives 3 1 4 5 2 — ties are broken by position, so the result is always a permutation of 1 to n. All three rank smallest first; wrap the column in desc() to rank largest first." },
+  a:"min_rank() gives 3 1 3 5 1: ties share a rank and leave a gap after it. dense_rank() gives 2 1 2 3 1: ties share a rank and leave no gap. row_number() gives 3 1 4 5 2: ties are broken by position, so the result is always a permutation of 1 to n. All three rank smallest first; wrap the column in desc() to rank largest first." },
 { sec:6, q:"How do you compute the change from one row to the next, and what does mean() do when the vector contains NA?",
   a:"Subtract the lagged vector from the original: daily - lag(daily). lag() shifts values forward one position and leaves NA at the start, so the first difference is NA. mean() over a vector containing NA returns NA, because R will not guess the missing value; na.rm = TRUE drops them, and sum(is.na(x)) tells you how many were dropped." }
 ],
@@ -219,7 +219,7 @@ exercises: [
   fb:"The two rank lines differ only in how ties are handled. min_rank() leaves a gap after a tie and dense_rank() does not, and largest-first ranking needs desc() around the vector.",
   b:"Attach dplyr with suppressMessages(library(dplyr)). Build a numeric vector named points holding 6, 11, 6, 14, 9, in that order. Print three lines: the running total, the rank of each value with the largest counted as first and ties sharing a rank, and the rank of each value smallest first with no gaps left by ties.",
   o:"[1]  6 17 23 37 46\n[1] 4 2 4 1 3\n[1] 1 3 1 4 2",
-  h:["Three functions, three lines, and the vector is never sorted — every answer keeps the original positions.",
+  h:["Three functions, three lines, and the vector is never sorted: every answer keeps the original positions.",
      "The running total is a cumulative sum. Ranking largest first means wrapping the vector in desc(). The two ranking functions differ only in whether a tie leaves a gap behind it.",
      "Line one is cumsum(). Line two is one of the rank functions applied to desc(points), the one where tied values share a rank and the next rank is skipped. Line three is the rank function whose output never skips a number."]},
 { c:"grouping & summaries", t:"Parcels per depot", book:"r13", sec:1,
@@ -235,6 +235,6 @@ exercises: [
   o:"# A tibble: 3 × 3\n  glaze firings mean_hours\n  <chr>   <int>      <dbl>\n1 ash         3        9.8\n2 salt        2       13.2\n3 tin         2        6.9",
   h:["Two statistics per group means summarise() rather than count().",
      "Group by the glaze column first. Inside summarise(), n() counts the rows in the current group and mean() averages a column; the rounding is a function wrapped around the mean, not an argument to it.",
-     "The shape is group_by() then summarise(firings = ..., mean_hours = round(..., 1)) then arrange(). A tibble shortens what it displays, so the rounding has to happen in the code — leaving it out gives visibly different numbers here."]}
+     "The shape is group_by() then summarise(firings = ..., mean_hours = round(..., 1)) then arrange(). A tibble shortens what it displays, so the rounding has to happen in the code: leaving it out gives visibly different numbers here."]}
 ]
 };
