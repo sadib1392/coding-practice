@@ -1795,11 +1795,11 @@ const WEBR_BASE=WEBR_BASES[0];
 // other, and Safari fetches those past the service worker, so on an iPhone
 // it could never load with no signal.
 const MERMAID_URL="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js";
-const rInstalled=new Set();
+const rInstalled=new Set(), rLoaded=new Set();
 // After a package fault R's session is unusable. Drop it, so the next run
 // starts a fresh one instead of asking you to reload the app.
 function resetR(){
-  const old=webR; webR=null; rInstalled.clear();
+  const old=webR; webR=null; rInstalled.clear(); rLoaded.clear();
   try{ if(old&&old.close) old.close(); }catch(e){}
 }
 // Set by whoever is waiting on R, to say which packages are downloading.
@@ -1875,16 +1875,23 @@ const R_LIMIT_MS=30000;
 async function runR(code,pkgs){
   const w=await bootR();
   if(pkgs&&pkgs.length) await ensureRPkgs(pkgs);
+  // The first library() call for a package unpacks it into memory, which can
+  // take most of 30 seconds on a slow phone. That is not the learner's loop.
+  const loads=[...String(code).matchAll(/\b(?:library|require)\(\s*["']?([\w.]+)/g)].map(m=>m[1]).concat(pkgs||[]);
+  const limit=runR.limit||(loads.some(p=>!rLoaded.has(p))?3:1)*R_LIMIT_MS;
   let shelter=null, timer=null, stopped=false;
   try{
-    const late=new Promise((_,no)=>{ timer=setTimeout(()=>{ stopped=true; no(new Error("stopped")); },runR.limit||R_LIMIT_MS); });
-    return await Promise.race([runRNow(w,code,(s)=>{ shelter=s; }),late]);
+    const late=new Promise((_,no)=>{ timer=setTimeout(()=>{ stopped=true; no(new Error("stopped")); },limit); }), t0=Date.now();
+    const res=await Promise.race([runRNow(w,code,(s)=>{ shelter=s; }),late]);
+    clearTimeout(timer); loads.forEach(p=>rLoaded.add(p));
+    if(!res.ok&&!res.runtime&&!res.line&&Date.now()-t0<limit/3) res.detail=await rDetail(shelter,code);
+    return res;
   }catch(e){
     if(!stopped) return {ok:false,output:"",error:String((e&&e.message)||e)};
     // R cannot be interrupted from here, so this copy is dropped and the next
     // run starts a new one.
     shelter=null; if(webR===w) resetR();
-    return {ok:false,stopped:true,output:"",error:`Stopped after ${Math.round((runR.limit||R_LIMIT_MS)/1000)} seconds. Check that your loop can end: something in its condition has to change on every pass. R restarts on your next run.`};
+    return {ok:false,stopped:true,output:"",error:`Stopped after ${Math.round(limit/1000)} seconds. Check that your loop can end: something in its condition has to change on every pass. R restarts on your next run.`};
   }finally{ clearTimeout(timer); if(shelter){ try{shelter.purge();}catch(e){} } }
 }
 async function runRNow(w,code,keep){
@@ -1899,7 +1906,29 @@ async function runRNow(w,code,keep){
     // the learner's: flag it so nothing is graded. Seen 2026-10-19 with
     // RSQLite and duckdb, and the failure poisons later loads until reload.
     if(bad&&/could not load dynamic lib|unable to load shared object/.test(out)) return {ok:false,output:out,error:bad.data,runtime:true};
-    return bad?{ok:false,output:out,error:bad.data}:{ok:true,output:out};
+    if(!bad) return {ok:true,output:out};
+    const res={ok:false,output:out,error:bad.data}, at=/<text>:(\d+):/.exec(bad.data);
+    if(at) res.line=+at[1];
+    return res;
+}
+// WebR prints only the headline of a tidyverse error: select() on a column that
+// does not exist prints "Error: " and nothing else. The rest of the message
+// (which column, what caused it, what to try) is on the condition object, so
+// code that failed quickly is run once more, in its own environment and with
+// its output discarded, to read it. Shown beside the transcript, never graded.
+const R_DETAIL=`local({
+  if (!"rlang" %in% loadedNamespaces()) return(invisible())
+  e <- NULL
+  utils::capture.output(suppressWarnings(suppressMessages(
+    e <- tryCatch({ eval(parse(text = src), new.env(parent = globalenv())); NULL }, error = identity))))
+  if (inherits(e, "rlang_error")) cat(cli::ansi_strip(rlang::cnd_message(e)))
+})`;
+async function rDetail(shelter,code){
+  try{
+    const cap=await shelter.captureR(R_DETAIL,{env:{src:code},captureConditions:false});
+    const s=cap.output.filter(o=>o.type==="stdout").map(o=>o.data).join("\n").trim();
+    return s.includes("\n")?s:null;
+  }catch(e){ return null; }
 }
 
 /* ============ free-run scratch (no grading) ============ */
@@ -2204,10 +2233,11 @@ function runnerEl(lang,opts){
   const outWrap=el("div",{style:"display:none;margin-top:10px"});
   const outLab=el("span",{class:"lab"},"Output");
   const outPre=el("pre",{class:"runout",style:"margin-top:6px"});
-  outWrap.append(outLab,outPre);
+  const outWhy=el("p",{class:"note",style:"margin-top:8px"});
+  outWrap.append(outLab,outPre,outWhy);
   // The page can be redrawn while code runs. The result is kept with the box's
   // code and shown in whichever copy of the box is on screen.
-  const show=(label,text)=>{ outLab.textContent=label; outPre.textContent=text; outWrap.style.display="block"; diagram.style.display="none"; };
+  const show=(label,text,why)=>{ outLab.textContent=label; outPre.textContent=text; outWhy.textContent=why||""; outWhy.style.display=why?"":"none"; outWrap.style.display="block"; diagram.style.display="none"; };
   const draw=(svg)=>{ diagram.innerHTML=svg; diagram.style.display="block"; outWrap.style.display="none"; };
   const setBusy=(label)=>{ btn.disabled=!!label; btn.textContent=label||idle; };
   const live=mk?(runnerLive[mk]={show,draw,setBusy}):{show,draw,setBusy};
@@ -2216,7 +2246,7 @@ function runnerEl(lang,opts){
   btn.addEventListener("click",async()=>{
     const code=ta.value; if(!code.trim()||btn.disabled) return;
     const say=(label)=>{ if(mk) runnerMem[mk].busy=label; now().setBusy(label); };
-    const put=(label,text)=>{ if(mk) runnerMem[mk].out=[label,text]; now().show(label,text); };
+    const put=(label,text,why)=>{ if(mk) runnerMem[mk].out=[label,text,why]; now().show(label,text,why); };
     remember(); say(lang==="python"&&!pyReady()?"Booting Python (one-time download)…"
                   :lang==="r"&&!webR?"Booting R (one-time download)…"
                   :lang==="mermaid"&&!mermaidMod?"Loading Mermaid…":"Running…");
@@ -2245,8 +2275,12 @@ function runnerEl(lang,opts){
           finally{ onRInstall=null; }
         }else res={ok:false,output:"",error:"This language does not execute in the app."};
         if(res.runtime){ resetR(); res.error=(res.error||"")+"\n\nThat is a fault in the WebR runtime, not in your code. R restarts on your next run."; }
+        // R prints its error into the transcript, so it is already in the output.
+        const inOut=!res.ok&&res.error&&(res.output||"").includes(res.error), err=res.ok||inOut?"":res.error;
+        if(inOut&&res.detail) res.output=res.output.replace(res.error,()=>"Error: "+res.detail);
+        const why=res.ok||res.runtime||res.stopped?null:explainError(lang,res);
         put(res.ok?"Output":res.runtime?"Could not load a package":"Output · error",
-          (res.output||"")+(res.ok?"":((res.output?"\n":"")+(res.error||"")))||"(nothing printed)");
+          [res.output,err].filter(Boolean).join("\n")||"(nothing printed)",why&&why.join(": "));
       }
     }catch(e){ put("Could not run",String((e&&e.message)||e)); }
     say(null);
@@ -2334,7 +2368,7 @@ function gradeIt(lang,code,ex,t){
     else if(bad.length){ correctness=2; note=`It parses, but ${bad.length===1?"one thing the brief asks for is":bad.length+" things the brief asks for are"} missing.`; }
     else if(ex.checks.length){ correctness=4; note="It parses, and everything the brief asks for is there. Layout and wording are not checked, so 4 is the most a diagram can score."; }
   }else if(ex){
-    if(!ex.ok){ correctness=1; note=(ex.stopped?"":"It crashed: ")+ex.error; }
+    if(!ex.ok){ correctness=1; note=ex.stopped?ex.error:"It crashed: "+errorHeadline(lang,ex); }
     else if(t.o!=null){
       const hit=sameOutput(ex.output,t.o), spacing=!hit&&norm(ex.output)===norm(t.o);
       correctness=hit?5:spacing?3:2;
@@ -2506,7 +2540,9 @@ async function submitRun(){
     if(passedCode){ if(!S.solutions) S.solutions={}; S.solutions[k]=code; persist(); }
   }
   busy=null; render();
-  setTimeout(()=>{const n=$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
+  // A pass goes to the grade and the next step. Anything else goes to the run,
+  // which says what broke or where the output first differs.
+  setTimeout(()=>{const n=(exec&&!grade.mastered&&$("#runcard"))||$("#gradecard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});
     // Screen readers: move focus to the result so it is read out.
     if(n&&n.focus){ n.setAttribute("tabindex","-1"); try{ n.focus({preventScroll:true}); }catch(e){} }},60);
 }
@@ -2788,7 +2824,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v65";
+const APP_VERSION="shell-v66";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3450,7 +3486,7 @@ function renderTask(app){
 
 function renderMmdRun(app){
   const pass=exec.ok&&exec.checks.length&&exec.checks.every(c=>c[1]), cls=pass?"teal":"sig";
-  const c=el("div",{class:"card thick",style:`border-color:var(--${cls})`});
+  const c=el("div",{class:"card thick",id:"runcard",style:`border-color:var(--${cls})`});
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Mermaid's parser"),
     el("span",{class:cls,style:"font-size:13px;font-weight:500;letter-spacing:.06em"},!exec.ok?"ERROR":pass?"PASS":"MISMATCH")));
   if(!exec.ok) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Error"),el("pre",{class:"sig"},exec.error));
@@ -3464,19 +3500,19 @@ function renderRun(app){
   if(exec.checks){ renderMmdRun(app); return; }
   const pass=exec.ok&&task.o!=null&&sameOutput(exec.output,task.o);
   const cls=pass?"teal":"sig";
-  const c=el("div",{class:"card thick",style:`border-color:var(--${pass?"teal":"sig"})`});
+  const c=el("div",{class:"card thick",id:"runcard",style:`border-color:var(--${pass?"teal":"sig"})`});
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Execution"),
     el("span",{class:cls,style:"font-size:13px;font-weight:500;letter-spacing:.06em"},
       !exec.ok?"ERROR":task.o==null?"RAN":pass?"PASS":"MISMATCH")));
   if(!exec.ok){
     // Lead with where it broke: the line number and the line itself, then the
     // error, with a button that selects that line in the editor.
-    const at=errorLine(exec.error,exec.code)||(exec.line&&exec.code!=null?{n:exec.line,src:String(exec.code).split("\n")[exec.line-1].trim()||"(blank line)"}:null);
+    const at=errorLine(exec.error,exec.code)||lineAt(exec.line,exec.code);
     if(at){
       c.append(el("p",{class:"note diffnote"},`Line ${at.n} of your code raised it: `,el("code",{},at.src)));
       c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>selectLine(at.n)},`Show line ${at.n} in the editor`));
     }
-    const why=S.lang==="python"?explainError(exec.error):null;
+    const why=exec.stopped?null:explainError(S.lang,exec);
     if(why){
       c.append(el("p",{class:"note",style:"margin-top:10px"},el("b",{},why[0]+": "),why[1]));
       if(S.lang==="python"&&chapterById("ch05")) c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>{
@@ -3485,7 +3521,7 @@ function renderRun(app){
           setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }),80);
       }},"How to read a traceback"));
     }
-    c.append(el("span",{class:"lab",style:"margin-top:10px"},S.lang==="python"&&!exec.stopped?"Traceback":"Error"),el("pre",{class:"sig"},exec.error));
+    c.append(el("span",{class:"lab",style:"margin-top:10px"},S.lang==="python"&&!exec.stopped?"Traceback":"Error"),el("pre",{class:"sig"},exec.detail||exec.error));
   }
   if(exec.warnings) c.append(el("span",{class:"lab",style:"margin-top:10px"},"Python warned (not graded)"),el("pre",{class:"gold"},exec.warnings));
   c.append(el("span",{class:"lab",style:"margin-top:10px"},"Your output"),el("pre",{class:"runout"},exec.output||"(nothing printed)"));
@@ -3510,19 +3546,65 @@ const ERROR_NOTES={
   UnboundLocalError:"A function assigns to a name, which makes it local, then reads it before that assignment runs.",
   ModuleNotFoundError:"That module is not available here. Check the spelling; some desktop libraries cannot run in this app.",
 };
-function explainError(err){
-  const last=String(err||"").trim().split("\n").pop()||"";
-  const m=last.match(/^(\w+(?:Error|Exception))\b/);
-  return m&&ERROR_NOTES[m[1]]?[m[1],ERROR_NOTES[m[1]]]:null;
+// R has no error names, and JavaScript's few cover a lot, so these two match on
+// the message. The JavaScript patterns take Chrome's wording and Safari's.
+// Every pattern is run against the real engines by the verify scripts.
+const ERROR_NOTES_R=[
+  [/unexpected end of input|INCOMPLETE_STRING/,"Unfinished code","R reached the end of the code while something was still open. Look for a bracket or a quote that is never closed, or a last line that ends in an operator such as |> or +."],
+  [/<text>:\d+:\d+: unexpected/,"Syntax","R could not read the line as code. Look just before the spot it names: a comma, an operator or a bracket is usually missing or doubled there."],
+  [/could not find function/,"Unknown function","R knows no function by that name. Check the spelling and the capitals, or load the package it comes from with library()."],
+  [/there is no package called/,"Unknown package","That package is not installed here. Check the spelling and the capitals; a few packages cannot run in this app."],
+  [/object '.*' not found/,"Unknown name","R met a name it has never seen. Usually a typo, a variable used before the line that creates it, text missing its quotes, or a column that is not in the data."],
+  [/undefined columns selected|columns that don't exist/,"Unknown column","The data has no column by that name. names() lists the ones it has; capitals count."],
+  [/non-numeric argument/,"Not a number","Arithmetic got something that is not a number. Text in quotes stays text even when it looks like one."],
+  [/subscript out of bounds/,"No such position","The code asked for a position or a name that is not there. Positions start at 1, so the last one is length()."],
+  [/missing value where TRUE\/FALSE needed/,"NA in a condition","The condition came out as NA, and if() needs TRUE or FALSE. Comparing anything with NA gives NA; is.na() is the test for it."],
+  [/the condition has length > 1/,"Too many answers","if() takes one TRUE or FALSE and got several. Comparing a whole vector gives one answer per element."],
+  [/is missing, with no default/,"Missing argument","The call left out an argument the function cannot do without. Check the argument's name and that you passed a value."],
+  [/unused argument/,"Extra argument","The call passed something the function does not take. Check the argument's name, or count the arguments."],
+  [/\$ operator is invalid for atomic vectors/,"$ on a vector","$ works on data frames and lists. A plain vector takes square brackets."],
+  [/differing number of rows|compatible sizes|must be size/,"Lengths do not match","Columns in one table need the same number of rows, or a single value to repeat."],
+];
+const ERROR_NOTES_JS=[
+  [/before initialization/,null,"The code uses a const or let name above the line that declares it. Declarations have to come first."],
+  [/^ReferenceError/,null,"JavaScript met a name it has never seen. Usually a typo, a variable used outside the braces it was declared in, or text missing its quotes."],
+  [/Assignment to constant|readonly property/,null,"The code gives a const a new value. A name that changes needs let."],
+  [/not a function|must be a function/,null,"The code calls something that is not a function. Check the spelling of the method, and that the value before the dot is the type you expect."],
+  [/not iterable/,null,"The code loops over or spreads a value that is not a list. for...of and ... need an array or a string; a plain object needs Object.keys() or Object.entries()."],
+  [/of '?(undefined|null)\b|(undefined|null) is not an object|from null or undefined/,null,"The value before the dot is undefined or null, so it has no properties. Something earlier did not return what you expected: a position past the end, a misspelled property, a function with no return."],
+  [/JSON/,null,"The text is not valid JSON. JSON needs double quotes around every key and every piece of text, and no comma after the last item."],
+  [/already been declared|variable twice/,null,"The same name is declared twice. The second time, leave out const or let to give it a new value."],
+  [/^SyntaxError/,null,"JavaScript could not read the code. Look for a missing bracket, brace, quote or comma. An unexpected ) or } that you did not type means something was opened and never closed."],
+  [/call stack/,null,"A function keeps calling itself with nothing to stop it. It needs a case that returns without another call."],
+  [/^RangeError/,null,"A number is outside what the function accepts."],
+];
+// {lang, the run} -> [name, one sentence], or null when there is nothing to add.
+function explainError(lang,ex){
+  const err=String(ex.error||"").trim();
+  if(lang==="r"){ const n=ERROR_NOTES_R.find(([re])=>re.test(ex.detail||err)); return n?[n[1],n[2]]:null; }
+  const last=err.split("\n").pop()||"", m=last.match(/^(\w+(?:Error|Exception))\b/);
+  if(!m) return null;
+  if(lang==="javascript"){ const n=ERROR_NOTES_JS.find(([re])=>re.test(last)); return n?[m[1],n[2]]:null; }
+  return ERROR_NOTES[m[1]]?[m[1],ERROR_NOTES[m[1]]]:null;
+}
+// The one line of an error worth repeating: Python puts it last, after the
+// traceback; R's full message, when there is one, says more than its headline.
+function errorHeadline(lang,ex){
+  const err=String(ex.error||"").trim();
+  if(lang==="r") return ex.detail?ex.detail.split("\n").join(" "):err;
+  return err.split("\n").pop();
+}
+// {n, src} for a line number the runtime gave, or null when it has none.
+function lineAt(n,code){
+  const lines=String(code==null?"":code).split("\n");
+  return n>=1&&n<=lines.length&&code!=null?{n,src:lines[n-1].trim()||"(blank line)"}:null;
 }
 // Python tracebacks name the failing line as  File "<exec>", line N.
 // Returns {n, src} for the last such line that exists in the code, else null.
 function errorLine(err,code){
   const ms=[...String(err||"").matchAll(/File "<exec>", line (\d+)/g)];
   if(!ms.length||code==null) return null;
-  const n=+ms[ms.length-1][1], lines=String(code).split("\n");
-  if(n<1||n>lines.length) return null;
-  return {n,src:lines[n-1].trim()||"(blank line)"};
+  return lineAt(+ms[ms.length-1][1],code);
 }
 function selectLine(n){
   const ta=$("#code"); if(!ta) return;
@@ -3581,7 +3663,10 @@ function renderGrade(app){
   const c=el("div",{class:"card thick",id:"gradecard"});
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Graded"),
     el("span",{class:"meta"},exec?(exec.checks?"BY PARSER":"BY EXECUTION"):"STATIC ONLY")));
-  ["correctness","readability","idiomatic","efficiency"].forEach(k=>{
+  // Style is worth reading once the code runs: before that, "efficiency 5/5"
+  // is noise. Marks with nothing to say share one line.
+  const styles=exec&&!exec.ok?[]:["readability","idiomatic","efficiency"], quiet=styles.filter(k=>grade.scores[k]>=4);
+  ["correctness",...styles.filter(k=>!quiet.includes(k))].forEach(k=>{
     const v=grade.scores[k], cls=v>=4?"teal":v>=3?"gold":"sig";
     const pips=el("div",{class:"pips"});
     for(let n=1;n<=5;n++){const i=el("i");if(n<=v)i.style.background=`var(--${v>=4?"teal":v>=3?"gold":"sig"})`;pips.append(i);}
@@ -3591,6 +3676,8 @@ function renderGrade(app){
         el("span",{class:cls,style:"font-weight:500"},v+"/5")),
       pips, el("p",{class:"note"},grade.notes[k])));
   });
+  if(quiet.length) c.append(el("p",{class:"note",style:"margin-top:12px"},
+    quiet.map(k=>k[0].toUpperCase()+k.slice(1)+" "+grade.scores[k]+"/5").join(" · ")+". Nothing to flag."));
   c.append(el("p",{class:"verdict"},grade.verdict));
   // A worked solution, offered only after two real failed runs. Passing after
   // seeing it pays no XP and clears neither the concept nor the exercise.

@@ -274,7 +274,14 @@ with **`captureConditions:false`**, which is deliberate: an R error then lands
 in the transcript as the `Error: ...` line R itself prints (matching a real
 console) instead of throwing, and `runR` flags it by spotting that line.
 
-Runs stop after 30 seconds (`R_LIMIT_MS`) and R restarts on the next run.
+Runs stop after 30 seconds (`R_LIMIT_MS`), or 90 on the run that first loads a
+package, and R restarts on the next run.
+A failed run also carries `detail`, the full tidyverse message: WebR's
+transcript has only the headline (`select(zz)` prints `Error: ` and nothing
+more), so `rDetail()` runs quick failures once more with output discarded and
+reads the condition. It is shown, never graded; the transcript is unchanged.
+`explainError(lang, run)` adds one sentence per common mistake in Python, R and
+JavaScript; `tests/r_error_check.mjs` and `js_error_check` run each pattern.
 Offline: WebR asks for `translations/DESCRIPTION` with a HEAD request before it
 starts, which a cache cannot answer, so `sw.js` answers it (`runtimeHead`).
 Package lists go network first, package files cache first.

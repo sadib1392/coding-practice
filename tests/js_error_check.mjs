@@ -18,6 +18,18 @@ for (const [label, code, line] of cases) {
   const r = await p.evaluate((c) => runJS(c), code);
   check(!r.ok && r.line === line, `${label}: line ${line}` + (r.line === line ? '' : `, got ${r.line} (${r.error})`));
 }
+// Each common mistake gets its own sentence, in this engine's wording.
+const notes = [
+  ['b', 'never seen'], ['console.log(a); const a = 1', 'above the line'], ['const c = 1; c = 2', 'needs let'],
+  ['let x; x.toUpperCase()', 'undefined or null'], ['null.x', 'undefined or null'], ['const {a} = undefined', 'undefined or null'],
+  ['(5).foo()', 'not a function'], ['[1].map(2)', 'not a function'], ['for (const x of 5) {}', 'not a list'],
+  ['const s = "abc', 'could not read'], ['if (true) {', 'never closed'], ['let a = 1; let a = 2', 'declared twice'],
+  ['JSON.parse("{a")', 'valid JSON'], ['function f() { f() } f()', 'calling itself'], ['new Array(-1)', 'outside what'],
+];
+for (const [code, want] of notes) {
+  const r = await p.evaluate(async (c) => { const x = await runJS(c); return [x.error, (explainError('javascript', x) || [])[1]]; }, code);
+  check((r[1] || '').includes(want), `${code}  "${want}"` + ((r[1] || '').includes(want) ? '' : `, got: ${r}`));
+}
 const loop = await p.evaluate(() => runJS('console.log("before"); while (true) {}'));
 check(loop.stopped, 'an endless loop is stopped');
 const syn = await p.evaluate(() => runJS('const x = ;'));

@@ -43,6 +43,7 @@ if (!fast) {
     suites.push(...T.filter((f) => /^rch\d+_verify\.mjs$/.test(f)).sort((a, b) => num(a) - num(b))
       .map((f) => ({ name: f.replace('_verify.mjs', ''), cmd: 'node', args: ['tests/' + f] })));
     if (T.includes('rpractice_verify.mjs')) suites.push({ name: 'rpractice', cmd: 'node', args: ['tests/rpractice_verify.mjs'] });
+    if (T.includes('r_error_check.mjs')) suites.push({ name: 'r_error_check', cmd: 'node', args: ['tests/r_error_check.mjs'] });
   }
   // Checks in a real browser: need playwright-core and Chrome.
   if (!has('playwright-core')) suites.push({ name: 'browser checks', skip: 'playwright-core missing (npm install playwright-core)' });

@@ -30,6 +30,8 @@ function makeDom(seedJSON, before) {
 let fails = 0;
 const check = (c, m) => { if (!c) { console.log('  FAIL:', m); fails++; } else console.log('  ok:', m); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// Waits for a condition, up to 10 s, so a busy machine does not fail a check.
+const until = async (f) => { for (let i = 0; i < 400 && !f(); i++) await wait(25); };
 // Read live state (and flush it to storage) — a fresh session has not persisted
 // anything yet, so reading localStorage alone would come back null.
 const state = w => JSON.parse(w.eval('persist(); JSON.stringify(S)'));
@@ -303,7 +305,25 @@ setTimeout(async () => {
     // JS runner prints values the way a console does.
     const r = await w9.eval('runJS("console.log(undefined, NaN, [1,2])")');
     check(r.output === 'undefined NaN [1,2]', 'JS runner prints undefined and NaN (got ' + r.output + ')');
-    check(w9.eval('explainError("  File \\"<exec>\\", line 1\\nKeyError: \'x\'")[0]') === 'KeyError' && w9.eval('explainError("Boom")') === null, 'known errors get a sentence, unknown ones do not');
+    check(w9.eval('explainError("python",{error:"  File \\"<exec>\\", line 1\\nKeyError: \'x\'"})[0]') === 'KeyError' && w9.eval('explainError("python",{error:"Boom"})') === null, 'known errors get a sentence, unknown ones do not');
+  }
+
+  // --- a crash says what broke, once, and does not score style ---
+  {
+    const dE = makeDom(null); await wait(60);
+    const w = dE.window, d = w.document;
+    w.eval(`runR=async()=>({ok:false,output:'[1] 1\\nError: ',error:'Error: ',detail:"Can't select columns that don't exist.\\nColumn zz doesn't exist."});
+      S.lang='r'; view='practice'; task=Object.assign(clone(BANK.r.find(t=>(t.pkgs||[]).includes('dplyr'))),{_lang:'r'}); render(); $('#code').value='select(mtcars, zz)';`);
+    await w.eval('submit()'); await wait(120);
+    const run = d.querySelector('#runcard').textContent, g = d.querySelector('#gradecard').textContent;
+    check(/Unknown column/.test(run) && /Column zz doesn't exist/.test(run), 'an R error shows its full message and a plain sentence');
+    check(d.activeElement.id === 'runcard', 'after a crash the page moves to what broke, not to the grade');
+    check(!/readability|efficiency/i.test(g) && /Column zz/.test(g), 'code that crashed gets no style marks');
+    const play = d.querySelector('#playground'), box = play.querySelector('textarea');
+    box.value = 'select(mtcars, zz)'; [...play.querySelectorAll('button')].find(b => b.textContent === 'Run code').click(); await wait(60);
+    const out = play.querySelector('.runout').textContent;
+    check(out === "[1] 1\nError: Can't select columns that don't exist.\nColumn zz doesn't exist.", 'the playground prints an R error once: ' + JSON.stringify(out));
+    check(w.eval(`lineAt(9,'x')`) === null && w.eval(`lineAt(1,'x').src`) === 'x', 'a line number past the end of the code is ignored');
   }
 
   // --- style notes agree with the books ---
@@ -345,10 +365,10 @@ setTimeout(async () => {
     // Restore: a valid export replaces progress after confirming; junk does not.
     w.confirm = () => true;
     const good = JSON.stringify({ sessions: [{ date: '2001-01-01', lang: 'python', mins: 3, topic: 't', score: 5, verdict: 'v' }], streak: { count: 2, last: '2001-01-01' }, game: { xp: 777 } });
-    w.eval(`importData(new File([${JSON.stringify(good)}], "p.json"))`); await wait(150);
+    w.eval(`importData(new File([${JSON.stringify(good)}], "p.json"))`); await until(() => w.eval('S.game.xp') === 777);
     check(w.eval('S.game.xp') === 777 && w.eval('S.sessions.length') === 1 && w.eval('Array.isArray(S.queue)'), 'a valid export restores and backfills missing fields');
     check(JSON.parse(w.localStorage.getItem(KEY)).game.xp === 777, 'the restore is saved');
-    w.eval('importData(new File(["{not json"], "bad.json"))'); await wait(150);
+    w.eval('importData(new File(["{not json"], "bad.json"))'); await until(() => /not a Practice Log export/.test(d.querySelector('#app').textContent));
     check(w.eval('S.game.xp') === 777 && /not a Practice Log export/.test(d.querySelector('#app').textContent), 'a bad file changes nothing and says so');
     w.confirm = () => false;
     w.eval(`importData(new File([${JSON.stringify(good.replace('777', '5'))}], "p.json"))`); await wait(150);
@@ -483,7 +503,7 @@ setTimeout(async () => {
     let to = null; w.scrollTo = (x, y) => { to = y; };
     w.scrollY = 1234; w.eval('bookCh=null; render()');
     check(to === 0, 'a new screen starts at the top');
-    w.history.back(); await wait(60);
+    w.history.back(); await until(() => w.eval('bookCh') === 'ch03');
     check(w.eval('bookCh') === 'ch03' && w.eval('scrollMem[navId].y') === 1234, 'going back reopens the chapter and still knows its place');
     tab('R').click();
     check(w.eval('bookCh') === null && w.location.hash === '#book', 'switching language leaves the other book\'s chapter');
