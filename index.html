@@ -1475,6 +1475,14 @@ const el=(tag,attrs={},...kids)=>{const n=document.createElement(tag);
 // midnight, not at UTC midnight (7 or 8 PM in New York).
 const ymd=(t)=>{ const x=new Date(t); return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); };
 const today=()=>ymd(Date.now());
+const PASS_VERDICT="Correct output, verified by running it.";
+// "Today", "Yesterday", then "Mon, Dec 28" in the device's own style, with the
+// year once it is not this one.
+function dayName(d){
+  const gap=dayGap(d,today()); if(gap===0) return "Today"; if(gap===1) return "Yesterday";
+  const [y,m,n]=String(d).split("-").map(Number), at=new Date(y,m-1,n);
+  try{ return at.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",...(y===new Date().getFullYear()?{}:{year:"numeric"})}); }catch(e){ return d; }
+}
 const dayGap=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
 const norm=(s)=>String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()).join("\n").replace(/\s+/g," ").trim();
 // Grading compares line by line: leading spaces and line breaks count,
@@ -2329,7 +2337,7 @@ function gradeIt(lang,code,ex,t){
       efficiency:pick("efficiency")||"Not relevant at this size.",
     },
     verdict: ex&&ex.checks?(correctness>=4?"Structure matches the brief, checked with Mermaid's own parser.":correctness===1?"It does not parse. Fix the syntax first.":"It parses, but the diagram is not the one asked for. See the checklist above.")
-      : correctness===5?"Correct output, verified by running it."
+      : correctness===5?PASS_VERDICT
       : correctness===1?(ex&&ex.stopped?"It never finished. Find the loop that cannot end.":"It does not run. Fix the error before worrying about style.")
       : correctness===2?"Output did not match. Read the diff line by line."
       : "Graded on static checks only. No runtime is available for this language.",
@@ -2766,7 +2774,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v62";
+const APP_VERSION="shell-v63";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -4092,10 +4100,10 @@ function renderLedger(app,solid,shaky){
         el("button",{class:"ghost",onclick:go},m.sec!=null?`Reread "${m.ch.sections[m.sec].t}"`:"Open the chapter")),ans);
       return row;
     };
-    missed.slice(0,8).forEach(m=>rv.append(addRow(m)));
-    if(missed.length>8){
+    missed.slice(0,3).forEach(m=>rv.append(addRow(m)));
+    if(missed.length>3){
       const more=el("button",{class:"ghost",style:"margin-top:10px"},`Show all ${missed.length}`);
-      more.addEventListener("click",()=>{ const rows=missed.slice(8).map(addRow); more.replaceWith(...rows);
+      more.addEventListener("click",()=>{ const rows=missed.slice(3).map(addRow); more.replaceWith(...rows);
         // The button is gone, so focus moves to the first row it added.
         rows[0].setAttribute("tabindex","-1"); try{ rows[0].focus({preventScroll:true}); }catch(e){} });
       rv.append(more);
@@ -4185,12 +4193,14 @@ function renderLedger(app,solid,shaky){
   const ses=el("div",{class:"card"},el("span",{class:"lab"},"Sessions"));
   const mine=S.sessions.filter(s=>s.lang===S.lang);
   if(!mine.length) ses.append(el("p",{class:"note"},"Nothing logged in "+LANGS[S.lang].label+" yet."));
-  const sesRow=(s)=>el("div",{style:"padding:8px 0;border-bottom:1px solid var(--rule)"},
-    el("div",{class:"row",style:"font-size:13px"},
-      el("span",{},`${s.date} · ${s.topic}`),
+  // One line per session. The verdict is printed when it says more than the
+  // 5/5 beside it: what went wrong, a queued run, a solution looked at first.
+  const sesRow=(s)=>el("div",{class:"ses",style:"padding:8px 0;border-bottom:1px solid var(--rule)"},
+    el("div",{class:"row",style:"font-size:14px"},
+      el("span",{},`${dayName(s.date)} · ${s.topic}`),
       el("span",{class:s.score>=4?"teal":"sig"},`${s.score}/5 · ${s.mins}m`)),
-    el("p",{class:"note",style:"margin-top:4px"},s.verdict));
-  let upTo=40; ses.append(...mine.slice(0,upTo).map(sesRow));
+    s.verdict&&s.verdict!==PASS_VERDICT?el("p",{class:"note",style:"margin-top:4px"},s.verdict):null);
+  let upTo=12; ses.append(...mine.slice(0,upTo).map(sesRow));
   if(mine.length>upTo){
     const more=el("button",{class:"ghost",style:"margin-top:12px"},"Show older sessions");
     more.addEventListener("click",()=>{ const rows=mine.slice(upTo,upTo+40).map(sesRow); upTo+=40; more.before(...rows);

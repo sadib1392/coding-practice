@@ -411,7 +411,7 @@ setTimeout(async () => {
     check(rv.textContent.includes(q0) && !rv.textContent.includes(q0 + '…'), 'the whole question shows');
     check(/Your answer/.test(rv.textContent) && rv.textContent.includes('my first try'), 'your earlier answer sits with the book answer');
     const nRows = () => rv.querySelectorAll('.quest').length;
-    check(nRows() === 8, 'eight show at first');
+    check(nRows() === 3, 'three show at first');
     btnIn(rv, 'Show all 10').click();
     check(nRows() === 10 && !btnIn(rv, 'Show all'), '"Show all" adds the rest');
   }

@@ -664,8 +664,13 @@ setTimeout(async () => {
     check(/5 XP$/.test(d.querySelector('#yr .now').getAttribute('aria-label')), 'today is marked and named');
     const list = () => [...d.querySelectorAll('.card')].find(c => /^Sessions/.test(c.textContent)); const rows = () => list().querySelectorAll('.row').length;
     const older = () => [...list().querySelectorAll('button')].find(b => /older/.test(b.textContent));
-    check(rows() === 40 && older(), 'forty sessions first'); older().click();
+    check(rows() === 12 && older(), 'twelve sessions first'); older().click();
+    check(rows() === 52 && older(), 'forty more at a time'); older().click();
     check(rows() === 60 && !older(), 'the older ones on request, and the button goes when none are left');
+    w.eval('S.sessions.unshift({date:today(),lang:"python",topic:"dicts",score:2,mins:1,verdict:"Output did not match."},{date:ago(1),lang:"python",topic:"dicts",score:5,mins:2,verdict:PASS_VERDICT},{date:"2025-03-04",lang:"python",topic:"dicts",score:5,mins:2,verdict:"(queued) "+PASS_VERDICT}); render()');
+    const top3 = [...list().querySelectorAll('.ses')].slice(0, 3).map(x => x.textContent);
+    check(/^Today · dicts2\/5 · 1mOutput did not match/.test(top3[0]) && /^Yesterday · dicts5\/5 · 2m$/.test(top3[1]), 'a plain pass is one line, a miss says what happened: ' + top3.slice(0, 2).join(' / '));
+    check(/2025/.test(top3[2]) && /\(queued\)/.test(top3[2]), 'another year is named, and a queued pass keeps its note: ' + top3[2]);
     w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.HTMLAnchorElement.prototype.click = () => {};
     await w.eval('exportData()');
     check(w.eval('S.lastExport === today()') && !d.querySelector('#backup') && /Last exported today/.test(d.querySelector('#app').textContent), 'exporting clears the line and is remembered');
