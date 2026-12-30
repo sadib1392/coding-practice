@@ -14,7 +14,7 @@ sections: [
   body: [
   ["p","Every machine your code runs on keeps a clock, and Python reads it through the time module. To make clock readings comparable, programming settled on one shared reference moment: the Unix epoch, midnight on January 1, 1970, UTC. time.time() returns the number of seconds between that moment and right now, as a float called an epoch timestamp."],
   ["code",">>> import time\n>>> time.time()"],
-  ["p","No output is printed above, on purpose: the value is the moment you run it, so any number this page claimed would be wrong on your machine. What you will see is a float, past 1.78 billion by mid-2026, and a slightly bigger one every time you call it. time.ctime() reads the same clock and returns it as a short readable string instead: weekday, month, day, clock time, year."],
+  ["p","No output is printed above, on purpose: the value is the moment you run it, so any number this page claimed would be wrong on your machine. What you will see is a float, past 1.78 billion by mid-2026, and it keeps growing as time passes. time.ctime() reads the same clock and returns it as a short readable string instead: weekday, month, day, clock time, year."],
   ["p","A timestamp on its own is just a large number. Timestamps earn their keep in pairs: call time.time() before a piece of code and again after, subtract, and the difference is how many seconds the code took. That technique is called profiling, and it needs no equipment beyond the clock you already have."],
   ["code","import time\nstart = time.time()\ntotal = 0\nfor n in range(1, 1000001):\n    total = total + n * n\nfinish = time.time()\nprint('sum of the first million squares:', total)\nprint('seconds:', round(finish - start, 3))"],
   ["p","One run printed:"],
@@ -41,7 +41,7 @@ sections: [
   ["code",">>> import datetime\n>>> datetime.datetime.now()"],
   ["p","datetime.datetime.now() builds a datetime from the system clock, so its exact repr (datetime.datetime(year, month, day, hour, minute, second, microsecond)) depends on the moment you call it, and no output is claimed here. To pin down a moment you choose, pass the parts as numbers: year, month, day, then optionally hour, minute, second on a 24-hour clock."],
   ["code",">>> launch = datetime.datetime(2026, 7, 23, 9, 30, 0)\n>>> launch\ndatetime.datetime(2026, 7, 23, 9, 30)\n>>> launch.year, launch.month, launch.day\n(2026, 7, 23)\n>>> launch.hour, launch.minute, launch.second\n(9, 30, 0)"],
-  ["p","Each part comes back through an attribute. Look closely at the repr: the zero seconds you passed in are not displayed. The value still has second 0 (the attribute proves it), but the repr leaves off trailing parts that are zero. Datetimes also compare with the chapter 2 operators, and the rule is single: the later moment is the greater one."],
+  ["p","Each part comes back through an attribute. Look closely at the repr: the zero seconds you passed in are not displayed. The value still has second 0 (the attribute proves it), but the repr leaves off seconds and microseconds when they are zero. The hour and minute always show. Datetimes also compare with the chapter 2 operators, and the rule is single: the later moment is the greater one."],
   ["code",">>> handed_in = datetime.datetime(2026, 7, 22, 23, 40, 0)\n>>> due = datetime.datetime(2026, 7, 23, 9, 0, 0)\n>>> handed_in < due\nTrue\n>>> due > handed_in\nTrue\n>>> handed_in == due\nFalse"],
   ["p","The two worlds connect: datetime.datetime.fromtimestamp() takes an epoch timestamp and returns the datetime it lands on, in your machine's local time zone. The same timestamp names the same instant everywhere, but a machine set to Tokyo time and one set to Toronto time will show different wall-clock datetimes for it, which is why the line below claims no output."],
   ["code",">>> datetime.datetime.fromtimestamp(1784000000)"],
@@ -95,7 +95,7 @@ sections: [
   ["p","To close the chapter, one small program that uses both halves: a steep timer for tea. It counts down, one line per second, and then opens a note file with whatever application owns .txt: the countdown is time's half, the handover is subprocess's half."],
   ["code","import time, subprocess\nseconds_left = 10\nwhile seconds_left > 0:\n    print(seconds_left)\n    time.sleep(1)\n    seconds_left = seconds_left - 1\n# On Windows: 'start' plus shell=True. On Linux: 'xdg-open'.\nsubprocess.run(['open', 'tea_is_ready.txt'])"],
   ["p","It prints 10 down to 1, one number per second, then hands tea_is_ready.txt to the default application. Set seconds_left to 180 for a real black tea. No output is claimed for the block because it ends by launching an application, but the countdown half is pure print and sleep, and by now you can read exactly what it will say."],
-  ["note","The mistake is promoting the sleep loop to a job it cannot hold: leaving a while-loop Python script running for days as your scheduler. It dies with the first reboot, the first closed lid, the first crash: silently. The OS scheduler survives all three. Loop-and-sleep is for waits your running program owns, measured in seconds or minutes; the scheduler is for appointments."]
+  ["note","The mistake is promoting the sleep loop to a job it cannot hold: leaving a while-loop Python script running for days as your scheduler. It dies with the first reboot or crash, and stands still while the machine sleeps: silently. The OS scheduler comes back after a reboot on its own. It still needs the machine awake at the appointed time: cron skips a job it slept through. Loop-and-sleep is for waits your running program owns, measured in seconds or minutes; the scheduler is for appointments."]
 ]},
 { t: "Summary",
   body: [
@@ -105,8 +105,8 @@ sections: [
 ],
 questions: [
 { sec:0, q:"What moment is the Unix epoch, and what does time.time() return?",
-  a:"Midnight on January 1, 1970, UTC. time.time() returns the seconds since that moment as a float: the epoch timestamp. By mid-2026 the value is past 1.78 billion, and every call returns a slightly bigger number than the last." },
-{ sec:0, q:"time.time() never returns the same value twice, so how do you use it to measure how long a piece of code takes?",
+  a:"Midnight on January 1, 1970, UTC. time.time() returns the seconds since that moment as a float: the epoch timestamp. By mid-2026 the value is past 1.78 billion, and it grows by one every second." },
+{ sec:0, q:"The value time.time() returns keeps growing, so how do you use it to measure how long a piece of code takes?",
   a:"Call it once before the code and once after, and subtract. Each timestamp is meaningless alone; the difference between the two is the elapsed seconds. That subtract-two-timestamps pattern is profiling." },
 { sec:0, q:"What does round(87.276451, 2) evaluate to, and why does this chapter keep reaching for round()?",
   a:"87.28. Elapsed-time floats arrive with a dozen noisy digits, and round(value, 2) trims them to two decimal places for printing. round(value) with no second argument goes further and returns the nearest whole number, 87 here." },

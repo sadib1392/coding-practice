@@ -92,7 +92,7 @@ sections: [
   ["code","[1] \"StatIdentity\""],
   ["code","loose <- ggplot(bikes, aes(x = weight_kg)) + geom_histogram()\n\nnrow(ggplot_build(loose)$data[[1]])"],
   ["code","`stat_bin()` using `bins = 30`. Pick better value `binwidth`.\n[1] 30"],
-  ["note","Leave binwidth out and ggplot2 chops the range into thirty bins and tells you it guessed. Thirty bins across eight values is not a distribution, it is twenty-six empty bars and four short ones. The message is easy to scroll past because the plot still appears; treat it as a question you are expected to answer. The other trap is checking for a geom called GeomHistogram, which does not exist: the class you will get back is GeomBar."]
+  ["note","Leave binwidth out and ggplot2 chops the range into thirty bins and tells you it guessed. Thirty bins across eight values is not a distribution, it is twenty-two empty bins and eight bars of height one. The message is easy to scroll past because the plot still appears; treat it as a question you are expected to answer. The other trap is checking for a geom called GeomHistogram, which does not exist: the class you will get back is GeomBar."]
 ]},
 { t: "Two variables, and small multiples",
   body: [
@@ -126,7 +126,7 @@ sections: [
   ["p","The third is a misspelled column. Building a plot never looks at the data, so the object is assembled with its layer intact and the mistake surfaces only when something asks for the drawing: here, ggplot_build()."],
   ["code","typo <- ggplot(bikes, aes(x = wheelcm, y = weight_kg)) + geom_point()\n\nlength(typo$layers)\nggplot_build(typo)"],
   ["code","[1] 1\nError: Problem while computing aesthetics."],
-  ["note","Two of those three are silent until the plot is drawn, which is the habit to take from this section: a plot object that builds without error has not been checked. Nothing has read the data yet. Run ggplot_build() on it, or draw it, before you believe it."]
+  ["note","The third is silent until the plot is drawn, which is the habit to take from this section: a plot object that builds without error has not been checked. Nothing has read the data yet. Run ggplot_build() on it, or draw it, before you believe it."]
 ]},
 { t: "Summary",
   body: [

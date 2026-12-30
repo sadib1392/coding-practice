@@ -18,7 +18,7 @@ sections: [
   ["p","A script is not a new kind of R. The lines are the same lines you would have typed anyway; what changes is that they are saved, ordered, and rerunnable. Three lines are already a script:"],
   ["code","counts <- c(12, 31, 7, 22)\ntotal <- sum(counts)\ntotal"],
   ["code","[1] 72"],
-  ["p","R works through that file from the first line to the last, exactly as if you had typed each line into the console in that order. Nothing about the file is clever. The order is the whole point of it, and the console is the place where that order quietly stops being true."]
+  ["p","R works through that file from the first line to the last, in the order you would have typed the lines. Nothing about the file is clever. The order is the whole point of it, and the console is the place where that order quietly stops being true."]
 ]},
 { t: "Running a script top to bottom",
   body: [
@@ -86,11 +86,11 @@ sections: [
   ["p","Make the hidden dependency a parameter and the function stops caring about the environment entirely. It now takes everything it uses, which also means the caller can see what it uses:"],
   ["code","rm(list = ls())\nover_threshold <- function(values, threshold) values[values > threshold]\nover_threshold(c(2, 8, 5), 5)"],
   ["code","[1] 8"],
-  ["p","source() runs a file of R code as if you had typed it, which makes it the cheapest way to check that a file really does stand alone. The block below writes a two-line script into the working directory, empties the environment first so nothing can be inherited, sources the file, and then asks what the file left behind:"],
+  ["p","source() runs a file of R code from top to bottom, which makes it the cheapest way to check that a file really does stand alone. One difference from typing: a bare name or expression prints nothing when sourced, so the file has to call print(). The block below writes a two-line script into the working directory, empties the environment first so nothing can be inherited, sources the file, and then asks what the file left behind:"],
   ["code","rm(list = ls())\nwriteLines(c(\n  'greet <- function(name) paste0(\"Hello, \", name)',\n  'print(greet(\"Mira\"))'\n), \"greet.R\")\nsource(\"greet.R\")\nls()"],
   ["code","[1] \"Hello, Mira\"\n[1] \"greet\""],
   ["p","Read the two output lines as the two things worth knowing. The first came from the script running, so the file did everything it needed on its own. The second is the environment afterwards, holding exactly what the file created and nothing else, which is what a clean start looks like."],
-  ["note","A function that reads a variable from outside itself is not an error and never will be, so no tool will flag it. It only fails later, in a different session, with a message about a name that has nothing obvious to do with the function you were calling. Give the function a parameter the moment you notice it reaching."]
+  ["note","A function that reads a variable from outside itself is not an error, so R says nothing when you define it. It only fails later, in a different session, with a message about a name that has nothing obvious to do with the function you were calling. Give the function a parameter the moment you notice it reaching."]
 ]},
 { t: "Projects and the working directory",
   body: [
@@ -149,7 +149,7 @@ questions: [
 { sec:4, q:"Why should RStudio be set to never save or restore the workspace?",
   a:"Saving the environment to .RData and reloading it hides scripts that depend on leftover objects, because the leftovers reappear before you notice they were needed. With saving off and frequent restarts, a script either rebuilds everything it uses or fails immediately, which is the point." },
 { sec:5, q:"This function runs and returns the right answer: over_threshold <- function(values) values[values > threshold]. What is wrong with it?",
-  a:"It never defines threshold, so it is reading one from the environment outside it. That is not an error and nothing will flag it, but in a fresh session the call fails with Error: object 'threshold' not found. Make the hidden dependency a parameter: function(values, threshold)." },
+  a:"It never defines threshold, so it is reading one from the environment outside it. That is not an error and R says nothing when you define it, but in a fresh session the call fails with Error: object 'threshold' not found. Make the hidden dependency a parameter: function(values, threshold)." },
 { sec:7, q:"What is the difference between an absolute and a relative path, and why do projects favour relative ones?",
   a:"An absolute path starts at the root of the filesystem and names every folder down to the file, so it describes one computer only. A relative path is measured from the working directory. An RStudio project sets the working directory to the project folder at startup, so relative paths inside it resolve correctly on any machine the folder is copied to." }
 ],

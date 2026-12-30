@@ -115,7 +115,7 @@ sections: [
   ["code","clean |>\n  filter(complete.cases(temp_c, clarity_cm)) |>\n  count(warm = temp_c > 16, wide = clarity_cm > 60) |>\n  arrange(warm, wide)"],
   ["code","# A tibble: 2 × 3\n  warm  wide      n\n  <lgl> <lgl> <int>\n1 FALSE FALSE     9\n2 TRUE  TRUE     15"],
   ["p","Two rows where four were possible. Every sample above 16 degrees is also above 60 centimetres of clarity and every sample below 16 is below 60, with no exceptions in the twenty-four rows that have both readings. The two combinations that would contradict the pattern have no rows, and because count() drops empty groups, they are absent rather than shown as zero."],
-  ["note","A correlation that high on a table with an obvious grouping usually means the groups are doing the work. These samples split into three ponds that differ in both temperature and clarity, so a line through all thirty measures the difference between ponds and not a relationship within them. Before reporting a correlation, check whether it survives inside each group: the next section does that with residuals."]
+  ["note","A correlation that high on a table with an obvious grouping usually means the groups are doing the work. These samples split into three ponds that differ in both temperature and clarity, so a line through all thirty measures the difference between ponds and not a relationship within them. Before reporting a correlation, compute it again inside each group. Here it falls apart: about 0.2 in alder, -0.71 in birch and 0.13 in cedar."]
 ]},
 { t: "Patterns and models",
   body: [
@@ -125,10 +125,10 @@ sections: [
   ["p","About five centimetres of clarity per degree, and an r squared of 0.925, meaning the line accounts for most of the variation in clarity. Now the question raised at the end of the last section: is that a relationship, or is it three ponds sitting at three points on a line. Group the residuals and look at whether they cluster by pond."],
   ["code","resids <- clean |>\n  filter(complete.cases(temp_c, clarity_cm)) |>\n  mutate(resid = round(residuals(fit), 2))\n\nresids |>\n  group_by(pond) |>\n  summarise(n = n(), mean_resid = round(mean(resid), 2)) |>\n  arrange(pond)"],
   ["code","# A tibble: 3 × 3\n  pond      n mean_resid\n  <chr> <int>      <dbl>\n1 alder     9      -0.79\n2 birch     8       0.11\n3 cedar     7       0.89"],
-  ["p","The mean residual moves from -0.79 at alder to 0.89 at cedar. A model that had captured everything would leave residuals with no group pattern at all, averaging near zero everywhere; this one is slightly low for the cool pond and slightly high for the warm one. The effect is small next to the range of the residuals, so the line is a decent description rather than a wrong one, but it is not the whole story, and pond is the column carrying the rest."],
+  ["p","The mean residual moves from -0.79 at alder to 0.89 at cedar. A model that had captured everything would leave residuals with no group pattern at all, averaging near zero everywhere; this one is slightly low for the cool pond and slightly high for the warm one. Those means are small because the line runs through all three ponds, so they do not show that temperature matters inside a pond. Add pond to the model and the temperature slope drops from 4.98 to about -0.4: the ponds were doing the work."],
   ["code","round(range(residuals(fit)), 3)"],
   ["code","[1] -7.936  8.661"],
-  ["p","Residuals running from about -8 to 8.7, against group means under 1 in size. The group effect is real and it is small. Reporting both facts is more honest than reporting either one, and neither is visible from the correlation alone."],
+  ["p","Residuals running from about -8 to 8.7, against group means under 1 in size. Small group means do not rule out a large group effect, because a line can pass close to every group and still describe only the gaps between them. Fit the groups separately before you trust the slope."],
   ["note","residuals(fit) has one value per row the model actually used, which is not the number of rows in clean: lm() drops rows with an NA in either column. Attaching residuals to a table with mutate() only works when the rows line up, which is why the filter on complete.cases comes first. Skip that filter and mutate() stops with a length error, and the version of this mistake that does not stop is worse: on a table where the lengths happen to match, the residuals get attached to the wrong rows."]
 ]},
 { t: "Summary",
@@ -159,7 +159,7 @@ questions: [
 { sec:6, q:"Two categorical columns were counted and the counts then divided by the group total. What was wrong with the raw counts?",
   a:"The groups were different sizes: 12, 10, and 8 samples. Five clear days out of 12 is not the same proportion as 5 out of 10, so the raw counts cannot be compared across ponds. group_by() the first column and divide n by sum(n) to get shares that can." },
 { sec:7, q:"clarity_cm and temp_c correlate at 0.962. Why is that not yet evidence of a relationship, and how did the chapter check?",
-  a:"Because the data is three ponds that differ in both columns, so a line through all the rows can be measuring the difference between ponds rather than any relationship within them. The check was to fit the line and group the residuals: the mean residual ran from -0.79 at the coolest pond to 0.89 at the warmest, showing a small leftover group effect the line had not captured." }
+  a:"Because the data is three ponds that differ in both columns, so a line through all the rows can be measuring the difference between ponds rather than any relationship within them. The check was to fit the line and group the residuals: the mean residual ran from -0.79 at the coolest pond to 0.89 at the warmest, showing a leftover group pattern. That alone does not settle it: correlating within each pond gives about 0.2, -0.71 and 0.13, so the relationship does not hold inside the ponds." }
 ],
 exercises: [
 { c:"dplyr verbs", t:"Two readings that do not belong", book:"r10", sec:3,
@@ -168,7 +168,7 @@ exercises: [
   o:"# A tibble: 2 × 2\n  station reading\n  <chr>     <dbl>\n1 C3            0\n2 B3          512",
   h:["Two conditions joined by or, then a sort. Both are single dplyr verbs.",
      "filter() keeps the rows where the condition is TRUE, and the vertical bar is or. arrange() sorts ascending unless you wrap the column in desc().",
-     "Pipe the tibble into filter(reading > 10 | reading < 1), then into arrange(reading). Print the result rather than assigning it."]},
+     "Pipe the tibble into filter() with one comparison for each end joined by the vertical bar, then into arrange() on the same column. Print the result rather than assigning it."]},
 { c:"grouping & summaries", t:"Middle and spread per field", book:"r10", sec:5,
   fb:"Group by field first so summarise() works per group. n() counts rows, and the spread is IQR() in capitals; the column names come from the names you write inside summarise().",
   b:"Attach dplyr with suppressMessages, and attach tibble. Build a tibble named harvest with field holding \"east\" four times, \"north\" three times, and \"west\" five times, and tonnes holding 3.2, 4.1, 3.8, 3.5, 5.6, 5.1, 6.0, 2.4, 2.9, 2.2, 3.1, 2.6 in that order. For each field report three columns (n holding the row count, med holding the median of tonnes, and iqr holding the interquartile range of tonnes), sorted by field, and print it.",
@@ -182,7 +182,7 @@ exercises: [
   o:"# A tibble: 6 × 4\n  line  fare      n share\n  <chr> <chr> <int> <dbl>\n1 blue  adult     3 0.6  \n2 blue  child     2 0.4  \n3 green adult     2 0.667\n4 green child     1 0.333\n5 red   adult     1 0.5  \n6 red   child     1 0.5  ",
   h:["count() takes both columns at once and names its output column n. The share has to be computed within each line, not across the whole table.",
      "Group the counted tibble by line before computing the share, so that sum(n) means the total for that line rather than for everything. mutate() adds a column without collapsing rows.",
-     "The shape is count(line, fare), then group_by(line), then mutate(share = round(n / sum(n), 3)), then ungroup(), then arrange(line, fare)."]},
+     "Five verbs in order: count() both columns, group_by() the line, mutate() a share built from n and the group's sum of n inside round(), ungroup(), then arrange() by both columns."]},
 { c:"dplyr verbs", t:"Where the gaps are", book:"r10", sec:4,
   fb:"sum(is.na(humidity)) counts the gaps, and mean() returns NA when any value is missing unless na.rm = TRUE is passed. Group by site before summarising.",
   b:"Attach dplyr with suppressMessages, and attach tibble. Build a tibble named loggers with site holding \"dune\" four times then \"fen\" four times, and humidity holding 62, NA, 58, 65, 81, 79, NA, NA in that order. For each site report n holding the row count, gaps holding how many humidity values are missing, and mean_ok holding the mean of the humidity values that are present, rounded to 2 decimal places. Sort by site and print it.",

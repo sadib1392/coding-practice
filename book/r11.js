@@ -55,10 +55,10 @@ sections: [
   ["code","marked <- p + geom_text(data = slowest, aes(label = route), nudge_y = 3)\n\nclass(marked$layers[[1]]$data)[1]\nnrow(marked$layers[[2]]$data)\nclass(marked$layers[[2]]$position)[1]"],
   ["code","[1] \"waiver\"\n[1] 1\n[1] \"PositionNudge\""],
   ["p","Text that is not in any data frame, a sentence you want on the plot, goes through annotate(). You give it the geom to use, the position, and the text, and it draws exactly one of them."],
-  ["code","once <- p + annotate(\"text\", x = 20, y = 36, label = \"north routes charge more per minute\")\n\nlength(once$layers)\nclass(once$layers[[2]]$geom)[1]\nonce$layers[[2]]$aes_params$label\nnrow(ggplot_build(once)$data[[2]])"],
-  ["code","[1] 2\n[1] \"GeomText\"\n[1] \"north routes charge more per minute\"\n[1] 1"],
+  ["code","once <- p + annotate(\"text\", x = 20, y = 36, label = \"south routes charge more per minute\")\n\nlength(once$layers)\nclass(once$layers[[2]]$geom)[1]\nonce$layers[[2]]$aes_params$label\nnrow(ggplot_build(once)$data[[2]])"],
+  ["code","[1] 2\n[1] \"GeomText\"\n[1] \"south routes charge more per minute\"\n[1] 1"],
   ["p","Reaching for geom_text() instead looks like it does the same thing, and the plot object even looks similar. The built data is where the two part company."],
-  ["code","many <- p + geom_text(aes(label = \"north routes charge more per minute\"), x = 20, y = 36)\n\nnrow(ggplot_build(many)$data[[2]])"],
+  ["code","many <- p + geom_text(aes(label = \"south routes charge more per minute\"), x = 20, y = 36)\n\nnrow(ggplot_build(many)$data[[2]])"],
   ["code","[1] 8"],
   ["note","A constant put inside aes() is still a mapping, so it is recycled once per row: eight copies of the sentence drawn on top of each other at the same spot. On screen that reads as one label in a slightly too heavy, slightly furry typeface, which is a strange enough symptom that people blame the font. Use annotate() when the text is not in the data."]
 ]},

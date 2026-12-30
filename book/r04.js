@@ -91,7 +91,7 @@ sections: [
   ["code","1 +\n  2"],
   ["code","[1] 3"],
   ["p","Two results instead of one sum. No error, no warning: R did exactly what the characters said. In a plotting script the same break means the layers below it are no longer part of the plot above them."],
-  ["note","This is the mistake worth remembering from the whole chapter: the misplaced pipe stops your script, and the misplaced plus lets it run and hands you the wrong thing. A convention that saves you from a silent wrong answer is not decoration."]
+  ["note","This is the mistake worth remembering from the whole chapter: a misplaced pipe always stops your script, while a misplaced plus between numbers lets it run and hands you the wrong thing. In front of a ggplot2 layer it does stop, with an error about using + with a single argument. A convention that saves you from a silent wrong answer is not decoration."]
 ]},
 { t: "Sectioning comments",
   body: [

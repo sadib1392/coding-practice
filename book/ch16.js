@@ -23,7 +23,7 @@ sections: [
   ["p","sqlite3.connect() opens a database and returns a Connection object. Give it a filename like 'shop.db' and it opens that file, creating it first if there is nothing there. Give it the special name ':memory:' and it builds a database in RAM instead: no file anywhere, gone the moment the connection closes. That is the version to reach for while practising: same SQL, nothing left behind."],
   ["code",">>> import sqlite3\n>>> conn = sqlite3.connect(':memory:')\n>>> cur = conn.cursor()\n>>> type(cur)\n<class 'sqlite3.Cursor'>"],
   ["p","The work splits between the two objects. The Connection stands for the database as a whole: it commits, rolls back, and closes. The Cursor is what actually runs SQL (its execute() method takes one statement as a string), and it holds whatever rows the statement produced. One detail worth noticing now: execute() returns the cursor itself, which is why you will later see calls chained together, like cur.execute(...).fetchall()."],
-  ["note","In this app, a file-backed database like 'shop.db' lands in the browser's temporary filesystem. It works, but the browser can clear it like any other temporary storage, so for the drills here, ':memory:' is the natural choice. The SQL is identical either way."]
+  ["note","In this app, a file-backed database like 'shop.db' lands in the browser's temporary filesystem. It works, but that filesystem lives in memory and disappears when the session ends, so for the drills here, ':memory:' is the natural choice. The SQL is identical either way."]
 ]},
 { t: "CREATE TABLE and column types",
   body: [

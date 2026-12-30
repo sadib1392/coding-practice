@@ -44,7 +44,7 @@ sections: [
   ["p","A # marks the rest of the line as a comment. R ignores everything from the # to the end of that line, so a comment can occupy a line of its own or trail behind working code."],
   ["code","# Weekly pay for a part-time shift\nhours <- 8      # hours worked\nrate <- 21.5    # rate per hour\nhours * rate    # what the shift earns"],
   ["code","[1] 172"],
-  ["p","Four lines, one result, and three of the four lines carry a comment that R never sees. Comments that restate the code go stale the first time you edit the line above them. The ones worth the keystrokes record why a number is what it is, or what you tried before this."],
+  ["p","Four lines, one result, and every one of the four carries a comment that R never sees. Comments that restate the code go stale the first time you edit the line above them. The ones worth the keystrokes record why a number is what it is, or what you tried before this."],
   ["p","R has no block comment syntax. The delimiters other languages use for that are just symbols R will try to parse, and it gives up on the first one:"],
   ["code","/* this line is not a comment */\nx <- 1"],
   ["code","Error: <text>:1:1: unexpected '/'\n1: /\n    ^"],
@@ -62,7 +62,7 @@ sections: [
   ["p","An illegal name fails earlier and differently. R cannot even parse the line, so instead of telling you what is missing it tells you the position where it stopped understanding:"],
   ["code","1st_try <- 5"],
   ["code","Error: <text>:1:2: unexpected symbol\n1: 1st_try\n     ^"],
-  ["note","The mistake: hyphens in names. my-total <- 5 is not rejected as a bad name: R reads it as my minus the result of an assignment, and reports Error: object 'my' not found. A name that quietly parses as arithmetic wastes more of your time than one that is refused outright."]
+  ["note","The mistake: hyphens in names. my-total <- 5 is not rejected as a bad name: R reads the left side as the subtraction my minus total, tries to assign into that, and reports Error: object 'my' not found. A name that quietly parses as arithmetic wastes more of your time than one that is refused outright."]
 ]},
 { t: "Calling functions",
   body: [
@@ -148,7 +148,7 @@ questions: [
 { sec:2, q:"How do you comment out four consecutive lines of R code?",
   a:"Put a # at the start of each of the four lines. R has no block comment syntax: /* */ is not a comment but a parse error, reported as unexpected '/'." },
 { sec:3, q:"Which of these are legal object names: 1st_try, my-total, total.cost2, total_cost?",
-  a:"total.cost2 and total_cost. 1st_try begins with a digit, so the line does not parse. my-total is not reported as a bad name at all: R reads it as my minus an assignment and says object 'my' not found." },
+  a:"total.cost2 and total_cost. 1st_try begins with a digit, so the line does not parse. my-total is not reported as a bad name at all: R reads the left side as my minus total, tries to assign into that, and says object 'my' not found." },
 { sec:4, q:"How do seq(2, 20, 4) and seq(from = 2, to = 20, by = 4) differ?",
   a:"Only in readability. The first matches arguments by position, the second by name, and both return 2 6 10 14 18. Naming arguments is what you do once the positions stop being obvious to a reader." },
 { sec:6, q:"What do ls(), exists() and rm() each do?",

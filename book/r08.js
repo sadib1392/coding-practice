@@ -56,7 +56,7 @@ sections: [
   ["code","library(dplyrr)"],
   ["code","Error: there is no package called ‘dplyrr’"],
   ["p","A package that is not installed, or a package name that is misspelled, and there is no way for R to tell those apart. Check the spelling first, because it is free."],
-  ["note","One more worth recognising on sight: object of type 'closure' is not subsettable. A closure is a function, so this means you used [ ] or $ on a function name. It happens because several base R functions have short, tempting names (df is the F distribution density, data is a function, c is a function), so df$reading fails while looking exactly like ordinary data frame code. Naming your objects something less generic prevents it entirely."]
+  ["note","One more worth recognising on sight: object of type 'closure' is not subsettable. A closure is a function, so this means you used [ ] or $ on a function name. It happens because several base R functions have short, tempting names (df is the F distribution density, data loads example data sets), so df$reading fails while looking exactly like ordinary data frame code. Naming your objects something less generic prevents it entirely."]
 ]},
 { t: "Warnings are quieter and worse",
   body: [
@@ -103,7 +103,7 @@ sections: [
   ["p","Read it as: round() takes x, takes digits with a default of 0, and accepts further arguments. The NULL underneath is an artefact of what args() returns rather than part of the answer. For a function with more arguments the value of this grows."],
   ["code","args(seq.default)"],
   ["code","function (from = 1, to = 1, by = ((to - from)/(length.out - 1)), \n    length.out = NULL, along.with = NULL, ...) \nNULL"],
-  ["p","There is the by from the previous section, sitting where step was not. When you want the names alone, without the defaults getting in the way, formals() gives them as a character vector."],
+  ["p","There is the by from the previous section, sitting where step was not. When you want the names alone, without the defaults getting in the way, wrap formals() in names() to get them as a character vector."],
   ["code","names(formals(seq.default))"],
   ["code","[1] \"from\"       \"to\"         \"by\"         \"length.out\" \"along.with\"\n[6] \"...\"       "],
   ["p","The other half of asking R is asking about your own values rather than its functions. class() and is.numeric() settle the single commonest confusion in one line each."],
@@ -120,7 +120,7 @@ sections: [
   ["p","So non-numeric argument to mathematical function is a good query and Error in sqrt(my_readings_2026) is a bad one. Add the function name or the package name when the message alone is generic. Adding r to the query helps less than it used to and rarely hurts."],
   ["p","If the search does not settle it, you are going to ask a person, and the thing to hand them is a reprex: a reproducible example. It has three properties, and a question missing any of them usually gets a request for it rather than an answer. It runs on somebody else's machine, from the top, with no files and no objects they do not have. It is the smallest program that still shows the problem. And it says what you expected as well as what happened."],
   ["p","The block below has all three. The data is created in the code rather than loaded from a file, everything unrelated to the failure has been deleted, and the intent is stated so a reader can see the gap between what was wanted and what arrived."],
-  ["code","# Expected: the mean of the two readable readings.\n# Got: NA, and I do not understand where it comes from.\nlibrary(readr)\nwriteLines(c(\"station,reading\", \"north,12\", \"south,thirty\"), \"readings.csv\")\nd <- read_csv(\"readings.csv\", col_types = \"cd\")\nmean(d$reading)"],
+  ["code","# Expected: the mean of the two readings, 12 and thirty.\n# Got: NA, and I do not understand where it comes from.\nlibrary(readr)\nwriteLines(c(\"station,reading\", \"north,12\", \"south,thirty\"), \"readings.csv\")\nd <- read_csv(\"readings.csv\", col_types = \"cd\")\nmean(d$reading)"],
   ["note","This section is output-free on purpose. The block above is a template for a question rather than something to run here, and the tools it belongs to are all part of a desktop setup: the reprex package formats and checks an example like this on your own machine, Stack Overflow and the Posit Community forum are websites, and the help pane belongs to RStudio. None of them can run inside this app, and fabricating the replies they might give would be no more honest than fabricating output."],
   ["p","Two habits do most of the work over a year. Keep the examples you write: half of them answer themselves while you are cutting them down, and that is the point rather than a waste. And read release notes and package documentation when you are not stuck, because the fastest way out of a problem is to have already met it."],
   ["note","The mistake: asking with a screenshot, or with the three lines around the error and nothing else. Nobody can run a screenshot, and three lines that reference objects only you have are not a question anyone can test. If cutting the example down is too much work to be worth it, the problem is not yet worth someone else's afternoon either."]
@@ -142,7 +142,7 @@ questions: [
 { sec:2, q:"What is the difference between argument \"limit\" is missing, with no default and unused argument (units = \"mm\")?",
   a:"The first means the function needs an argument you did not supply, and it names the one it is short of. The second means you supplied something the function has no argument for, usually a misspelled argument name. One is too few, the other is one too many." },
 { sec:2, q:"You get object of type 'closure' is not subsettable. What did you do?",
-  a:"You used [ ] or $ on a function. A closure is a function, and it has no elements to take. It usually happens with short base R names (df, data, c), so df$reading fails while looking like ordinary data frame code. Give your objects less generic names." },
+  a:"You used [ ] or $ on a function. A closure is a function, and it has no elements to take. It usually happens with short base R names (df, data), so df$reading fails while looking like ordinary data frame code. Give your objects less generic names." },
 { sec:3, q:"Why is a warning more dangerous than an error?",
   a:"An error stops the program, so you deal with it. A warning produces a result and carries on, so the questionable value is already stored and already being used by the time you notice, or you never notice, because the report is finished and the numbers look plausible." },
 { sec:3, q:"c(1, 2, 3, 4, 5) + c(10, 20) returns five numbers and a warning. What did R do?",
@@ -150,7 +150,7 @@ questions: [
 { sec:4, q:"A data frame d has a column called reading. What does sum(d$readings) return, and why is that the worst possible behaviour?",
   a:"0. A column that does not exist evaluates to NULL rather than raising an error, and the sum of nothing is zero. A typo produces a perfectly plausible total with no message anywhere, which is why a suspiciously round number should send you to names(d)." },
 { sec:5, q:"Which of args(), formals(), class(), str() and ?mean can this app show you, and what is each for?",
-  a:"All except ?mean, which needs a help pane this app does not have. args() prints a function's arguments with defaults, formals() gives the argument names as a vector, class() reports what one value is, and str() prints the structure of any object: type, length and a sample of contents." },
+  a:"All except ?mean, which needs a help pane this app does not have. args() prints a function's arguments with defaults, names(formals()) gives the argument names as a vector, class() reports what one value is, and str() prints the structure of any object: type, length and a sample of contents." },
 { sec:6, q:"What are the three properties of a good reprex?",
   a:"It runs on somebody else's machine from the top, with no files and no objects they do not have. It is the smallest program that still shows the problem. And it states what you expected as well as what happened. Half of them answer themselves while you are cutting them down." }
 ],

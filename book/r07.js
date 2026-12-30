@@ -58,7 +58,7 @@ sections: [
   ["code","writeLines(c(\"station;reading\",\n             \"north;12,5\",\n             \"south;31,25\"), \"euro.csv\")\nread_csv2(\"euro.csv\", show_col_types = FALSE)"],
   ["code","ℹ Using \"','\" as decimal and \"'.'\" as grouping mark. Use `read_delim()` for more control.\n# A tibble: 2 × 2\n  station reading\n  <chr>     <dbl>\n1 north      12.5\n2 south      31.2"],
   ["p","Note that 31,25 arrived as 31.2 on screen. The value stored is 31.25; tibbles print numbers to a limited width by default, so the display is rounded even though nothing in the data was."],
-  ["note","The mistake: opening a semicolon file with read_csv(). It does not stop: no comma matches, so each whole line becomes a single value and you get a table one column wide, with a parsing warning you may not have read. One column where you expected several is always a delimiter problem."]
+  ["note","The mistake: opening a semicolon file with read_csv(). It does not stop: the header has no comma to split on, so each whole line becomes a single value and you get a table one column wide. You see a parsing warning only if some of the rows contain commas, and otherwise nothing at all. One column where you expected several is always a delimiter problem."]
 ]},
 { t: "Controlling column types",
   body: [
@@ -143,7 +143,7 @@ questions: [
 { sec:1, q:"You read a file with no header and did not say so. What do you get?",
   a:"The first row of data is consumed as the column names, so the table is one row short and the names are values. Pass col_names = FALSE to get X1, X2 and so on, or col_names = c(\"a\", \"b\") to supply your own." },
 { sec:2, q:"You open a semicolon-separated file with read_csv(). Describe the result.",
-  a:"One column, whose name is the whole header line and whose values are whole rows, plus a parsing warning. Nothing matched the comma, so no field was ever split. A table one column wide when you expected several is always a delimiter problem: reach for read_csv2() or read_delim()." },
+  a:"One column, whose name is the whole header line and whose values are whole rows, often with no warning. Nothing matched the comma, so no field was ever split. A table one column wide when you expected several is always a delimiter problem: reach for read_csv2() or read_delim()." },
 { sec:3, q:"A column of site identifiers written 7, 18, 42 is read as dbl. Why is that a problem, and what fixes it?",
   a:"readr is right about the type and wrong about the meaning: those digits are labels, so averaging or adding them is nonsense that nothing will flag. Fix it at read time with col_types = cols(site_id = col_character()), or with the compact string form where c is character and d is double." },
 { sec:3, q:"Padded identifiers like 007 are read as chr without being asked. Why?",

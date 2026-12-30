@@ -52,8 +52,8 @@ sections: [
 { t: "Reading and writing cell data",
   body: [
   ["p","Square brackets on a Sheet reach single cells. Reading sheet['A1'] evaluates to the cell's value, assignment writes it, and an empty cell comes back as '': an empty string, not None. Every cell also answers to a second address, a (column, row) pair of integers: sheet[2, 1] is B1, column 2 in row 1, both counted from 1."],
-  ["code","import ezsheets\nss = ezsheets.Spreadsheet('1FakeSpreadsheetIdForExample')\nsheet = ss.sheets[0]\nsheet['A1'] = 'Member'\nsheet['B1'] = 'Tokens'\nsheet['A2'] = 'Farrah'\nsheet['B2'] = 30        # written as a number...\nowed = sheet['B2']      # ...read back as the string '30'"],
-  ["p","That last comment is the chapter's central trap. Whatever a cell holds, EZSheets hands your program a string: write the integer 30, read back '30'. A string that looks like a number passes silently through prints and comparisons and only fails when arithmetic finally touches it, so convert at the border, the moment a value leaves the sheet:"],
+  ["code","import ezsheets\nss = ezsheets.Spreadsheet('1FakeSpreadsheetIdForExample')\nsheet = ss.sheets[0]\nsheet['A1'] = 'Member'\nsheet['B1'] = 'Tokens'\nsheet['A2'] = 'Farrah'\nsheet['B2'] = 30        # written as a number...\nss.refresh()            # fetch what Google now holds\nowed = sheet['B2']      # ...read back as the string '30'"],
+  ["p","That last comment is the chapter's central trap. Whatever a cell holds, data fetched from Google reaches your program as a string: write the integer 30, and the next script to load the sheet reads '30'. A string that looks like a number passes silently through prints and comparisons and only fails when arithmetic finally touches it, so convert at the border, the moment a value leaves the sheet:"],
   ["code",">>> int('30') + 12\n42\n>>> '30' + 12\nTypeError: can only concatenate str (not \"int\") to str"],
   ["p","For code that loops over the grid numerically, EZSheets includes address translators. convertAddress() turns 'A2' into its pair form, (1, 2), and turns a pair back into the string form. getColumnLetterOf() and getColumnNumberOf() translate a single column between letter and number: column 2 is B, and past column Z the letters pair up into AA, AB, and onward."],
   ["code","ezsheets.convertAddress('A2')     # the (column, row) pair form of A2\nezsheets.convertAddress(1, 2)     # the string form of column 1, row 2\nezsheets.getColumnLetterOf(2)     # column 2, as a letter\nezsheets.getColumnNumberOf('AB')  # and back the other way"],
@@ -82,10 +82,10 @@ sections: [
 ]},
 { t: "Working with Google Sheets quotas",
   body: [
-  ["p","Everything in this chapter rides the network, and Google meters the traffic. A free account gets a few hundred read and write requests per minute, and creating new spreadsheets caps at 250 a day. Those are generous numbers for a script that updates a report a few times an hour, and tight ones for a loop that touches cells individually."],
-  ["p","Past the limit, Google's client library raises an HttpError complaining that the quota group is exhausted. By default EZSheets absorbs it: the method call quietly waits and retries, so the symptom is not an exception but a call that takes seconds, sometimes a minute or two, before returning, and the error only re-raises if the retries keep failing. To handle quota errors yourself instead of waiting, set the module flag:"],
-  ["code","import ezsheets\nezsheets.IGNORE_QUOTA = True   # quota errors raise instead of retrying quietly"],
-  ["note","The quota burner is always the same script: a loop assigning cells one at a time. Three hundred cells is three hundred requests, a whole minute's budget in one go, so the script that sailed through a ten-row test stalls mysteriously on the real table. Batch it: one getRows(), edits in Python, one updateRows()."],
+  ["p","Everything in this chapter rides the network, and Google meters the traffic. Each user gets about 60 read requests and 60 write requests per minute, and creating new spreadsheets caps at 250 a day. Those are generous numbers for a script that updates a report a few times an hour, and tight ones for a loop that touches cells individually."],
+  ["p","Past the limit, Google's client library raises an HttpError complaining that the quota group is exhausted. By default EZSheets absorbs it: the method call quietly waits and retries, so the symptom is not an exception but a call that takes seconds, sometimes a minute or two, before returning, and the error only re-raises if the retries keep failing. EZSheets also slows itself down before it reaches the limit. A module flag turns that off, though a request Google refuses is still retried for a few minutes before the error reaches you:"],
+  ["code","import ezsheets\nezsheets.IGNORE_QUOTA = True   # no slowing down before the limit; refused requests still retry"],
+  ["note","The quota burner is always the same script: a loop assigning cells one at a time. Three hundred cells is three hundred requests, five minutes' budget in one go, so the script that sailed through a ten-row test stalls mysteriously on the real table. Batch it: one getRows(), edits in Python, one updateRows()."],
   ["p","The meter is also a reminder of what the tool is for. A shared spreadsheet that people read in their browsers, updated by a script on a human timescale, sits comfortably inside the limits. A program that hammers thousands of values a second wants chapter 14's local Excel files, or a proper database, not a web API."]
 ]},
 { t: "Summary",
@@ -106,7 +106,7 @@ questions: [
   a:"upload() sends a local spreadsheet file (Excel, OpenOffice, CSV, or TSV) up to Google Drive as a new Google Sheets spreadsheet and returns its Spreadsheet object. downloadAsExcel() writes the online spreadsheet down into a local .xlsx file and returns the filename it wrote." },
 { sec:4, q:"ss is a Spreadsheet with a sheet titled 'Roster'. Write the expression that reads cell B2 of that sheet.",
   a:"ss['Roster']['B2']: the title picks the Sheet, the cell name picks the cell. The pair form ss['Roster'][2, 2] reads the same cell: column 2, row 2, both counted from 1." },
-{ sec:4, q:"A script writes sheet['B2'] = 30 and later reads the cell back. What value comes back, and what happens if the script adds 12 to it without converting?",
+{ sec:4, q:"One script writes sheet['B2'] = 30, and later another script loads the sheet and reads the cell. What value comes back, and what happens if the script adds 12 to it without converting?",
   a:"The string '30': cell data always comes back as strings. '30' + 12 raises TypeError: can only concatenate str (not \"int\") to str, while int('30') + 12 is 42. Convert at the moment a value leaves the sheet." },
 { sec:3, q:"ss.delete() and sheet.delete() sound alike. What is the recoverability difference?",
   a:"ss.delete() moves the whole spreadsheet to Drive's trash, where it can be restored, and it still appears in listSpreadsheets(). Only delete(permanent=True) destroys it. sheet.delete() removes a tab with no trash step and no recovery, which is why a backup via copyTo() comes first." },
@@ -115,7 +115,7 @@ questions: [
 { sec:6, q:"rows came from getRows(). Which sheet row is rows[3], and why?",
   a:"Sheet row 4. The grid numbers rows from 1 while the Python list counts from 0, so sheet row n sits at rows[n - 1], and after five used rows, the first free sheet row is 6, the list count plus one." },
 { sec:7, q:"A script exceeds the request quota. What does EZSheets do by default, and what changes with ezsheets.IGNORE_QUOTA = True?",
-  a:"By default it catches Google's quota HttpError and retries, so the call stalls for seconds, sometimes minutes, before returning, and re-raises only if the retries keep failing. With IGNORE_QUOTA set to True the error raises immediately, and handling it is your code's job." }
+  a:"By default it catches Google's quota HttpError and retries, so the call stalls for seconds, sometimes minutes, before returning, and re-raises only if the retries keep failing. Setting IGNORE_QUOTA to True only stops EZSheets slowing itself down before the limit; a refused request is still retried, and the error reaches your code only when the retries run out." }
 ],
 exercises: [
 { c:"lists", t:"Total the takings", book:"ch15", sec:5,
