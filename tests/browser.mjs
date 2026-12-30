@@ -36,3 +36,11 @@ export function checker(name) {
     done: () => { console.log(fails ? `${name}: ${fails} FAILURE(S)` : `${name}: ALL PASS`); process.exit(fails ? 1 : 0); },
   };
 }
+
+// PYODIDE=<version> runs a check on another Pyodide than the pinned one, to
+// see what an upgrade would change. Nothing on disk is touched.
+export async function tryPyodide(page, url) {
+  const v = process.env.PYODIDE; if (!v) return;
+  console.log(`(on Pyodide ${v} instead of the pinned one)`);
+  await page.route(url, async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replaceAll(/(pyodide\/v?)\d+\.\d+\.\d+\//g, `$1${v}/`) }); });
+}

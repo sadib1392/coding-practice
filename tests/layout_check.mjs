@@ -1,0 +1,81 @@
+// Phone fit, in real Chrome: the main screens at 320 and 375 wide, Light and
+// Dark. Fails when a page scrolls sideways, text is under 12px, a tap target
+// is under 44px, a control has no name, or text falls below WCAG AA contrast
+// on the background it really sits on.
+//   node tests/layout_check.mjs
+import { open, checker } from './browser.mjs';
+const { browser, url, close } = await open();
+const { check, done } = checker('LAYOUT CHECK');
+
+// Runs in the page: every problem on the current screen, worded for a person.
+const audit = () => {
+  const bad = [], vw = innerWidth;
+  const shown = (n) => { const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.opacity !== '0'; };
+  const name = (n) => `<${n.tagName.toLowerCase()}${n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : ''}> "${(n.getAttribute('aria-label') || n.textContent || n.value || '').trim().slice(0, 40)}"`;
+  if (document.documentElement.scrollWidth > vw) {
+    const wide = [...document.querySelectorAll('body *')].filter((n) => shown(n) && n.getBoundingClientRect().right > vw + 1 && !n.closest('pre'));
+    bad.push(`the page scrolls sideways (${document.documentElement.scrollWidth} wide): ${wide.slice(-1).map(name)}`);
+  }
+  const rgb = (c) => { const m = c.match(/[\d.]+/g).map(Number); return c.startsWith('color(') ? [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1] : [m[0], m[1], m[2], m[3] ?? 1]; };
+  const over = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const back = (n) => { const stack = []; for (let e = n; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.backgroundImage !== 'none') return null; const c = rgb(s.backgroundColor); if (c[3] > 0) { stack.push(c); if (c[3] === 1) break; } } let b = [255, 255, 255, 1]; for (const c of stack.reverse()) b = over(c, b); return b; };
+  const lum = (c) => { const f = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), seen = new Set();
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    const n = t.parentElement; if (!t.data.trim() || seen.has(n) || !shown(n) || n.closest('.sr,script,style,svg')) continue; seen.add(n);
+    const s = getComputedStyle(n), px = parseFloat(s.fontSize);
+    if (px < 12) bad.push(`text at ${px}px: ${name(n)}`);
+    if (n.closest('[disabled]')) continue;
+    const b = back(n); if (!b) continue;
+    const f = over(rgb(s.color), b), [hi, lo] = [lum(f), lum(b)].sort((x, y) => y - x), ratio = (hi + 0.05) / (lo + 0.05);
+    const need = px >= 24 || (px >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5;
+    if (ratio < need - 0.01) bad.push(`contrast ${ratio.toFixed(2)}: ${name(n)}`);
+  }
+  for (const n of document.querySelectorAll('button,a[href],input,select,textarea,summary,[role=button]')) {
+    if (!shown(n) || n.type === 'file') continue;
+    const hit = n.type === 'checkbox' && n.closest('label') ? n.closest('label') : n, r = hit.getBoundingClientRect();
+    const inline = n.tagName === 'A' && getComputedStyle(n).display === 'inline';   // a link in running text
+    if (!inline && (r.height < 43.5 || r.width < 43.5)) bad.push(`target ${Math.round(r.width)}x${Math.round(r.height)}: ${name(n)}`);
+    if (!(n.getAttribute('aria-label') || n.textContent || (n.closest('label') || {}).textContent || '').trim()) bad.push(`no name: ${name(n)}`);
+  }
+  return [...new Set(bad)];
+};
+
+const day = (n) => { const x = new Date(Date.now() - n * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+// Screens are set up through the app's own functions, with some history so the
+// ledger's cards are all on show.
+const seed = (o) => {
+  for (const [c, d] of o.solid) { (S.solid.python ||= []).includes(c) || S.solid.python.push(c); S.sessions.push({ date: d, lang: 'python', topic: c, score: 5, mins: 6, verdict: 'Correct output, verified by running it.' }); }
+  for (let i = 0; i < 45; i++) S.sessions.push({ date: o.days[i % o.days.length], lang: 'python', topic: 'functions', score: i % 4 ? 5 : 2, mins: 5, verdict: 'Correct output, verified by running it.' });
+  o.days.forEach((d, i) => { S.game.hist[d] = 10 + (i * 17) % 70; }); S.game.xp = 900;
+  ensureBook(); S.book.ans = { ch02: { 0: 'my answer to the first question' } }; S.book.quiz = { ch02: { 0: false, 1: false }, r03: { 0: false } };
+};
+const screens = [
+  ['practice home, Python', () => { S.lang = 'python'; view = 'practice'; task = null; lesson = null; render(); }],
+  ['practice home, R', () => { S.lang = 'r'; view = 'practice'; task = null; lesson = null; render(); }],
+  ['a Python lesson', () => { S.lang = 'python'; view = 'practice'; openLessonFor('strings'); }],
+  ['a Python drill with every hint open', async () => { S.lang = 'python'; view = 'practice'; lesson = null; newTask('loops'); for (let i = 0; i < 3; i++) { const b = [...document.querySelectorAll('#taskcard button')].find((x) => /hint/i.test(x.textContent)); if (b) b.click(); } }],
+  ['a failed JavaScript drill', async () => { S.lang = 'javascript'; view = 'practice'; lesson = null; newTask(); document.querySelector('#code').value = 'console.log("not it")'; await submit(); party = null; if (document.querySelector('#party')) document.querySelector('#party').remove(); }],
+  ['a Mermaid drill', () => { S.lang = 'mermaid'; view = 'practice'; lesson = null; grade = null; newTask(); }],
+  ['book home, Python', () => { S.lang = 'python'; view = 'book'; bookCh = null; render(); }],
+  ['book home, R', () => { S.lang = 'r'; view = 'book'; bookCh = null; render(); }],
+  ['chapter 6', () => { S.lang = 'python'; view = 'book'; openBook('ch06', 0); }],
+  ['chapter 18, long code', () => { openBook('ch18', 0); }],
+  ['R chapter 5, wide tables', () => { S.lang = 'r'; openBook('r05', 0); }],
+  ['ledger', () => { S.lang = 'python'; view = 'ledger'; bookCh = null; render(); }],
+];
+const errors = [];
+for (const width of [320, 375]) {
+  const ctx = await browser.newContext({ viewport: { width, height: 667 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto(url); await p.waitForFunction(() => typeof render === 'function' && document.querySelector('#app nav'));
+  await p.evaluate(seed, { solid: [['loops', day(14)], ['strings', day(8)], ['lists', day(3)]], days: [0, 1, 2, 4, 5, 9, 12, 20, 33, 41].map(day) });
+  for (const theme of ['light', 'dark']) for (const [label, go] of screens) {
+    await p.evaluate((t) => setTheme(t), theme); await p.evaluate(go); await p.waitForTimeout(120);
+    const bad = await p.evaluate(audit);
+    check(!bad.length, `${width} ${theme}: ${label}${bad.length ? '\n        ' + bad.slice(0, 6).join('\n        ') + (bad.length > 6 ? `\n        and ${bad.length - 6} more` : '') : ''}`);
+  }
+  await ctx.close();
+}
+check(!errors.length, 'no page errors' + (errors.length ? ': ' + [...new Set(errors)].slice(0, 3).join(' | ') : ''));
+await close(); done();

@@ -7,12 +7,13 @@
 // CHROMIUM=/path, default: macOS Google Chrome, then /opt/pw-browsers/chromium),
 // and a network connection for the Pyodide download. Skips (exit 0) with a
 // note when the browser is missing.
-import { open, checker } from './browser.mjs';
+import { open, checker, tryPyodide } from './browser.mjs';
 
 const { check, done } = checker('PYODIDE CHECK');
 const { browser, url, close } = await open();
 try {
   const page = await browser.newPage({ serviceWorkers: 'block' });
+  await tryPyodide(page, url);
   await page.goto(url);
   const r = await page.evaluate(async () => {
     const out = {};
