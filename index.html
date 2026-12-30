@@ -148,7 +148,8 @@
   body.kbopen{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
   body.kbopen .backq{display:none}
   .secflash{animation:secflash 2.2s ease-out 1;border-radius:6px}
-  @keyframes secflash{0%,35%{box-shadow:0 0 0 6px var(--hl);background:var(--hl);color:var(--onHl)}100%{box-shadow:0 0 0 6px transparent}}
+  /* a ring, not a fill: muted text on the highlight colour falls below AA */
+  @keyframes secflash{0%,45%{box-shadow:0 0 0 2px var(--card),0 0 0 7px var(--hl)}100%{box-shadow:0 0 0 2px transparent,0 0 0 7px transparent}}
   @media (prefers-reduced-motion:reduce){ .secflash{animation:none} }
   .backq{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));
     z-index:65;background:var(--fill);color:var(--onFill);border:none;border-radius:999px;
@@ -2659,7 +2660,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v54";
+const APP_VERSION="shell-v55";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], newVersion=false;
 if("serviceWorker" in navigator){
