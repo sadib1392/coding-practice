@@ -1,5 +1,5 @@
 /* Practice Log service worker */
-const SHELL = "shell-v64";
+const SHELL = "shell-v65";
 const RUNTIME = "pyodide-v1";
 
 const APP_FILES = [

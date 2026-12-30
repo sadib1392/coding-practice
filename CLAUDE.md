@@ -159,6 +159,12 @@ what is live. What the app does:
   `reviewDates`): listed in the ledger and mixed into drills. The ledger also
   shows 12 weeks of history and the date of the last export (`S.lastExport`).
 - **No em dashes in app text.** `shape_check` fails on one.
+- **Reading view**: `codeSpans()` sets code words in prose in the code font as a
+  paragraph is drawn (`CODE_WORDS`; the stored text and highlight offsets do
+  not change, and Safari before 16.4 gets plain text). `chapterBar()` is the bar
+  that names the section you are in and jumps to others.
+- **Screens open on the next step**: Practice puts an open exercise or the
+  exercise button first; the Book tab puts `continueCard()` first.
 - Nav is three tabs: PRACTICE / BOOK / LEDGER, plus language tabs.
 - `SHELL` in `sw.js` and `APP_VERSION` in `index.html` move together with every
   shell change; `tests/sw_check.mjs` enforces it. An open app that sees a newer

@@ -620,6 +620,33 @@ setTimeout(async () => {
     check(!p().querySelector('mark') && p().textContent === full, 'and a tap on the code word removes it');
   }
 
+  // --- the bar that says where you are in a chapter ---
+  {
+    const d32 = makeDom(null); await wait(60);
+    const w = d32.window, d = w.document;
+    w.eval('S.lang="python"; ensureBook(); S.book.read.ch03={0:true}; view="book"; openBook("ch03",0);');
+    const n = w.eval('chapterById("ch03").sections.length'), bar = () => d.querySelector('#chbar');
+    // jsdom has no layout: pretend each section is 1000px and scroll by hand
+    let y = 0; const order = ['.seclist', ...[...Array(n).keys()].map(i => '#bsec' + i), '#bqs', '#bxs', '#btry', '.chnav'];
+    w.Element.prototype.getBoundingClientRect = function () { const i = order.findIndex(q => this.matches('#bookcard ' + q)); const top = i * 1000 - y; return { top, bottom: top + (i ? 1000 : 40), left: 0, right: 0, width: 0, height: 0 }; };
+    w.eval('placeChapterBar()');
+    check(!bar().classList.contains('on'), 'hidden while the section list is in view');
+    y = 2950; w.eval('placeChapterBar()');
+    check(bar().classList.contains('on') && bar().textContent.startsWith(`3 of ${n}` + w.eval('chapterById("ch03").sections[2].t')), 'then it names the section you are in: ' + bar().textContent);
+    bar().querySelector('button').click();
+    const items = () => [...bar().querySelectorAll('.chlist button')];
+    check(items().length === n + 4 && /All chapters$/.test(items()[n + 3].textContent) && /^Section 3 of/.test(bar().querySelector('button').getAttribute('aria-label')) && items()[2].getAttribute('aria-current') === 'true' && /^✓/.test(items()[0].textContent), 'a tap lists every section, the read ones ticked, the current one marked');
+    let went = null; w.Element.prototype.scrollIntoView = function () { went = this.id; };
+    items()[n].click();
+    check(went === 'bqs' && !items().length, 'choosing one goes there and closes the list');
+    bar().querySelector('button').click(); d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
+    check(!items().length && d.activeElement === bar().querySelector('button'), 'Escape closes it and keeps your place');
+    y = (order.length - 1) * 1000; w.eval('placeChapterBar()');
+    check(!bar().classList.contains('on'), 'gone again at the end of the chapter');
+    y = 2950; w.eval('placeChapterBar()'); bar().querySelector('button').click(); items()[n + 3].click();
+    check(w.eval('bookCh') === null && !bar(), 'All chapters leaves the chapter');
+  }
+
   // --- a lesson's practice problem runs in the playground ---
   {
     const d31 = makeDom(null); await wait(60);

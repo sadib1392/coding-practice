@@ -202,6 +202,17 @@
   #bookcard .hint,#bookcard pre{font-size:calc(1em * var(--rs,1))}
   .picked{font-weight:600}
   .secmin{font-size:12px;color:var(--soft);font-weight:400;margin-left:8px;white-space:nowrap}
+  /* Where you are in a chapter, once its section list has scrolled away. */
+  .chbar{position:fixed;top:0;left:0;right:0;z-index:55;display:none;background:var(--card);border-bottom:1px solid var(--rule);
+    padding:env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left))}
+  .chbar.on{display:block}
+  .chbar button{display:flex;align-items:center;gap:8px;width:100%;max-width:660px;min-height:44px;margin:0 auto;padding:8px 2px;
+    background:none;border:none;color:var(--ink);font-family:var(--sans);font-size:14px;text-align:left}
+  .chbar .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chbar .n{color:var(--soft);white-space:nowrap}
+  .chlist{max-width:660px;max-height:60vh;overflow-y:auto;margin:0 auto;border-top:1px solid var(--rule);padding:4px 0 8px}
+  .chlist button[aria-current]{font-weight:600;color:var(--teal)}
+  #bookcard [id^="bsec"],#bqs,#bxs,#btry{scroll-margin-top:calc(52px + env(safe-area-inset-top))}
   .seclist{margin:10px 0 0}
   .seclist summary{cursor:pointer;padding:14px 0;font-size:14px}
   .seclist button{display:block;width:100%;text-align:left;margin-top:6px}
@@ -2777,7 +2788,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v64";
+const APP_VERSION="shell-v65";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3783,6 +3794,47 @@ function runInTry(code,ctx,where="btry"){
   const t=document.getElementById(where); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:scrollMode(),block:"start"});
   btn.click();
 }
+// A bar along the top while you read: "3 of 9 · title", and a tap opens the
+// list to jump from. A chapter can be 40 phone screens long.
+function chapterStops(ch){
+  return [...ch.sections.map((x,i)=>["bsec"+i,x.t]),["bqs","Questions"],["bxs","Exercises"],["btry","Try it"]].filter(([id])=>document.getElementById(id));
+}
+function chapterBar(chId,ch){
+  const btn=el("button",{"aria-expanded":"false","aria-label":"Jump within this chapter",onclick:()=>openChapterBar(!$("#chbar .chlist"),chId,ch)},
+    el("span",{class:"n"}),el("span",{class:"t"}),el("span",{"aria-hidden":"true"},"▾"));
+  return el("div",{id:"chbar",class:"chbar"},btn);
+}
+function openChapterBar(open,chId,ch){
+  const bar=$("#chbar"); if(!bar) return;
+  const old=bar.querySelector(".chlist"), btn=bar.querySelector("button"); if(old) old.remove();
+  btn.setAttribute("aria-expanded",open?"true":"false"); if(!open) return;
+  const r=chRead(chId), now=bar.dataset.at;
+  bar.append(el("div",{class:"chlist",role:"navigation","aria-label":"Sections of this chapter"},...chapterStops(ch).map(([id,t],i)=>
+    el("button",{"aria-current":id===now?"true":null,onclick:()=>{
+      openChapterBar(false); const n=document.getElementById(id); if(!n) return;
+      if(n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"}); focusHeading(n.querySelector("h3")||n);
+    }},el("span",{class:"n",style:"width:16px"},id.startsWith("bsec")&&r[i]?"✓":""),el("span",{},t))),
+    el("button",{onclick:()=>{ bookCh=null; render(); }},el("span",{class:"n",style:"width:16px","aria-hidden":"true"},"←"),el("span",{},"All chapters"))));
+  const cur=bar.querySelector("[aria-current]"); if(cur&&cur.scrollIntoView) cur.scrollIntoView({block:"nearest"});
+}
+function placeChapterBar(){
+  const bar=$("#chbar"), ch=bar&&bookCh&&chapterById(bookCh); if(!ch) return;
+  const top=(q)=>{ const n=$(q); return n?n.getBoundingClientRect():null; };
+  const list=top("#bookcard .seclist"), end=top("#bookcard .chnav");
+  const on=!!list&&list.bottom<0&&(!end||end.top>120);
+  if(!on&&bar.classList.contains("on")) openChapterBar(false);
+  bar.classList.toggle("on",on); if(!on) return;
+  const stops=chapterStops(ch); let at=0;
+  stops.forEach(([id],i)=>{ if(document.getElementById(id).getBoundingClientRect().top<=80) at=i; });
+  bar.dataset.at=stops[at][0];
+  bar.querySelector(".n").textContent=at<ch.sections.length?`${at+1} of ${ch.sections.length}`:"";
+  bar.querySelector(".t").textContent=stops[at][1];
+  bar.querySelector("button").setAttribute("aria-label",`${at<ch.sections.length?`Section ${at+1} of ${ch.sections.length}: `:""}${stops[at][1]}. Jump within this chapter`);
+}
+let barTick=0;
+window.addEventListener("scroll",()=>{ if(barTick) return; barTick=(window.requestAnimationFrame||setTimeout)(()=>{ barTick=0; placeChapterBar(); }); },{passive:true});
+document.addEventListener("click",(e)=>{ const b=$("#chbar .chlist"); if(b&&!(e.target.closest&&e.target.closest("#chbar"))&&document.contains(e.target)) openChapterBar(false); });
+document.addEventListener("keydown",(e)=>{ if(e.key==="Escape"&&$("#chbar .chlist")){ openChapterBar(false); $("#chbar button").focus(); } });
 function renderChapter(app,chId,ch){
   const c=el("div",{class:"card",id:"bookcard"});
   c.append(el("button",{class:"ghost",style:"margin-bottom:16px",onclick:()=>{bookCh=null;render();}},"← All chapters"));
@@ -3800,7 +3852,7 @@ function renderChapter(app,chId,ch){
   const list=el("details",{class:"seclist"},el("summary",{},`Sections (${ch.sections.length})`+(left?` · about ${left} min of reading left`:" · all read")));
   ch.sections.forEach((sec,si)=>list.append(el("button",{class:"ghost",id:"bsl"+si,"data-t":sec.t,onclick:()=>{
     const n=$("#bsec"+si); if(n&&n.scrollIntoView) n.scrollIntoView({behavior:scrollMode(),block:"start"}); }},(r[si]?"✓ ":"")+sec.t)));
-  c.append(list);
+  c.append(list,chapterBar(chId,ch));
   ch.sections.forEach((sec,si)=>{
     const s=el("div",{id:"bsec"+si,style:"margin-top:24px;padding-top:18px;border-top:1px solid var(--rule)"});
     s.append(el("h3",{style:"font-size:17px;font-weight:500;margin:0 0 10px"},sec.t,el("span",{class:"secmin"},`about ${secMinutes(sec)} min`)));
