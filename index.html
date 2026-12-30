@@ -1624,8 +1624,12 @@ pl_repl`;
       const ls=String(e.message||e).split("\n").filter(l=>l.trim()&&!/^\s*\^+\s*$/.test(l));
       // sys.exit() is a normal way to finish, not a crash.
       if(/^SystemExit(: (0|None))?$/.test((ls[ls.length-1]||"").trim())) return done({ok:true,output:out.join("\n")});
-      const i=ls.findIndex(l=>l.includes('File "<exec>"'));
-      return done({ok:false,output:out.join("\n"),error:(i>=0?ls.slice(i).slice(-6):ls.slice(-3)).join("\n")});
+      const i=ls.findIndex(l=>l.includes('File "<exec>"')), mine=i>=0?ls.slice(i):ls.slice(-3);
+      // An error deep in a library: keep the learner's own lines, not only the
+      // library's, so the app can still say which line of theirs led there.
+      const own=mine.filter(l=>l.includes('File "<exec>"')).slice(-3);
+      const shown=mine.length<=6?mine:[...own,"  \u2026",...mine.slice(-3).filter(l=>!own.includes(l))];
+      return done({ok:false,output:out.join("\n"),error:shown.join("\n")});
     }
   };
 }
@@ -2286,7 +2290,8 @@ function runnerEl(lang,opts){
         // R prints its error into the transcript, so it is already in the output.
         const inOut=!res.ok&&res.error&&(res.output||"").includes(res.error), err=res.ok||inOut?"":res.error;
         if(inOut&&res.detail) res.output=res.output.replace(res.error,()=>"Error: "+res.detail);
-        const why=res.ok||res.runtime||res.stopped?null:explainError(lang,res);
+        // Not the note about input(): here there is a box for its lines.
+        const why=res.ok||res.runtime||res.stopped||/EOFError|Errno 29/.test(res.error||"")?null:explainError(lang,res);
         put(res.ok?"Output":res.runtime?"Could not load a package":"Output · error",
           [res.output,err].filter(Boolean).join("\n")||"(nothing printed)",why&&why.join(": "));
       }
@@ -2832,7 +2837,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v70";
+const APP_VERSION="shell-v71";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3581,7 +3586,38 @@ const ERROR_NOTES={
   AttributeError:"The value has no method or attribute by that name. Check its type and the spelling.",
   UnboundLocalError:"A function assigns to a name, which makes it local, then reads it before that assignment runs.",
   ModuleNotFoundError:"That module is not available here. Check the spelling; some desktop libraries cannot run in this app.",
+  ImportError:"The module exists but has nothing by that name. Check the spelling and the capitals.",
+  FileNotFoundError:"No file has that name where the code is looking. Check the spelling and the folder, and that an earlier line created it.",
+  UnsupportedOperation:"The file was opened for a different job. 'r' reads, 'w' writes from scratch and 'a' adds to the end.",
+  JSONDecodeError:"The text is not valid JSON. JSON needs double quotes around every key and every piece of text, and no comma after the last item.",
+  RecursionError:"A function keeps calling itself with nothing to stop it. It needs a case that returns without another call.",
+  StopIteration:"next() was asked for a value and there were none left. A for loop stops by itself; next() does not.",
+  AssertionError:"The code ran, and an assert line in it found its condition false.",
+  OperationalError:"SQLite could not run the statement. Check the SQL keywords, the table name and the column names.",
+  error:"The pattern is not a valid regular expression. A bracket may have no partner, or a special character may need a backslash.",
 };
+// The same error name can have very different causes; these go by the message
+// and win over the list above. Checked by tests/py_error_check.mjs.
+const ERROR_NOTES_PY=[
+  [/^(?:TypeError|AttributeError): .*NoneType/,"The code uses None where it needs a value. None is what a function without return gives back, and so do methods that change a list in place, such as sort() and append()."],
+  [/object is not callable/,"Parentheses follow something that is not a function. Often a variable has taken the name of a built-in, such as list or str, or an operator is missing before the bracket."],
+  [/is not subscriptable/,"Square brackets follow a value that has no positions or keys, such as a number."],
+  [/object is not iterable/,"The code loops over, or unpacks, a single value. A number needs range() before a for loop can use it."],
+  [/can only concatenate|unsupported operand/,"The two sides of an operator are types that do not mix. Convert one with str(), int() or float() first."],
+  [/required positional argument|positional arguments? but/,"The call passes a different number of arguments than the function takes. Compare it with the def line. A method's def also needs self first."],
+  [/does not support item assignment/,"Strings and tuples cannot be changed in place. Build a new one, or use a list."],
+  [/unhashable type/,"Dictionary keys and set members have to be values that never change: a string, a number or a tuple, not a list or a dict."],
+  [/^SyntaxError: .*(?:was never closed|unterminated)/,"Something opened on that line is never closed: a bracket or a quote."],
+  [/expected ':'/,"A line that starts a block, such as if, for, while or def, ends with a colon."],
+  [/Maybe you meant '=='/,"One = stores a value; two compare. A condition needs two."],
+  [/' outside (?:function|loop)/,"The line sits outside the block it belongs to. return goes inside a function, break and continue inside a loop. Check the indent."],
+  [/invalid literal for int\(\)/,"int() takes text that is a whole number and nothing else. A decimal point, a comma or a letter stops it."],
+  [/values to unpack/,"The number of names on the left of = is not the number of values on the right."],
+  [/x not in list|is not in list/,"remove() and index() raise this when the item is not in the list. in tests for it first."],
+  [/operation on closed file/,"The file was already closed. Reading and writing have to happen inside the with block."],
+  [/^(?:OSError: \[Errno 29\]|EOFError)/,"input() asked for more than there was to read. A graded run has no keyboard: set the value in the code instead."],
+  [/argument is empty/,"max() and min() need at least one value, and got none."],
+];
 // R has no error names, and JavaScript's few cover a lot, so these two match on
 // the message. The JavaScript patterns take Chrome's wording and Safari's.
 // Every pattern is run against the real engines by the verify scripts.
@@ -3618,10 +3654,12 @@ const ERROR_NOTES_JS=[
 function explainError(lang,ex){
   const err=String(ex.error||"").trim();
   if(lang==="r"){ const n=ERROR_NOTES_R.find(([re])=>re.test(ex.detail||err)); return n?[n[1],n[2]]:null; }
-  const last=err.split("\n").pop()||"", m=last.match(/^(\w+(?:Error|Exception))\b/);
+  // "json.decoder.JSONDecodeError: ..." and a bare "StopIteration" count too.
+  const last=err.split("\n").pop()||"", m=last.match(/^((?:\w+\.)*(\w+))(?::|$)/);
   if(!m) return null;
   if(lang==="javascript"){ const n=ERROR_NOTES_JS.find(([re])=>re.test(last)); return n?[m[1],n[2]]:null; }
-  return ERROR_NOTES[m[1]]?[m[1],ERROR_NOTES[m[1]]]:null;
+  const by=ERROR_NOTES_PY.find(([re])=>re.test(last)), text=by?by[1]:Object.prototype.hasOwnProperty.call(ERROR_NOTES,m[2])?ERROR_NOTES[m[2]]:null;
+  return text?[m[1],text]:null;
 }
 // The one line of an error worth repeating: Python puts it last, after the
 // traceback; R's full message, when there is one, says more than its headline.

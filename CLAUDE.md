@@ -285,7 +285,8 @@ transcript has only the headline (`select(zz)` prints `Error: ` and nothing
 more), so `rDetail()` runs quick failures once more with output discarded and
 reads the condition. It is shown, never graded; the transcript is unchanged.
 `explainError(lang, run)` adds one sentence per common mistake in Python, R and
-JavaScript; `tests/r_error_check.mjs` and `js_error_check` run each pattern.
+JavaScript; `py_error_check`, `r_error_check` and `js_error_check` run each one
+in the real engine. `diffReason()` does the same for a wrong output.
 Offline: WebR asks for `translations/DESCRIPTION` with a HEAD request before it
 starts, which a cache cannot answer, so `sw.js` answers it (`runtimeHead`).
 Package lists go network first, package files cache first.
