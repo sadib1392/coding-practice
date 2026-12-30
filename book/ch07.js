@@ -45,7 +45,7 @@ sections: [
   body: [
   ["p","The in and not in operators from the lists chapter work on dictionaries. Tested against keys() (or against the bare dictionary, which is the same check, shorter), they tell you whether a key exists before you commit to fetching it."],
   ["code",">>> fees = {'locker': 2, 'towel': 1}\n>>> 'locker' in fees.keys()\nTrue\n>>> 'sauna' in fees.keys()\nFalse\n>>> 'towel' in fees\nTrue\n>>> 'sauna' not in fees\nTrue"],
-  ["p","Bare in tests keys and only keys. The value 2 is in the dictionary, but 2 in fees answers False, because no key is 2. To search the values, say so with values()."],
+  ["p","The in operator tests keys and only keys. The value 2 is stored in the dictionary, but 2 in fees still answers False, because no key is 2. To search the values, say so with values()."],
   ["code",">>> 2 in fees\nFalse\n>>> 2 in fees.values()\nTrue"],
   ["p","The get() method folds the check and the fetch into one call. It takes a key and a fallback: you get the value when the key exists and the fallback when it does not, and either way the program keeps running."],
   ["code",">>> fees.get('locker', 0)\n2\n>>> fees.get('sauna', 0)\n0\n>>> fees['sauna']\nKeyError: 'sauna'"],
@@ -96,7 +96,7 @@ questions: [
 { sec:2, q:"In a for loop, what do keys(), values(), and items() each hand you, and what type does items() use for each entry?",
   a:"keys() hands you each key, values() each value, items() each whole pair, and items() delivers every pair as a tuple, like ('car', 3), which is why for k, v in tolls.items() unpacks into two names." },
 { sec:3, q:"fees = {'locker': 2, 'towel': 1}. What do 2 in fees and 2 in fees.values() evaluate to, and why do they differ?",
-  a:"False, then True. Bare in tests keys and only keys: no key is 2. The value 2 is only found when you point the test at fees.values()." },
+  a:"False, then True. The in operator tests keys and only keys, and no key is 2. The value 2 is only found when you point the test at fees.values()." },
 { sec:3, q:"When 'sauna' is not a key of fees, what is the difference between fees['sauna'] and fees.get('sauna', 0)?",
   a:"fees['sauna'] raises KeyError: 'sauna' and stops the program. fees.get('sauna', 0) returns the fallback 0 and execution carries on: get() is the lookup for keys that might not be there." },
 { sec:4, q:"profile already has 'theme' set to 'light'. What does profile.setdefault('theme', 'dark') return, and what is profile['theme'] afterward?",

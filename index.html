@@ -119,6 +119,9 @@
   .teal{color:var(--teal)} .sig{color:var(--sig)} .gold{color:var(--gold)}
   .read{font-family:var(--serif);font-size:calc(16.5px * var(--rs,1));line-height:1.72;margin:0 0 13px;color:var(--ink)}
   [data-hl]{-webkit-tap-highlight-color:transparent}
+  code.ic{font-family:var(--mono);font-size:.86em;background:var(--deep);border-radius:4px;padding:.1em .28em;
+    overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  mark.hl code.ic{background:none;padding:0}
   mark.hl{background:var(--hl);color:var(--onHl);border-radius:2px;padding:0 1px;cursor:pointer}
   #hlbtn{position:fixed;display:none;z-index:60;background:var(--fill);color:var(--onFill);border:none;
     border-radius:7px;padding:8px 15px;font-size:13px;font-weight:500;letter-spacing:.03em;
@@ -2774,7 +2777,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v63";
+const APP_VERSION="shell-v64";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -2890,19 +2893,50 @@ function anchorRange(r,txt){
   }
   return null;
 }
+// Code words inside prose (get(), na.rm, sys.argv, ==, the for of "a for
+// loop") are set in the code font when a paragraph is drawn. The text itself
+// is unchanged, so highlights, search and notes keep working on plain words.
+// Only shapes that ordinary English never takes are matched. Built from
+// strings inside a try: Safari before 16.4 rejects lookbehind, and those
+// phones see plain text.
+const CODE_WORDS=(()=>{ try{ return new RegExp([
+  // a call, with its arguments and any method chained on: sort(), ' '.join(x)
+  String.raw`(?:(?:'[^'\n]{0,12}'|"[^"\n]{0,12}")(?=\.\w+\())?(?<![\w.])\.?[A-Za-z_][\w.]*(?:::[\w.]+)?\((?!s\)|es\)|ies\))(?:[^()\n]|\([^()\n]*\)){0,60}\)(?:\.[a-z_]\w*(?:\((?:[^()\n]|\([^()\n]*\)){0,40}\))?)*`,
+  // names_like_this, dotted.names and .methods
+  String.raw`(?<![\w/@.])[A-Za-z_]\w*(?:\.\w+)*_\w*(?:\.\w+)*`,
+  String.raw`(?<![\w./@-])[A-Za-z]\w+\.[a-z_]\w+(?:\.\w+)*(?![\w/@])`,
+  String.raw`(?<![\w.)\]"'])\.[a-z_]\w+`,
+  // indexing: s[1:4], row['qty'], df$score, p$layers[[1]], [1]
+  String.raw`(?<![\w.$])[A-Za-z_][\w.]*(?:\$[A-Za-z_](?:[\w.]*\w)?)?\[\[?[^\]\n]{0,40}\]\]?(?:\[[^\]\n]{1,20}\])*|(?<![\w.$])[A-Za-z_][\w.]*\$[A-Za-z_](?:[\w.]*\w)?|(?<=^|[\s(])\[-?\d[^\]\n]{0,40}\]`,
+  // operators standing alone
+  String.raw`(?<=^|[\s(])(?:===|!==|==|!=|<=|>=|=>|\*\*|//|\+=|-=|\*=|:=|%>%|\|>|<-|->|-->|-\.->|==>|->>|-->>|%in%|%%|%/%|&&|\|\||::|:::|\[\]|\{\}|\[\[ ?\]\]|\[ ?\]|\{\{ ?\}\})(?=$|[\s,.;:)])`,
+  String.raw`\b(?:True|False|TRUE|FALSE|NULL|NaN|NA|undefined|elif|def)\b|\bNone\b(?! of)`,
+  // a keyword named as one: "a for loop", "the in and not in operators"
+  String.raw`\b(?:for|while|if|else|try|except|finally|break|continue|return|import|raise|assert|del|lambda|yield|global)\b(?= (?:loop|statement|clause|block|branch|keyword)s?\b)|\bwith\b(?= (?:statement|block)\b)|\b(?:not in|in)\b(?=(?: and not in)? operators?\b)`,
+].join("|"),"g"); }catch(e){ return null; } })();
+function codeSpans(txt){
+  txt=String(txt==null?"":txt); if(!CODE_WORDS) return [txt];
+  const out=[]; let pos=0;
+  for(const m of txt.matchAll(CODE_WORDS)){
+    if(m.index>pos) out.push(txt.slice(pos,m.index));
+    out.push(el("code",{class:"ic"},m[0])); pos=m.index+m[0].length;
+  }
+  if(pos<txt.length) out.push(txt.slice(pos));
+  return out;
+}
 function hlSpans(key, txt){
   const ranges=(S.highlights&&S.highlights[key])||[];
-  if(!ranges.length) return [txt];
+  if(!ranges.length) return codeSpans(txt);
   const sorted=[...ranges].sort((a,b)=>a[0]-b[0]);
   const nodes=[]; let pos=0;
   for(const r0 of sorted){
     const r=anchorRange(r0,txt); if(!r||r[0]<pos) continue;
     const a=Math.max(0,Math.min(r[0],txt.length)), b=Math.max(a,Math.min(r[1],txt.length));
-    if(a>pos) nodes.push(txt.slice(pos,a));
-    nodes.push(el("mark",{class:"hl",title:"Tap to remove",onclick:(ev)=>{ev.stopPropagation();removeHighlight(key,r0[0],r0[1]);}},txt.slice(a,b)));
+    if(a>pos) nodes.push(...codeSpans(txt.slice(pos,a)));
+    nodes.push(el("mark",{class:"hl",title:"Tap to remove",onclick:(ev)=>{ev.stopPropagation();removeHighlight(key,r0[0],r0[1]);}},...codeSpans(txt.slice(a,b))));
     pos=b;
   }
-  if(pos<txt.length) nodes.push(txt.slice(pos));
+  if(pos<txt.length) nodes.push(...codeSpans(txt.slice(pos)));
   return nodes;
 }
 function hlElK(tag, cls, key, txt){
@@ -3156,7 +3190,7 @@ function render(){
     app.append(tcard);
 
     // playground: free-run scratch for the current language tab
-    const pg=el("div",{class:"card"});
+    const pg=el("div",{class:"card",id:"playground"});
     pg.append(el("span",{class:"lab"},"Playground · "+LANGS[S.lang].label));
     pg.append(el("p",{class:"note",style:"margin-top:4px"},
       S.lang==="mermaid"?"Write Mermaid source and render the diagram in place. Nothing here is graded."
@@ -3317,7 +3351,7 @@ function renderLesson(app){
 
   // common mistakes
   const warn=el("div",{style:"margin-top:16px"});
-  warn.append(el("span",{class:"lab"},"Common mistakes"));
+  warn.append(el("span",{class:"lab",style:"margin-bottom:8px"},"Common mistakes"));
   data.w.forEach((g,k)=>warn.append(hlEl("div","hint",lesson,"w"+k,g)));
   c.append(warn);
 
@@ -3334,7 +3368,8 @@ function renderLesson(app){
       box.append(el("pre",{},p.code));
       const ans=el("div",{style:"display:none;margin-top:10px"});
       ans.append(el("span",{class:"lab"},"Output"),el("pre",{class:"teal",style:"margin-top:6px"},p.out));
-      if(p.why) ans.append(el("p",{class:"why"},p.why));
+      if(p.why) ans.append(el("p",{class:"why"},...codeSpans(p.why)));
+      ans.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>runInTry(p.code,null,"playground")},mmd?"Draw it in the playground ▸":"Run it in the playground ▸"));
       const btn=el("button",{class:"ghost",style:"margin-top:10px"},"Reveal output");
       btn.addEventListener("click",()=>{
         const shown=ans.style.display!=="none";
@@ -3348,7 +3383,7 @@ function renderLesson(app){
   }
 
   const lk=S.lang+"|"+lesson, wasRead=!!(S.lessonsRead&&S.lessonsRead[lk]);
-  c.append(el("button",{class:"ghost",style:"margin:0 0 10px"+(wasRead?";color:var(--teal);border-color:var(--teal)":""),onclick:(e)=>{
+  c.append(el("button",{class:"ghost",style:"margin:24px 0 10px"+(wasRead?";color:var(--teal);border-color:var(--teal)":""),onclick:(e)=>{
     if(S.lessonsRead&&S.lessonsRead[lk]) return;
     if(!S.lessonsRead) S.lessonsRead={};
     S.lessonsRead[lk]=today();
@@ -3367,7 +3402,7 @@ function renderLesson(app){
 function renderTask(app){
   const c=el("div",{class:"card",id:"taskcard"});
   const chOfTask=task.book&&chapterById(task.book);
-  c.append(el("span",{class:"lab"},chOfTask?`${task._review?"Reviewing":"Book exercise"} · Chapter ${chOfTask.n} · ${task.c}`:task._review?`Reviewing: ${task.c}`:task.c),el("h2",{},task.t),el("p",{class:"brief"},task.b));
+  c.append(el("span",{class:"lab"},chOfTask?`${task._review?"Reviewing":"Book exercise"} · Chapter ${chOfTask.n} · ${task.c}`:task._review?`Reviewing: ${task.c}`:task.c),el("h2",{},task.t),el("p",{class:"brief"},...codeSpans(task.b)));
   c.append(el("div",{style:"margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)"},
     el("span",{class:"lab"},MMD_CHECKS[task.t]?"What it must have · checked automatically":task.o!=null?"Expected output · checked automatically":"Expected result · not auto-checkable"),
     MMD_CHECKS[task.t]?el("ul",{class:"note",style:"margin:8px 0 0;padding-left:20px"},...MMD_CHECKS[task.t].map(c=>el("li",{},c[0])))
@@ -3377,7 +3412,7 @@ function renderTask(app){
   const hints=el("div",{style:"margin-top:14px"});
   const drawHints=()=>{
     hints.innerHTML="";
-    task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"HINT "+(i+1)+" OF "+task.h.length),el("br"),h)));
+    task.h.slice(0,hintTier).forEach((h,i)=>hints.append(el("div",{class:"hint"},el("b",{},"HINT "+(i+1)+" OF "+task.h.length),el("br"),...codeSpans(h))));
     if(hintTier<task.h.length) hints.append(el("button",{class:"ghost",onclick:()=>{hintTier++;drawHints();}},hintTier===0?"I'm stuck: nudge me":"Next hint"));
   };
   drawHints();
@@ -3570,7 +3605,7 @@ function renderGrade(app){
       const where=si!=null?`Chapter ${bch.n}, "${bch.sections[si].t}"`:`Chapter ${bch.n}: ${bch.title}`;
       c.append(el("div",{class:"hint",style:"margin-top:16px"},
         el("b",{},"WHERE TO LOOK"),el("br"),
-        (task.fb?task.fb+" ":"")+`This exercise comes from ${where} in ${meta.title||"the book"}. That reading covers exactly this. Reread it, then try again.`));
+        ...codeSpans(task.fb?task.fb+" ":""),`This exercise comes from ${where} in ${meta.title||"the book"}. That reading covers exactly this. Reread it, then try again.`));
       c.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{
         openBook(task.book,si!=null?si:undefined);
         // The task, draft and grade stay in memory; the pill returns to them.
@@ -3737,14 +3772,15 @@ function exampleContext(ch,si,bi){
   for(const [name,[s,i]] of Object.entries(ch.files||{})) files[name]=ch.sections[s].body[i][1]+"\n";
   return {before,files};
 }
-function runInTry(code,ctx){
-  const box=document.querySelector("#btry textarea.runbox"), btn=document.querySelector("#btry button"), echo=document.querySelector("#btry input.echo");
+// where: the box to use, the chapter's Try it or the Practice screen's playground.
+function runInTry(code,ctx,where="btry"){
+  const q=(x)=>document.querySelector("#"+where+" "+x), box=q("textarea.runbox"), btn=q("button"), echo=q("input.echo");
   if(!box||!btn) return;
   const typed=isTranscript(code);
   box.value=typed?typedLines(code):code; box._ctx=ctx||null;
   if(echo) echo.checked=typed;
   try{ box.dispatchEvent(new Event("input")); }catch(e){}
-  const t=document.getElementById("btry"); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:scrollMode(),block:"start"});
+  const t=document.getElementById(where); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:scrollMode(),block:"start"});
   btn.click();
 }
 function renderChapter(app,chId,ch){
@@ -3818,7 +3854,7 @@ function renderChapter(app,chId,ch){
       ta.addEventListener("change",save);
       box.append(ta,saved);
       const ans=el("div",{style:"display:none;margin-top:8px"});
-      ans.append(el("span",{class:"lab"},"Book answer"),el("p",{class:"why"},item.a));
+      ans.append(el("span",{class:"lab"},"Book answer"),el("p",{class:"why"},...codeSpans(item.a)));
       // self-check: compare, then say so. Self-marks pay no XP, only executed
       // code earns rewards: they only drive the review meter.
       const gotB=el("button",{class:"ghost qmark"},"I had it");
@@ -3876,7 +3912,7 @@ function renderChapter(app,chId,ch){
         el("span",{class:"lab"},"Exercise "+(xi+1)),
         el("span",{class:passed?"teal":"meta",style:"font-size:12px"},passed?"PASSED ✓":"")));
       box.append(el("div",{style:"font-size:16px;font-weight:500;margin-top:4px"},ex.t));
-      box.append(el("p",{class:"note",style:"margin-top:4px"},ex.b));
+      box.append(el("p",{class:"note",style:"margin-top:4px"},...codeSpans(ex.b)));
       box.append(el("button",{class:passed?"ghost":"primary",style:"margin-top:10px",onclick:()=>startBookExercise(chId,xi)},passed?"Do it again":"Start exercise"));
       xs.append(box);
     });
@@ -4082,13 +4118,13 @@ function renderLedger(app,solid,shaky){
     const addRow=(m)=>{
       const row=el("div",{class:"quest",style:"flex-direction:column;align-items:stretch;gap:6px"});
       row.append(el("div",{class:"meta"},`${m.book} · Chapter ${m.ch.n} · Question ${m.qi+1}`),
-        el("div",{class:"note",style:"color:var(--ink);font-size:15px"},m.q));
+        el("div",{class:"note",style:"color:var(--ink);font-size:15px"},...codeSpans(m.q)));
       const go=()=>{ openBook(m.chId,m.sec!=null?m.sec:undefined); setTimeout(()=>showBackTo(m.qi),80); };
       // Re-ask it here: answer in your head, reveal, and mark it again.
       const mine=String((((S.book&&S.book.ans)||{})[m.chId]||{})[m.qi]||"").trim();
       const ans=el("div",{style:"display:none"},
         mine?el("span",{class:"lab"},"Your answer"):null, mine?el("p",{class:"why",style:"white-space:pre-wrap;margin-bottom:12px"},mine):null,
-        el("span",{class:"lab"},"Book answer"),el("p",{class:"why"},m.a||""));
+        el("span",{class:"lab"},"Book answer"),el("p",{class:"why"},...codeSpans(m.a)));
       const rev=el("button",{class:"ghost","aria-expanded":"false"},"Reveal answer");
       rev.addEventListener("click",()=>{ const open=ans.style.display==="none"; ans.style.display=open?"block":"none"; rev.textContent=open?"Hide answer":"Reveal answer"; rev.setAttribute("aria-expanded",open?"true":"false"); });
       const got=el("button",{class:"ghost"},"I have it now");

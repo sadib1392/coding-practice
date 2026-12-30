@@ -27,6 +27,13 @@ function makeDom(seedJSON) {
   return dom;
 }
 
+// A range over plain text positions of a paragraph, whose code words sit in
+// elements of their own.
+function setRange(range, node, from, to) {
+  const at = (n) => { let left = n; const it = node.ownerDocument.createTreeWalker(node, 4); let t; while ((t = it.nextNode())) { if (left <= t.data.length) return [t, left]; left -= t.data.length; } };
+  range.setStart(...at(from)); range.setEnd(...at(to));
+}
+
 let fails = 0;
 const check = (c, m) => { if (!c) { console.log('  FAIL:', m); fails++; } else console.log('  ok:', m); };
 const clickIn = (d, t) => {
@@ -67,7 +74,7 @@ setTimeout(async () => {
   const para = card.querySelector('p[data-hl^="book|"]');
   check(!!para, 'book paragraphs are highlightable');
   const range = d.createRange();
-  range.setStart(para.firstChild, 0); range.setEnd(para.firstChild, 10);
+  setRange(range, para, 0, 10);
   const expectHl = para.textContent.slice(0, 10);
   const sel = w.getSelection(); sel.removeAllRanges(); sel.addRange(range);
   d.dispatchEvent(new w.Event('mouseup'));
@@ -372,7 +379,7 @@ setTimeout(async () => {
       && d.querySelector('#btry textarea.runbox').value === 'print("scratch")' && d.querySelector('#bq4 .qans').value === 'half an answer',
       step + ' leaves the revealed answer and typed text alone');
     const para = d.querySelector('#bsec0 p[data-hl]'), key = para.getAttribute('data-hl'), before = para.textContent;
-    const pick = () => { const r = d.createRange(); r.setStart(para.firstChild, 3); r.setEnd(para.firstChild, 20); const sel = w.getSelection(); sel.removeAllRanges(); sel.addRange(r); };
+    const pick = () => { const r = d.createRange(); setRange(r, para, 3, 20); const sel = w.getSelection(); sel.removeAllRanges(); sel.addRange(r); };
     pick(); w.eval('applyHighlight()');
     check(!!para.querySelector('mark.hl') && para.textContent === before, 'a highlight is drawn in its own paragraph');
     intact('highlighting');

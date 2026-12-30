@@ -596,6 +596,41 @@ setTimeout(async () => {
     check(order()[0] === 'lessoncard', 'so does a lesson');
   }
 
+  // --- code words in prose: set in the code font, text untouched ---
+  {
+    const d30 = makeDom(null); await wait(60);
+    const w = d30.window, d = w.document;
+    const words = (t) => { w._t = t; return [...w.eval('el("p",{},...codeSpans(_t))').querySelectorAll('code.ic')].map(x => x.textContent); };
+    const same = (t, want) => { const got = words(t); check(JSON.stringify(got) === JSON.stringify(want), `code words in "${t}": ${got.join(' | ') || 'none'}`); };
+    same("Call sort() or range(1, 5), then ' '.join(names).", ['sort()', 'range(1, 5)', "' '.join(names)"]);
+    same('A for loop and a while loop, but a drink with statements for all.', ['for', 'while']);
+    same('Use na.rm = TRUE with dplyr::filter(x > 1), not == NA.', ['na.rm', 'TRUE', 'dplyr::filter(x > 1)', '==', 'NA']);
+    same('s[1:4] is row["qty"] or df$score. R prints [1] first; see df[1, ] and p$layers[[1]].', ['s[1:4]', 'row["qty"]', 'df$score', '[1]', 'df[1, ]', 'p$layers[[1]]']);
+    same('None of the file(s) is long, e.g. this one. Read it (or skip it) at the end.Then stop', []);
+    // every chapter paragraph keeps its exact text, and old highlights stay put
+    const off = w.eval(`(()=>{ let n=0; for(const l of ["python","r"]) for(const id of BOOKS[l].order) for(const s of chapterById(id).sections) for(const [k,v] of s.body) if(k!=="code"&&el("p",{},...codeSpans(v)).textContent!==v) n++; return n; })()`);
+    check(off === 0, 'no paragraph in either book changes a letter');
+    w.eval('S.lang="python"; view="book"; openBook("ch07",3);');
+    const key = 'book|ch07|s3|b0', p = () => [...d.querySelectorAll('[data-hl]')].find(n => n.dataset.hl === key), full = p().textContent;
+    const a = full.indexOf('against keys'), b = a + 'against keys() (or'.length;
+    w._r = [a, b, full.slice(a, b)]; w.eval(`S.highlights["${key}"]=[[_r[0],_r[1],_r[2]]]; redrawHl("${key}")`);
+    const mk = p().querySelector('mark.hl');
+    check(mk.textContent === 'against keys() (or' && mk.querySelector('code.ic') && p().textContent === full, 'a highlight can run across a code word');
+    mk.querySelector('code.ic').click();
+    check(!p().querySelector('mark') && p().textContent === full, 'and a tap on the code word removes it');
+  }
+
+  // --- a lesson's practice problem runs in the playground ---
+  {
+    const d31 = makeDom(null); await wait(60);
+    const w = d31.window, d = w.document;
+    w.eval('S.lang="python"; view="practice"; task=null; openLessonFor("loops"); window._ran=null; runPython=async(c)=>{ _ran=c; return {ok:true,output:"10"}; };');
+    const run = [...d.querySelectorAll('#lessoncard .prob button')].find(b => /playground/.test(b.textContent));
+    run.click(); await wait(30);
+    const code = w.eval('LESSONS.python.loops.practice[0].code');
+    check(w._ran === code && d.querySelector('#playground textarea.runbox').value === code && /10/.test(d.querySelector('#playground').textContent), 'the code lands in the playground and runs there');
+  }
+
   // --- the book tab opens on where you are, and is never a dead end ---
   {
     const d29 = makeDom(null); await wait(60);
