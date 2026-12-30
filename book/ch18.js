@@ -77,7 +77,7 @@ sections: [
 { t: "JSON files: load and dump",
   body: [
   ["p","loads and dumps work on strings; load and dump work on open file objects: the s is for string. Saving a structure to disk and reloading it later is two short with blocks:"],
-  ["code","import json\nclub = {'name': 'Switchback Hiking Club', 'founded': 2019, 'members': ['Ana', 'Priya', 'Tomas']}\nwith open('club.json', 'w') as file:\n    json.dump(club, file)\nwith open('club.json') as file:\n    data = json.load(file)\nprint(data['members'][1])\nprint(data == club)"],
+  ["code","import json\nclub = {'name': 'Switchback Hiking Club', 'founded': 2019,\n        'members': ['Ana', 'Priya', 'Tomas']}\nwith open('club.json', 'w') as file:\n    json.dump(club, file)\nwith open('club.json') as file:\n    data = json.load(file)\nprint(data['members'][1])\nprint(data == club)"],
   ["code","Priya\nTrue"],
   ["p","The == on the last line is the point: dump then load hands back an equal structure, dict, list, str, int, all preserved. Two mistakes hide among these four names. Handing load a filename string fails, because load wants the open file object, not the file's name. And not every Python value has a JSON spelling; a range, an open file, a function: dumps refuses them."],
   ["code",">>> import json\n>>> json.load('club.json')\nAttributeError: 'str' object has no attribute 'read'\n>>> json.dumps({'laps': range(3)})\nTypeError: Object of type range is not JSON serializable"],

@@ -37,12 +37,12 @@ sections: [
 { t: "INSERT and placeholders",
   body: [
   ["p","INSERT INTO adds rows. Write a question mark in the SQL for every value, and pass the values themselves as a tuple in execute()'s second argument: this is how execute is meant to be called, not an advanced variant. For a stack of rows, executemany() takes the statement once and a list of tuples, and runs it for each one. Continuing the session:"],
-  ["code","cur.execute('INSERT INTO records VALUES (?, ?, ?, ?)', ('Cold Static', 'The Vantas', 1979, 18.0))\nmore = [('Meridian', 'Ada Lune', 1984, 12.5),\n        ('Paper Sun', 'The Vantas', 1981, 9.5),\n        ('Glasshouse', 'Marrow Lane', 1979, 22.0)]\ncur.executemany('INSERT INTO records VALUES (?, ?, ?, ?)', more)\nprint(cur.rowcount)"],
+  ["code","cur.execute('INSERT INTO records VALUES (?, ?, ?, ?)',\n            ('Cold Static', 'The Vantas', 1979, 18.0))\nmore = [('Meridian', 'Ada Lune', 1984, 12.5),\n        ('Paper Sun', 'The Vantas', 1981, 9.5),\n        ('Glasshouse', 'Marrow Lane', 1979, 22.0)]\ncur.executemany('INSERT INTO records VALUES (?, ?, ?, ?)', more)\nprint(cur.rowcount)"],
   ["code","3"],
   ["p","rowcount is how many rows the last statement touched: three, one per tuple in the list. Now the wrong way to build that statement, because you will be tempted: gluing the value into the SQL string with +. It survives exactly until the first title containing an apostrophe."],
   ["code",">>> title = \"Harbor's Edge\"\n>>> cur.execute(\"INSERT INTO records (title) VALUES ('\" + title + \"')\")\nsqlite3.OperationalError: near \"s\": syntax error"],
   ["p","The apostrophe in Harbor's ended the SQL string early, and the parser choked on the leftovers. The deeper problem is that a value glued into the statement can rewrite the statement; the classic SQL injection attack is exactly this bug, aimed. A placeholder never parses the value as SQL, so both problems vanish at once. The same insert, done properly, and then a commit; commit() saves everything so far, and the last section of this chapter is about what that means:"],
-  ["code",">>> n = cur.execute('INSERT INTO records VALUES (?, ?, ?, ?)', (title, 'Lena Vale', 1990, 15.0)).rowcount\n>>> n\n1\n>>> conn.commit()"],
+  ["code",">>> row = (title, 'Lena Vale', 1990, 15.0)\n>>> n = cur.execute('INSERT INTO records VALUES (?, ?, ?, ?)', row).rowcount\n>>> n\n1\n>>> conn.commit()"],
   ["note","Building SQL with + and str() is the bug that works all through testing and dies on real data. Placeholders are not politeness for security teams: they are the normal way to pass values, and the only version worth practising."]
 ]},
 { t: "SELECT, fetchone, and fetchall",
@@ -60,7 +60,7 @@ sections: [
 { t: "WHERE and ORDER BY",
   body: [
   ["p","WHERE filters rows inside the database, before they ever reach Python: no loop, no if. The value you compare against travels in a placeholder, same as an INSERT. ORDER BY sorts the results by a column; both clauses bolt onto the same SELECT:"],
-  ["code",">>> cur.execute('SELECT title FROM records WHERE artist = ? ORDER BY title', ('The Vantas',)).fetchall()\n[('Cold Static',), ('Paper Sun',)]\n>>> cur.execute('SELECT title, price FROM records WHERE price < ? ORDER BY price', (16,)).fetchall()\n[('Paper Sun', 9.5), ('Meridian', 12.5), (\"Harbor's Edge\", 15.0)]"],
+  ["code",">>> by_artist = 'SELECT title FROM records WHERE artist = ? ORDER BY title'\n>>> cur.execute(by_artist, ('The Vantas',)).fetchall()\n[('Cold Static',), ('Paper Sun',)]\n>>> under = 'SELECT title, price FROM records WHERE price < ? ORDER BY price'\n>>> cur.execute(under, (16,)).fetchall()\n[('Paper Sun', 9.5), ('Meridian', 12.5), (\"Harbor's Edge\", 15.0)]"],
   ["p","Add DESC to sort downward. When the sort column has ties, two records from 1979, the order inside the tie is up to SQLite unless you break it yourself with a second sort key:"],
   ["code",">>> cur.execute('SELECT year, title FROM records ORDER BY year DESC, title').fetchall()\n[(1990, \"Harbor's Edge\"), (1984, 'Meridian'), (1981, 'Paper Sun'), (1979, 'Cold Static'), (1979, 'Glasshouse')]"],
   ["note","Without ORDER BY, SQLite returns rows in whatever order is cheapest, usually insertion order, right up until a delete or an index quietly changes that, far from the code that breaks. If a SELECT's order ever matters (because you print it, compare it, or grade it) give it an ORDER BY. The exercises below hold you to this."]

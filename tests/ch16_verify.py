@@ -71,7 +71,8 @@ exec('title = "Harbor\'s Edge"', ns)
 check("SQL glued with + breaks on the apostrophe",
     errline(lambda: eval("cur.execute(\"INSERT INTO records (title) VALUES ('\" + title + \"')\")", ns)),
     'sqlite3.OperationalError: near "s": syntax error')
-exec("n = cur.execute('INSERT INTO records VALUES (?, ?, ?, ?)', (title, 'Lena Vale', 1990, 15.0)).rowcount", ns)
+exec("row = (title, 'Lena Vale', 1990, 15.0)", ns)
+exec("n = cur.execute('INSERT INTO records VALUES (?, ?, ?, ?)', row).rowcount", ns)
 check("placeholder insert rowcount n", repr(eval("n", ns)), "1")
 exec("conn.commit()", ns)
 

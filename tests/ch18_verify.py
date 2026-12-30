@@ -178,7 +178,8 @@ repl_seq("loads: types mapped, dumps, sort_keys, strictness error",
 print("=== section: JSON files: load and dump ===")
 check("dump / load round trip program",
     run("""import json
-club = {'name': 'Switchback Hiking Club', 'founded': 2019, 'members': ['Ana', 'Priya', 'Tomas']}
+club = {'name': 'Switchback Hiking Club', 'founded': 2019,
+        'members': ['Ana', 'Priya', 'Tomas']}
 with open('club.json', 'w') as file:
     json.dump(club, file)
 with open('club.json') as file:

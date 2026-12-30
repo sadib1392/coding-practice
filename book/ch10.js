@@ -35,7 +35,7 @@ sections: [
   ["code","from pathlib import Path\nPath('field_notes/2026').mkdir(parents=True, exist_ok=True)\nprint(Path('field_notes/2026').is_dir())"],
   ["code","True"],
   ["p","Once you hold a path object, its pieces read off as attributes. No file needs to exist for any of these: they are questions about the name, not the disk."],
-  ["code",">>> p = Path('field_notes/2026/day03.txt')\n>>> p.name\n'day03.txt'\n>>> p.stem\n'day03'\n>>> p.suffix\n'.txt'\n>>> p.parent\nPosixPath('field_notes/2026')\n>>> p.parent.parent\nPosixPath('field_notes')"],
+  ["code",">>> entry = Path('field_notes/2026/day03.txt')\n>>> entry.name\n'day03.txt'\n>>> entry.stem\n'day03'\n>>> entry.suffix\n'.txt'\n>>> entry.parent\nPosixPath('field_notes/2026')\n>>> entry.parent.parent\nPosixPath('field_notes')"],
   ["p","name is the last piece, stem is the name without its extension, suffix is the extension with its dot, and parent is everything before the name. parent chains: each extra .parent strips one more layer. The anchor is the root the path hangs from: '/' for an absolute path, and the empty string for a relative one."],
   ["code",">>> Path('/usr/local/notes.txt').anchor\n'/'\n>>> Path('field_notes/day03.txt').anchor\n''"],
   ["note","stem and suffix split on the last dot only: for archive.tar.gz the stem is 'archive.tar' and the suffix is just '.gz'. Code that assumes one dot per filename mis-slices names like these."]

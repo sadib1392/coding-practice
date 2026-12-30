@@ -176,9 +176,9 @@ repl_seq("^ and $ force the whole string to fit",
     ["'B-12'", "None"])
 repl_seq("dot is exactly one character",
     [("import re", True),
-     ("bg = re.compile(r'b.g')", True),
-     ("bg.findall('big bag bug bog')", False),
-     ("bg.search('brig')", False)],
+     ("dot = re.compile(r'b.g')", True),
+     ("dot.findall('big bag bug bog')", False),
+     ("dot.search('brig')", False)],
     ["['big', 'bag', 'bug', 'bog']", "None"])
 repl_seq("dot-star grabs between landmarks",
     [("import re", True),

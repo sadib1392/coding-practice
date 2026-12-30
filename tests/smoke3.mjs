@@ -417,6 +417,16 @@ setTimeout(async () => {
   }
 
 
+  // --- the books' own code passes the style notes the app gives the learner ---
+  {
+    const d30 = makeDom(null); await wait(60);
+    const flagged = d30.window.eval(`(() => { const out = []; for (const id of BOOKS.python.order) { const ch = chapterById(id);
+      ch.sections.forEach((s, si) => s.body.forEach(([k, v], bi) => { if (k !== 'code') return;
+        const f = lint('python', isTranscript(v) ? typedLines(v) : v); if (f.length) out.push(id + ' ' + si + ' ' + bi + ': ' + f[0].m); })); }
+      return out; })()`);
+    check(!flagged.length, 'no Python book example draws a style note' + (flagged.length ? ': ' + flagged.join(' | ') : ''));
+  }
+
 
   console.log(fails === 0 ? '\nSMOKE3: ALL PASS' : `\nSMOKE3: ${fails} FAILURE(S)`);
   process.exit(fails === 0 ? 0 : 1);

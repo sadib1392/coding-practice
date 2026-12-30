@@ -26,7 +26,7 @@ sections: [
   ["p","Index the workbook with a sheet name, like a dictionary, to get a Worksheet object. The active attribute holds the sheet that was selected when the file was last saved, useful when you do not care which sheet is which. Asking for a sheet that does not exist is a KeyError, same as a missing dictionary key:"],
   ["code",">>> sheet = wb['Orders']\n>>> sheet.title\n'Orders'\n>>> wb.active\n<Worksheet \"Orders\">\n>>> wb['Nope']\nKeyError: 'Worksheet Nope does not exist.'"],
   ["p","Index the sheet with a cell name and you get a Cell object: the box, not its contents. The value attribute is the contents. A Cell also knows where it lives: coordinate is the full name, row the number, column_letter the letter."],
-  ["code",">>> sheet['A1']\n<Cell 'Orders'.A1>\n>>> sheet['A1'].value\n'Item'\n>>> c = sheet['B2']\n>>> c.value\n12\n>>> c.coordinate\n'B2'\n>>> c.row\n2\n>>> c.column_letter\n'B'"],
+  ["code",">>> sheet['A1']\n<Cell 'Orders'.A1>\n>>> sheet['A1'].value\n'Item'\n>>> cell = sheet['B2']\n>>> cell.value\n12\n>>> cell.coordinate\n'B2'\n>>> cell.row\n2\n>>> cell.column_letter\n'B'"],
   ["p","Cell names like 'B2' are awkward inside a loop, because they are strings. The sheet's cell() method takes row and column as plain integers instead, which is what you want when a loop variable is doing the counting. The sheet also knows its own size: max_row and max_column are the extent of the data."],
   ["code",">>> sheet.cell(row=2, column=1)\n<Cell 'Orders'.A2>\n>>> sheet.cell(row=2, column=1).value\n'Sourdough'\n>>> sheet.max_row\n4\n>>> sheet.max_column\n3"],
   ["p","Put cell() and a range() together and you can walk a whole column; here column 2, from the header down:"],

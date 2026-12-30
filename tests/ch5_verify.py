@@ -195,7 +195,8 @@ logging.disable(logging.CRITICAL)
 """ + STAIR_FIX)
 check("prose claim: disabled staircase output shrinks to 10", out, "10")
 LOGFILE = """import logging
-logging.basicConfig(filename='cafe_log.txt', level=logging.DEBUG, format='%(levelname)s - %(message)s')
+logging.basicConfig(filename='cafe_log.txt', level=logging.DEBUG,
+                    format='%(levelname)s - %(message)s')
 logging.debug('opening stock counted')
 logging.warning('milk is past its date')"""
 out, d = run_prog(LOGFILE)

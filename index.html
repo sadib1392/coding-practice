@@ -2185,7 +2185,7 @@ function lint(lang,code){
     if(rangeLenOnlyIndexes(code)) f.push({k:"idiomatic",m:"This range(len(x)) loop only reads x[i]. Iterate the items directly, or use enumerate() if you need the number too."});
     if(/==\s*(True|False)\b/.test(code)) f.push({k:"idiomatic",m:"Test truthiness directly: `if flag:`, not `if flag == True:`."});
     if(/\+=\s*["']/.test(code)&&/\bfor\b/.test(code)) f.push({k:"efficiency",m:"Building a string with += in a loop reallocates every pass. Collect into a list, then .join()."});
-    if(lines.length>15&&!/\bdef\b/.test(code)) f.push({k:"readability",m:"Fifteen-plus lines with no function. Give the logic a name."});
+    if(lines.filter(l=>l.trim()&&!/^\s*#/.test(l)).length>20&&!/\bdef\b/.test(code)) f.push({k:"readability",m:"More than twenty lines with no function. Give the logic a name."});
   }
   if(lang==="javascript"){
     if(/\bvar\b/.test(code)) f.push({k:"idiomatic",m:"`var` is legacy. Use const, or let when you genuinely reassign."});
@@ -2662,7 +2662,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v57";
+const APP_VERSION="shell-v58";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], newVersion=false;
 if("serviceWorker" in navigator){

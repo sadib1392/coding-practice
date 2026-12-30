@@ -73,7 +73,7 @@ sections: [
   ["p","A caret at the start of a pattern anchors it to the start of the string; a dollar sign at the end anchors it to the end. Use both and the whole string must fit the pattern, which is what validating a label needs, as opposed to finding a code somewhere inside a sentence:"],
   ["code",">>> bin_pat = re.compile(r'^B-\\d{2}$')\n>>> bin_pat.search('B-12').group()\n'B-12'\n>>> print(bin_pat.search('bin B-12'))\nNone"],
   ["p","The dot matches any single character except a newline. One dot is one character; it never stretches on its own:"],
-  ["code",">>> bg = re.compile(r'b.g')\n>>> bg.findall('big bag bug bog')\n['big', 'bag', 'bug', 'bog']\n>>> print(bg.search('brig'))\nNone"],
+  ["code",">>> dot = re.compile(r'b.g')\n>>> dot.findall('big bag bug bog')\n['big', 'bag', 'bug', 'bog']\n>>> print(dot.search('brig'))\nNone"],
   ["p","Dot-star, .*, is the stretch: any character, zero or more times. It is the standard way to grab everything between two landmarks:"],
   ["code",">>> field = re.compile(r'user=(.*) role=(.*)')\n>>> mo = field.search('user=mira role=admin')\n>>> mo.group(1)\n'mira'\n>>> mo.group(2)\n'admin'"],
   ["p","Dot-star is greedy like every quantifier, and with several possible stopping points that bites. Between the first [ and the last ] below there is a lot of text, and greedy .* takes all of it; .*? stops at the first closer:"],

@@ -126,7 +126,14 @@ for addr in recipients:
 
 print("=== section: Push notifications with ntfy (JSON Lines parsing) ===")
 POLL_PROGRAM = """import json
-poll_text = '{"id":"r7XkQ2ab","time":1786402100,"event":"message","topic":"pl-drill-log-9f3kq","message":"backup finished"}\\n{"id":"c4NwT8pq","time":1786402220,"event":"message","topic":"pl-drill-log-9f3kq","message":"3 files skipped","title":"backup report","priority":4}'
+# Strings side by side inside parentheses join into one.
+poll_text = (
+    '{"id":"r7XkQ2ab","time":1786402100,"event":"message",'
+    '"topic":"pl-drill-log-9f3kq","message":"backup finished"}\\n'
+    '{"id":"c4NwT8pq","time":1786402220,"event":"message",'
+    '"topic":"pl-drill-log-9f3kq","message":"3 files skipped",'
+    '"title":"backup report","priority":4}'
+)
 notes = []
 for line in poll_text.splitlines():
     notes.append(json.loads(line))
