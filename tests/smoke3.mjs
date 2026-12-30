@@ -328,6 +328,15 @@ setTimeout(async () => {
     check(hits.length > 0 && hits.every(h => /enumerate/i.test(h.text)), 'search finds "enumerate" in the Python book');
     check(w.eval('searchBooks("tibble")').some(h => h.lang === 'r'), 'search reaches the R book too');
     check(w.eval('searchBooks("e")').length === 0, 'one letter returns nothing');
+    const top = (q, l) => w.eval(`S.lang=${JSON.stringify(l || 'python')}; (h=>h?(h.lesson?"lesson ":h.chId+" ")+h.where:"none")(searchBooks(${JSON.stringify(q)})[0])`);
+    const want = [['while', 'ch03 The while statement'], ['list comprehension', 'lesson list comprehensions'], ['read a file', 'ch10 Reading files: open, read, close'], ['for loop', 'ch03 for loops and the range() function'],
+      ['for loop', 'r27 for loops', 'r'], ['join', 'ch08 Joining and splitting'], ['join', 'lesson joins', 'r'], ['loop through a dictionary', 'ch07 Looping: keys(), values(), and items()'], ['closures', 'lesson closures']];
+    const off = want.filter(([q, t, l]) => top(q, l) !== t).map(([q, , l]) => `${q}: ${top(q, l)}`);
+    check(!off.length, 'the best match comes first' + (off.length ? ' ' + off.join('; ') : ''));
+    w.eval('S.lang="python"; view="book"; bookCh=null; bookQuery="closures"; render()');
+    [...d.querySelectorAll('button')].find(b => /Lesson · JavaScript/.test(b.textContent)).click();
+    check(w.eval('S.lang') === 'javascript' && /closures/.test(d.querySelector('#lessoncard h2').textContent), 'a lesson opens from the search, in its own language');
+    w.eval('S.lang="python"; bookQuery=""; lesson=null;');
     w.eval('markQuiz("ch03",0,false); view="ledger"; render();');
     const rv = [...d.querySelectorAll('.card')].find(c => /Questions to revisit/.test(c.textContent));
     const got = [...rv.querySelectorAll('button')].find(b => b.textContent === 'I have it now');

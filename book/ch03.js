@@ -21,7 +21,7 @@ sections: [
   ["code","n = 1\nwhile n <= 5:\n    print('lap ' + str(n))\n    n = n + 1\nprint('done')"],
   ["code","lap 1\nlap 2\nlap 3\nlap 4\nlap 5\ndone"],
   ["p","Each pass through the block is called an iteration. This loop runs five iterations, and the condition is evaluated six times: the sixth check, with n at 6, is the one that answers False and ends the loop. The n = n + 1 line is what moves the loop toward that ending; a while loop only stops if something inside it changes what the condition measures."],
-  ["note","Delete the n = n + 1 line and n stays 1, every check answers True, and the loop runs forever: an infinite loop, the classic loop bug. In a terminal, ctrl-C forces a stuck program to stop; if you ran it in this app, reload the page. Then find the variable the condition depends on and ask which line was supposed to change it."]
+  ["note","Delete the n = n + 1 line and n stays 1, every check answers True, and the loop runs forever: an infinite loop, the classic loop bug. In a terminal, ctrl-C forces a stuck program to stop; in this app, code that is still running after 5 seconds is stopped for you. Then find the variable the condition depends on and ask which line was supposed to change it."]
 ]},
 { t: "Waiting for the right answer",
   body: [
@@ -48,7 +48,7 @@ sections: [
   ["code","1\n2\n4\n5\n7\n8"],
   ["p","On the passes where n reaches 3 and 6, the continue fires and the print is skipped; every other pass falls past the if and prints. The count still advances on every pass, because the n = n + 1 sits safely above the continue."],
   ["note","That position is load-bearing. Move n = n + 1 below the if and the very first pass jams: n is 0, 0 % 3 is 0, continue jumps back before the counter moves, and the same pass repeats forever, printing nothing. When a loop with continue hangs, ask what the continue is jumping over."],
-  ["p","Conditions are not limited to comparisons: any value can stand where True or False is expected, because every value counts as either truthy or falsy. Of the types met so far, 0, 0.0, and the empty string are falsy; everything else is truthy. Passing a value to bool() shows which side it falls on:"],
+  ["p","Conditions are not limited to comparisons: any value can stand where True or False is expected, because every value counts as either truthy or falsy. Of the values met so far, False, 0, 0.0, and the empty string are falsy; everything else is truthy. Passing a value to bool() shows which side it falls on:"],
   ["code",">>> bool(0)\nFalse\n>>> bool(0.0)\nFalse\n>>> bool('')\nFalse\n>>> bool(7)\nTrue\n>>> bool('ok')\nTrue"],
   ["p","Truthiness is why while tickets: below is a working condition. It reads as while tickets is not zero, and the loop ends at the exact moment the count runs out:"],
   ["code","tickets = 3\nwhile tickets:\n    print('ticket ' + str(tickets) + ' sold')\n    tickets = tickets - 1\nprint('none left')"],
@@ -77,7 +77,7 @@ sections: [
 ]},
 { t: "Modules, random numbers, and sys.exit()",
   body: [
-  ["p","Python's standard library arrives as modules: named bundles of functions that exist for your program only after an import statement. Use one without importing it and the name is simply undefined:"],
+  ["p","Python's standard library arrives as modules: named bundles of functions that exist for your program only after an import statement. Use one without importing it and the name is undefined. Recent versions of Python add a hint to this message, asking whether you forgot the import:"],
   ["code",">>> random.randint(1, 6)\nNameError: name 'random' is not defined"],
   ["p","One line cures that for the whole program. random.randint(a, b) returns a whole number from a to b with both ends included, which makes the program below a six-sided die:"],
   ["code","import random\nprint('You rolled a ' + str(random.randint(1, 6)))"],
@@ -112,7 +112,7 @@ questions: [
 { sec:3, q:"What is the difference between break and continue?",
   a:"break ends the loop entirely: execution resumes after the block, and the condition is never consulted again. continue ends only the current pass: execution jumps back to the condition, and the loop may well keep going." },
 { sec:3, q:"Which values are falsy, and what does that make a condition like while n: mean?",
-  a:"Of the types met so far: 0, 0.0, and the empty string. Everything else is truthy. while n: behaves like while n != 0: the loop runs until n reaches zero." },
+  a:"Of the values met so far: False, 0, 0.0, and the empty string. Everything else is truthy. while n: behaves like while n != 0: the loop runs until n reaches zero." },
 { sec:4, q:"What values does range(4) produce, and how many times does for i in range(4): run its block?",
   a:"0, 1, 2, 3: starting at 0 and stopping before 4. The block runs four times: the argument is the number of iterations, not the last value." },
 { sec:4, q:"What does range(2, 11, 3) produce?",

@@ -59,7 +59,7 @@ sections: [
 ]},
 { t: "Augmented assignment and list methods",
   body: [
-  ["p","total = total + 6 has a shorthand: total += 6. Every arithmetic operator has an augmented form (-=, *=, /=, %=), and += also works on lists, tacking one list onto the end of another. The pattern is always the same: take what the variable holds, apply the operator, store the result back."],
+  ["p","total = total + 6 has a shorthand: total += 6. Every arithmetic operator has an augmented form (-=, *=, /=, %=), and += also works on lists, tacking one list onto the end of another. With numbers and strings the pattern is always the same: take what the variable holds, apply the operator, store the result back. With a list, += adds to the list that is already there instead of building a new one."],
   ["code",">>> total = 0\n>>> total += 6\n>>> total += 4\n>>> total\n10\n>>> tags = ['new']\n>>> tags += ['sale']\n>>> tags\n['new', 'sale']"],
   ["p","A method is a function that belongs to a value, called with a dot after it. Lists carry a toolbox of them, and the first job is finding things: index() returns the position of the first matching item, ignoring any later duplicates. Asking for a value that is not in the list raises a ValueError, so the in guard from the last section earns its keep here."],
   ["code",">>> spices = ['clove', 'anise', 'mace', 'anise']\n>>> spices.index('anise')\n1"],
@@ -129,7 +129,7 @@ sections: [
 ]},
 { t: "Summary",
   body: [
-  ["p","A list keeps values in order and changes in place: indexes and slices read it, assignment and del edit it, and methods (append(), insert(), remove(), pop(), sort(), reverse()) reshape it while returning None rather than a new list. for walks it, in and not in interrogate it, enumerate() numbers it, and random.choice() and random.shuffle() gamble with it. Tuples are the immutable relatives, and strings turn out to have been immutable sequences all along."],
+  ["p","A list keeps values in order and changes in place: indexes and slices read it, assignment and del edit it, and methods (append(), insert(), remove(), pop(), sort(), reverse()) reshape it in place rather than building a new list, and all of them return None except pop(), which hands back the item it removed. for walks it, in and not in interrogate it, enumerate() numbers it, and random.choice() and random.shuffle() gamble with it. Tuples are the immutable relatives, and strings turn out to have been immutable sequences all along."],
   ["p","The deepest idea in the chapter is the reference: variables point at lists rather than contain them, so = shares a list where copy.copy(), or a full slice, duplicates it, and copy.deepcopy() duplicates nested lists too. Answer the questions from memory before revealing the answers, then clear the graded exercises below. The next chapter is Chapter 7, Dictionaries and Structuring Data: a container that looks values up by name instead of by position."]
 ]}
 ],

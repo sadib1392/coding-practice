@@ -24,7 +24,7 @@ sections: [
 ]},
 { t: "The integer, floating-point, and string data types",
   body: [
-  ["p","Every value has a data type. A whole number like -2 or 30 is an integer (int). A number with a decimal point like 3.25 is a floating-point number (float). Text is a string (str), written inside quotes: 'Hello'. The type decides what the value can do, and 4 the int is a different value from 4.0 the float and '4' the string, even though a person reads all three the same way."],
+  ["p","Every value has a data type. A whole number like -2 or 30 is an integer (int). A number with a decimal point like 3.25 is a floating-point number (float). Text is a string (str), written inside quotes: 'Hello'. The type decides what the value can do, and 4 is an int, 4.0 is a float, and '4' is a string: three different types, even though a person reads all three the same way."],
   ["code",">>> 5 - 2.5\n2.5\n>>> 'Hello'\n'Hello'"],
   ["p","Mixing ints and floats in arithmetic is fine: the result is a float. Mixing numbers and strings is not: Python refuses to guess whether you wanted addition or joining, and raises a TypeError instead. That strictness feels fussy for a week and then starts catching your bugs for you."],
   ["code",">>> 'Alice' + 42\nTypeError: can only concatenate str (not \"int\") to str"]
@@ -56,7 +56,7 @@ sections: [
   ["p","The first line is a comment. Anything after a # is ignored by Python; it exists for the human reader. print() displays whatever value you hand it on the screen. input() waits for the user to type a line and press enter, then hands that line back, and this is the detail that bites everyone once: input() always returns a string, even when the user types digits."],
   ["p","len() takes a string and returns the number of characters in it, as an integer. That is why the program wraps it in str() before joining it to other text: len(my_name) is a number, and + will not join a number to a string."],
   ["code",">>> len('hello')\n5\n>>> str(29)\n'29'\n>>> int('42')\n42\n>>> float('3.14')\n3.14"],
-  ["p","str(), int(), and float() convert a value to that type, which is how you cross between text and numbers on purpose. Two conversions worth memorizing: int('42') parses digits into a number and raises ValueError on anything else, and int(7.7) truncates to 7; it drops the fraction, it does not round."],
+  ["p","str(), int(), and float() convert a value to that type, which is how you cross between text and numbers on purpose. Two conversions worth memorizing: int('42') parses digits into a number and raises ValueError on text that is not a whole number, and int(7.7) truncates to 7; it drops the fraction, it does not round."],
   ["code",">>> int(7.7)\n7\n>>> int('hello')\nValueError: invalid literal for int() with base 10: 'hello'"],
   ["p","That is the whole machinery of the age line: input() produces the string '4', int() turns it into 4, adding 1 gives 5, and str() turns it back into '5' so print() can join it into the sentence."]
 ]},
@@ -109,13 +109,13 @@ exercises: [
   o:"My name is Ada\nNext year I will be 37",
   h:["Joining a number into text needs a conversion.",
      "+ joins strings only; str() turns the number into text first.",
-     "print('My name is ' + name), then print('Next year I will be ' + str(age + 1))"]},
+     "The first print joins 'My name is ' and name. The second joins its label and str() wrapped around age + 1"]},
 { c:"variables & types", t:"Minutes in a week", book:"ch01", sec:3,
   fb:"Store 60 * 24 once under a clear name and reuse the variable. If your second line repeated the arithmetic, reread how assignment works.",
   b:"Store the number of minutes in a day (60 * 24) in a variable and print it. Then print the number of minutes in a week using that variable.",
   o:"1440\n10080",
   h:["Compute once, store it, reuse the variable.",
      "The second line is your variable times 7.",
-     "minutes_per_day = 60 * 24, print it, then print(minutes_per_day * 7)"]}
+     "Three lines: store the minutes in a day under a name, print that name, then print it multiplied by the days in a week"]}
 ]
 };

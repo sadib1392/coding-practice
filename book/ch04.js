@@ -88,7 +88,7 @@ sections: [
   ["p","try and except let a program survive an expected error. The risky code goes in the try clause; when the named error is raised there, execution jumps to the except clause, runs it, and the program continues instead of crashing:"],
   ["code","def per_person(bill, people):\n    try:\n        return bill / people\n    except ZeroDivisionError:\n        print('Cannot split by zero')\n\nprint(per_person(60, 4))\nprint(per_person(60, 0))\nprint(per_person(60, 3))"],
   ["code","15.0\nCannot split by zero\nNone\n20.0"],
-  ["p","The None in that output is the last section paying off. On the zero call, the except clause prints its message and the function ends without reaching a return, so the call evaluates to None, and the outer print displays it. The batch then carries on: the 60 and 3 call still produces 20.0."],
+  ["p","The None in that output is the section on None paying off. On the zero call, the except clause prints its message and the function ends without reaching a return, so the call evaluates to None, and the outer print displays it. The batch then carries on: the 60 and 3 call still produces 20.0."],
   ["p","Where you put the try matters. Catching around the calls instead of inside the function also stops the crash, but execution never jumps back into a try clause once it has left; the rest of the batch is abandoned:"],
   ["code","def per_person(bill, people):\n    return bill / people\n\ntry:\n    print(per_person(60, 4))\n    print(per_person(60, 0))\n    print(per_person(60, 3))\nexcept ZeroDivisionError:\n    print('Cannot split by zero')"],
   ["code","15.0\nCannot split by zero"],

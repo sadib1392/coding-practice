@@ -60,7 +60,7 @@ sections: [
 ]},
 { t: "Walking a directory tree",
   body: [
-  ["p","Filing one file is a line; filing a whole tree needs a loop that visits every folder, however deep. That loop is os.walk. Give it a top folder and it yields one pass per folder anywhere below: each pass hands over three things: the folder's path, a list of its subfolder names, and a list of its filenames."],
+  ["p","Filing one file is a line; filing a whole tree needs a loop that visits every folder, however deep. That loop is os.walk. Give it a top folder and it yields one pass for that folder and one for every folder below it: each pass hands over three things: the folder's path, a list of its subfolder names, and a list of its filenames."],
   ["code","import os\nfrom pathlib import Path\nos.makedirs('expedition/photos', exist_ok=True)\nos.makedirs('expedition/notes', exist_ok=True)\nPath('expedition/packing.txt').write_text('rope, tent')\nPath('expedition/photos/ridge.png').write_text('not a real png')\nPath('expedition/photos/river.png').write_text('also fake')\nPath('expedition/notes/day1.txt').write_text('set off late')\nfor folder, subfolders, files in os.walk('expedition'):\n    subfolders.sort()\n    print('folder:', folder)\n    for name in sorted(files):\n        print('  file:', name)"],
   ["code","folder: expedition\n  file: packing.txt\nfolder: expedition/notes\n  file: day1.txt\nfolder: expedition/photos\n  file: ridge.png\n  file: river.png"],
   ["p","Read the output against the code: three folders, three passes. The loop variable folder carries the joined path ('expedition/notes', not just 'notes'), so folder + '/' + name is a usable path for any file the pass hands you. That is the pattern every bulk operation builds on: walk, and inside the walk, act on each file."],
@@ -110,7 +110,7 @@ questions: [
 { sec:3, q:"Why prefer send2trash over os.remove in a real desktop script, and why can it not run in this app?",
   a:"send2trash moves files to the operating system's trash, so a wrong path is recoverable; os.remove destroys immediately. It is a third-party package that needs a desktop trash can: this app's Python runs in the browser on an in-memory filesystem with neither the package nor a trash to send anything to." },
 { sec:4, q:"What three things does os.walk hand your loop on each pass?",
-  a:"The current folder's path, the list of its subfolder names, and the list of its filenames. One pass arrives for every folder anywhere under the top one, and the path joins with a filename to make a usable relative path." },
+  a:"The current folder's path, the list of its subfolder names, and the list of its filenames. One pass arrives for the top folder and one for every folder under it, and the path joins with a filename to make a usable relative path." },
 { sec:4, q:"os.walk visits folders in whatever order the filesystem supplies. How do you make a walk deterministic, and why does sorting the subfolder list in place change more than your printing?",
   a:"Sort both lists yourself. Sorting the filenames only tidies your own output, but the subfolder list is os.walk's route plan: the walk descends top-down into exactly those names, so sorting that list in place fixes the order folders are visited in." },
 { sec:5, q:"A loop zips three files by calling zipfile.ZipFile('backup.zip', 'w') once per file. What does the finished archive hold, and what is the fix?",

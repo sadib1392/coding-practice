@@ -2924,7 +2924,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v78";
+const APP_VERSION="shell-v79";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -4061,13 +4061,13 @@ function renderBook(app){
     el("div",{style:"margin-top:10px"},el("a",{class:"extlink",href:META.url,target:"_blank",rel:"noopener",style:"font-size:14px"},"Read the original online →")));
   app.append(head);
 
-  // Search across both books: prose, notes, code and questions.
+  // Search across both books and the lessons: prose, notes, code, questions.
   const sc=el("div",{class:"card"});
-  const q=el("input",{type:"search",placeholder:"Search both books",autocapitalize:"off",autocorrect:"off",spellcheck:"false","aria-label":"Search both books",
+  const q=el("input",{type:"search",placeholder:"Search the books and lessons",autocapitalize:"off",autocorrect:"off",spellcheck:"false","aria-label":"Search the books and lessons",
     style:"width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);font-family:var(--sans)"});
   const res=el("div",{"aria-live":"polite"});
   q.value=bookQuery;
-  const run=()=>{ bookQuery=q.value; res.innerHTML=""; drawSearch(res,bookQuery); };
+  const run=()=>{ if(q.value!==bookQuery) bookMore=false; bookQuery=q.value; res.innerHTML=""; drawSearch(res,bookQuery); };
   q.addEventListener("input",()=>{ clearTimeout(q._t); q._t=setTimeout(run,250); });
   sc.append(el("span",{class:"lab",style:"margin-bottom:8px"},"Search"),q,res);
   if(bookQuery) drawSearch(res,bookQuery);
@@ -4350,47 +4350,85 @@ function renderChapter(app,chId,ch){
   app.append(c);
 }
 
-let bookQuery="";
-// Plain substring search, case-insensitive, over every loaded chapter of
-// both books. Returns at most 40 hits, in book order.
+let bookQuery="", bookMore=false;
+// Where a word starts in a text ("file" finds "files" but not "profile"), or
+// -1. Checked by hand: Safari before 16.4 has no lookbehind.
+function wordAt(text,w,from){
+  for(let i=text.indexOf(w,from||0);i>=0;i=text.indexOf(w,i+1))
+    if(!i||!/\w/.test(text[i-1])||!/\w/.test(w[0])) return i;
+  return -1;
+}
+// Search over every loaded chapter of both books and every lesson. A match in
+// a title ranks first, then how often a passage says it; a query of several
+// words also finds passages that hold all of them apart. The language on
+// screen comes ahead of the others.
 function searchBooks(query){
-  const needle=String(query||"").trim().toLowerCase(); if(needle.length<2) return [];
-  const hits=[];
+  const phrase=String(query||"").trim().toLowerCase().replace(/\s+/g," "); if(phrase.length<2) return [];
+  let words=phrase.split(" ").filter(w=>!["a","an","the","to","of","in","how","do","i","is"].includes(w)); if(!words.length) words=[phrase];
+  const hits=[]; let n=0;
+  const add=(hit,title,blocks,weight)=>{
+    const t=title.toLowerCase(), low=blocks.map(x=>String(x).toLowerCase());
+    let score=0, at=-1, mark=phrase;
+    const ti=wordAt(t,phrase), whole=(x,i)=>!/\w/.test(phrase.slice(-1))||/^(s?)(\W|$)/.test(x.slice(i+phrase.length));
+    // "join" in "Joining and splitting" counts for less than the word itself.
+    if(ti>=0) score=whole(t,ti)?100-Math.min(20,t.length-phrase.length):40;
+    else if(words.every(w=>wordAt(t,w)>=0)) score=75;
+    let said=0; low.forEach((x,k)=>{ for(let i=wordAt(x,phrase);i>=0;i=wordAt(x,phrase,i+1)){ said+=whole(x,i)?1:0.2; if(at<0) at=k; } });
+    if(said) score+=30+Math.min(20,said*2);
+    else if(words.length>1&&words.every(w=>low.some(x=>wordAt(x,w)>=0))){
+      // The one passage with all the words, or failing that just the section.
+      at=low.findIndex(x=>words.every(w=>wordAt(x,w)>=0)); score+=at>=0?20:4;
+      if(at<0) at=low.findIndex(x=>wordAt(x,words[0])>=0);
+      mark=words.find(w=>wordAt(low[at],w)>=0);
+    }else if(!score){ at=low.findIndex(x=>x.includes(phrase)); if(at<0&&!t.includes(phrase)) return; score=8; }
+    if(!score) return;
+    if(/^summary$/i.test(title)) score-=15;
+    hits.push({...hit,where:title,text:at>=0?String(blocks[at]):title,mark,score:score+weight+(hit.lang===S.lang?95:0),n:n++});
+  };
   for(const lang of ["python","r"]){
     const bk=bookFor(lang); if(!bk) continue; const chs=bk.chapters();
     for(const id of bk.order){
       const ch=chs[id]; if(!ch) continue;
-      ch.sections.forEach((sec,si)=>{
-        const inTitle=sec.t.toLowerCase().includes(needle);
-        let text=inTitle?sec.t:null;
-        if(!text) for(const [,v] of sec.body){ if(String(v).toLowerCase().includes(needle)){ text=String(v); break; } }
-        if(text) hits.push({chId:id,ch,lang,si,where:sec.t,text});
-      });
-      ch.questions.forEach((it,qi)=>{ if(it.q.toLowerCase().includes(needle)) hits.push({chId:id,ch,lang,si:typeof it.sec==="number"?it.sec:null,qi,where:`Question ${qi+1}`,text:it.q}); });
-      if(hits.length>=40) return hits.slice(0,40);
+      ch.sections.forEach((sec,si)=>add({chId:id,ch,lang,si},sec.t,sec.body.map(x=>x[1]),0));
+      ch.questions.forEach((it,qi)=>add({chId:id,ch,lang,si:typeof it.sec==="number"?it.sec:null,qi},`Question ${qi+1}`,[it.q],-14));
     }
   }
-  return hits;
+  for(const lang in LESSONS) for(const c in LESSONS[lang]){ const l=LESSONS[lang][c];
+    add({lang,lesson:c},c,[l.i,...(l.read||[]),...l.s.map(x=>x.join("  ")),...l.w],2); }
+  return hits.sort((x,y)=>y.score-x.score||x.n-y.n);
 }
+// A stretch of the text around the match, cut between words.
 function snippet(text,needle){
-  const t=String(text).replace(/\s+/g," "), i=t.toLowerCase().indexOf(needle);
-  if(i<0) return [t.slice(0,120)];
-  const a=Math.max(0,i-50), b=Math.min(t.length,i+needle.length+70);
+  const t=String(text).replace(/\s+/g," "), low=t.toLowerCase(); let i=wordAt(low,needle); if(i<0) i=low.indexOf(needle);
+  if(i<0) return [t.length>120?t.slice(0,t.lastIndexOf(" ",120))+"…":t];
+  let a=Math.max(0,i-50), b=Math.min(t.length,i+needle.length+70);
+  if(a){ const sp=t.indexOf(" ",a); if(sp>=0&&sp<i) a=sp+1; }
+  if(b<t.length){ const sp=t.lastIndexOf(" ",b); if(sp>i+needle.length) b=sp; }
   return [(a?"…":"")+t.slice(a,i), el("mark",{},t.slice(i,i+needle.length)), t.slice(i+needle.length,b)+(b<t.length?"…":"")];
+}
+function openLessonIn(lang,c){
+  if(S.lang!==lang){ if(runGoing()) return; S.lang=lang; persist(); }
+  view="practice"; openLessonFor(c);
 }
 function drawSearch(box,query){
   const needle=String(query||"").trim().toLowerCase();
   if(needle.length<2){ if(needle) box.append(el("p",{class:"note",style:"margin-top:8px"},"Type at least two letters.")); return; }
-  const hits=searchBooks(needle);
-  box.append(el("p",{class:"meta",style:"margin-top:10px"},hits.length?`${hits.length>=40?"First 40":hits.length} match${hits.length===1?"":"es"}`:"No matches in either book."));
-  hits.forEach(h=>{
-    const bookName=h.lang==="r"?"R for Data Science":"Automate the Boring Stuff";
-    box.append(el("button",{class:"ghost",style:"display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px",onclick:()=>{
-      if(h.qi!=null) openQuestion(h.chId,h.qi); else openBook(h.chId,h.si);
+  const hits=searchBooks(needle), FIRST=8;
+  box.append(el("p",{class:"meta",style:"margin-top:10px"},hits.length?`${hits.length} match${hits.length===1?"":"es"}${hits.length>FIRST?", best first":""}`:"No matches in the books or the lessons."));
+  const draw=(h)=>{
+    const from=h.lesson?`Lesson · ${LANGS[h.lang].label}`:`${h.lang==="r"?"R for Data Science":"Automate the Boring Stuff"} · Chapter ${h.ch.n}`;
+    return el("button",{class:"ghost",style:"display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px",onclick:()=>{
+      if(h.lesson) openLessonIn(h.lang,h.lesson); else if(h.qi!=null) openQuestion(h.chId,h.qi); else openBook(h.chId,h.si);
     }},
-      el("div",{class:"meta"},`${bookName} · Chapter ${h.ch.n} · ${h.where}`),
-      el("div",{style:"font-size:14px;margin-top:4px;line-height:1.45"},...snippet(h.text,needle))));
-  });
+      el("div",{class:"meta"},from),
+      el("div",{style:"font-size:15px;font-weight:500;margin-top:3px;line-height:1.35"},h.where),
+      h.text===h.where?null:el("div",{style:"font-size:14px;margin-top:4px;line-height:1.45"},...snippet(h.text,h.mark)));
+  };
+  hits.slice(0,bookMore?40:FIRST).forEach(h=>box.append(draw(h)));
+  if(!bookMore&&hits.length>FIRST){
+    const more=el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{ bookMore=true; const next=hits.slice(FIRST,40).map(draw); more.replaceWith(...next); try{ next[0].focus({preventScroll:true}); }catch(e){} }},`Show ${Math.min(40,hits.length)-FIRST} more`);
+    box.append(more);
+  }
 }
 // Everything you marked or wrote in this book: highlighted passages and your
 // answers to the questions, by chapter. Read from what is already stored.

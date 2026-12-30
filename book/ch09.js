@@ -26,7 +26,7 @@ sections: [
   ["code",">>> print(code_pat.search('no codes in this sentence'))\nNone"],
   ["p","That None is not a technicality: it is the branch your code has to handle. Call group() on it and the program stops:"],
   ["code",">>> mo = code_pat.search('no codes in this sentence')\n>>> mo.group()\nAttributeError: 'NoneType' object has no attribute 'group'"],
-  ["p","The r prefix on the pattern string matters. An ordinary string runs through Python's own escape processing before re ever sees it: chapter 1's \\n and \\t are rewritten into real newline and tab characters. A raw string switches that off, so the backslashes you type are the backslashes the regex engine receives. The two-character sequence \\b means word boundary to re, but in an ordinary string Python swallows it into a single backspace character first:"],
+  ["p","The r prefix on the pattern string matters. An ordinary string runs through Python's own escape processing before re ever sees it: chapter 8's \\n and \\t are rewritten into real newline and tab characters. A raw string switches that off, so the backslashes you type are the backslashes the regex engine receives. The two-character sequence \\b means word boundary to re, but in an ordinary string Python swallows it into a single backspace character first:"],
   ["code",">>> len('\\b')\n1\n>>> len(r'\\b')\n2"],
   ["note","Check for None before calling group(). The AttributeError above means search() found nothing and the code assumed it found something, the standard crash of this chapter. Test the result with if mo != None: before touching group()."]
 ]},
@@ -66,7 +66,7 @@ sections: [
   ["code",">>> re.compile(r'[aeiou]').findall('Forklift out of service')\n['o', 'i', 'o', 'u', 'o', 'e', 'i', 'e']\n>>> re.compile(r'[^aeiou ]').findall('bay nine')\n['b', 'y', 'n', 'n']"],
   ["p","Be precise about what a class contains. [0-57] is not the numbers zero through fifty-seven; it is the range 0-5 plus the single character 7, because ranges bind one character at a time:"],
   ["code",">>> re.compile(r'[0-57]').findall('0123456789')\n['0', '1', '2', '3', '4', '5', '7']"],
-  ["note","Adding parentheses to a findall() pattern quietly changes its return type. You group part of the pattern for readability, and the list of strings you were looping over becomes a list of tuples, and the breakage shows up wherever the list is used, not on the line you edited."]
+  ["note","Adding parentheses to a findall() pattern quietly changes its return type. Add one pair and the list holds only the text inside the parentheses, not the whole match; add two or more and it becomes a list of tuples. The breakage shows up wherever the list is used, not on the line you edited."]
 ]},
 { t: "Anchors, the dot, and dot-star",
   body: [
@@ -116,7 +116,7 @@ questions: [
 { sec:3, q:"The question mark appears in r'(sub)?section' and in r'\\d{4,6}?'. What does it mean in each?",
   a:"After a group it means optional: zero or one sub. After a quantifier it means non-greedy: match the shortest length allowed, so \\d{4,6}? takes four digits from '493218' where plain \\d{4,6} takes all six." },
 { sec:4, q:"What does findall() return for a pattern with no groups, and for a pattern with two groups?",
-  a:"With no groups (or one), a list of the matched strings. With two or more groups, a list of tuples: one tuple per match, one element per group. Adding parentheses to a pattern changes the shape of findall()'s result." },
+  a:"With no groups, a list of the matched strings. With exactly one group, a list of only the text that group caught. With two or more groups, a list of tuples: one tuple per match, one element per group. Adding parentheses to a pattern changes the shape of findall()'s result." },
 { sec:4, q:"What text do \\d, \\w, and \\s each match, and what do their uppercase versions do?",
   a:"\\d is any digit, \\w a word character (letter, digit, or underscore), and \\s a whitespace character. The uppercase forms match the opposite: \\D any non-digit, \\W any non-word character, \\S any non-whitespace." },
 { sec:4, q:"What does [^aeiou] match, and how is that caret different from the caret in r'^B-\\d{2}'?",
