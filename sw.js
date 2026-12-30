@@ -1,5 +1,5 @@
 /* Practice Log service worker */
-const SHELL = "shell-v60";
+const SHELL = "shell-v61";
 const RUNTIME = "pyodide-v1";
 
 const APP_FILES = [
@@ -81,6 +81,9 @@ self.addEventListener("activate", (e) => {
       .then((keys) => Promise.all(
         keys.filter((k) => k !== SHELL && k !== RUNTIME).map((k) => caches.delete(k))
       ))
+      // The module build of Mermaid the app used before is not needed now.
+      .then(() => caches.open(RUNTIME))
+      .then((c) => c.keys().then((ks) => Promise.all(ks.filter((k) => /\/npm\/mermaid.*\.mjs$/.test(k.url)).map((k) => c.delete(k)))))
       .then(() => self.clients.claim())
   );
 });
@@ -199,6 +202,7 @@ self.addEventListener("message", async (e) => {
       // R starts with no signal once its engine and the startup file it asks
       // about first are both kept. rPkgs: the packages kept, by name.
       r: urls.some((u) => u.endsWith("/R.wasm")) && urls.some((u) => u.endsWith("/translations/DESCRIPTION")) ? 1 : 0,
+      mmd: urls.filter((u) => u.includes("/npm/mermaid")),
       rPkgs: urls.map((u) => (/\/([A-Za-z0-9.]+)_[^/]*\.tgz$/.exec(u) || [])[1]).filter(Boolean) });
   }
 });

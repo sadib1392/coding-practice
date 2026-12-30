@@ -41,6 +41,10 @@ const pyNote = await press('Save Python'); check(/^Python is saved/.test(pyNote)
 check(/Python runs\. R runs, but only with packages/.test(await foot()), 'the footer tells R alone apart from R with its packages');
 const rNote = await press('Save R'); check(/^R is saved/.test(rNote), 'Save R reports back beside its button: ' + rNote);
 check(/R runs, with every package/.test(await foot()) && !/Save (R|Python)/.test(await foot()), 'the footer says both are ready and both buttons are gone');
+await p.evaluate(() => { S.lang = 'mermaid'; render(); });
+check(/Mermaid needs one download first/.test(await foot()), 'the Mermaid tab says it still needs a download');
+const mNote = await press('Save Mermaid'); check(/^Mermaid is saved/.test(mNote), 'Save Mermaid reports back: ' + mNote);
+check(/Mermaid draws and grades/.test(await foot()) && !/Save Mermaid/.test(await foot()), 'and the footer says so');
 const lack = await p.evaluate(() => rPkgsUsed().filter((k) => !cachedRPkgs.includes(k))); if (lack.length) console.log('  missing: ' + lack.join(', '));
 const mb = await p.evaluate(async () => { let n = 0; for (const x of await (await caches.open('pyodide-v1')).matchAll()) n += (await x.arrayBuffer()).byteLength; return Math.round(n / 1e6); });
 console.log(`  (${mb} MB kept in all)`);
@@ -51,6 +55,8 @@ check(/PRACTICE/i.test(await p.textContent('nav')), 'with everything switched of
 r = await Py('import sqlite3\nprint(sqlite3.connect(":memory:").execute("select 6*7").fetchone()[0])');
 check(r.ok && r.output.trim() === '42', 'Python starts and runs with no signal, sqlite3 included' + (r.ok ? '' : ': ' + r.error));
 r = await R('cat(1 + 1)'); check(r.ok && r.output === '2', 'R starts and runs with no signal' + (r.ok ? '' : ': ' + r.error));
+r = await p.evaluate(async () => { const out = []; for (const x of BANK.mermaid) { const m = await runMermaid(BOOK_SOLUTIONS['mermaid|' + x.t], x.t).catch((e) => ({ ok: false, error: String(e), checks: [] })); if (!m.ok || !m.svg || m.checks.some((c) => !c[1])) out.push(x.t + ' ' + (m.error || '')); } return out; });
+check(!r.length, 'every Mermaid drill draws and is graded with no signal' + (r.length ? ': ' + r.join('; ') : ''));
 check(refused > 0, `the app asked the network and got nothing (${refused} requests refused)`);
 const bad = [];
 for (const k of await p.evaluate(() => rPkgsUsed())) {

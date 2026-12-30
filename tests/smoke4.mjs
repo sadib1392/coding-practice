@@ -235,6 +235,7 @@ setTimeout(async () => {
     w5.eval(`fx=[]; S.game.xp=90; S.game.todayXp=0; S.game.goal=5; S.game.lastGoalDay=null; S.game.quests.items=[]; levelSeen=null; awardXP(5);`);
     check(w5.eval('S.game.xp') === 110 && w5.eval('fx.some(t=>/Level 2/.test(t.text))'), 'a level reached through the goal bonus is announced');
     // Mermaid never runs, so its grade never costs a heart.
+    w5.eval('loadMermaid = async () => { throw new Error("no download in this test"); }');
     w5.eval(`S.game.opts.hearts=true; S.game.hearts=5; S.lang="mermaid"; Math.random=()=>0; newTask();`);
     d.querySelector('#code').value = 'flowchart TD\n  A --> B';
     await w5.eval('submit()');
@@ -287,8 +288,8 @@ setTimeout(async () => {
     w9.eval('busy="Running your code…"; render();');
     const tabs = [...d.querySelectorAll('nav .navgrp')[0].querySelectorAll('button')];
     check(tabs.every(b => b.disabled), 'language tabs are disabled during a run');
-    const nx = [...d.querySelectorAll('button')].find(b => /Next exercise/.test(b.textContent));
-    check(nx && nx.disabled, 'Next exercise is disabled during a run');
+    const nx = [...d.querySelectorAll('button')].find(b => /different exercise/.test(b.textContent));
+    check(nx && nx.disabled, 'the button that swaps the exercise is disabled during a run');
     w9.eval('busy=null; render();');
     // Review mode prefers shaky concepts and skips the last drill shown.
     w9.eval('S.solid.javascript=[...LADDER.javascript]; S.shaky.javascript=["arrays"]; Math.random=()=>0;');
@@ -579,6 +580,20 @@ setTimeout(async () => {
     check(w.eval('!!pickTask()'), 'and with every one passed they still come round again');
     w.eval('S.solid.python=[]; newTask("dicts")');
     check(w.eval('task.c') === 'dicts' && !w.eval('task._review'), 'an exercise asked for from a lesson is on that lesson');
+  }
+
+  // --- the practice screen opens on the thing to do ---
+  {
+    const d28 = makeDom(null); await wait(60);
+    const w = d28.window, d = w.document;
+    const order = () => [...d.querySelectorAll('#app > .card')].map(c => c.id || (c.querySelector('.lab') || {}).textContent);
+    w.eval('S.lang="python"; S.book={...S.book,last:{ch:"ch03",sec:2}}; view="practice"; task=null; render()');
+    check(order()[0] === 'Next milestone' && /^Book/.test(order()[1]) && d.querySelector('button.primary').textContent === 'Give me an exercise', 'with nothing open, the exercise button comes first: ' + order().join(', '));
+    w.eval('newTask()');
+    check(order()[0] === 'taskcard' && order()[1] === 'Next milestone', 'an open exercise comes before everything else');
+    check([...d.querySelectorAll('button.primary')].length === 1, 'and its own button is the only main one');
+    w.eval('task=null; teach()');
+    check(order()[0] === 'lessoncard', 'so does a lesson');
   }
 
   // --- status news and redraws leave a running example alone ---

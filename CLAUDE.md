@@ -142,9 +142,10 @@ what is live. What the app does:
   chapter's exercises (book language, chapter `pkgs` honored) and as a
   "Playground" card on the practice view for the current language tab. The R
   runner also auto-installs packages named in `library()`/`require()` calls.
-  **Mermaid renders** via CDN-on-demand ESM import (`renderMermaid`, theme
-  follows the app theme); the SW caches `/npm/mermaid` chunks in the RUNTIME
-  cache so rendering works offline after first use.
+  **Mermaid renders** from the one-file CDN build (`loadMermaid`,
+  `renderMermaid`; theme follows the app theme), kept in the RUNTIME cache.
+  Do not switch to the module build: Safari fetches a module's own imports past
+  the service worker, so it never loads offline on an iPhone.
 - **Mermaid is graded by its own parser** (`mermaid.parse`), then by required
   pieces of the diagram. A diagram that does not parse fails with the parser's
   message. The mark tops out at 4/5, because a valid diagram can still say the
@@ -393,8 +394,8 @@ and Mermaid are pinned (0.6.0, 11.17.2): install `webr@0.6.0` to match.
 size and contrast), `js_error_check`, `pyodide_check` (worker, 5 s stop, prompt
 mode), `mmd_grade_check`, `book_run_check` (every book example, lesson answer
 and solution in the app's own runner), `ch_pyodide_check` (the chapter verify
-scripts inside Pyodide) and `offline_check` (saves R and Python, cuts the
-network, runs both). `BROWSER=webkit` runs any of them on Safari's engine, the
+scripts inside Pyodide) and `offline_check` (saves R, Python and Mermaid, cuts
+the network, runs all three). `BROWSER=webkit` runs any of them on Safari's engine, the
 one on the owner's iPhone; run it after touching a runner or the service
 worker. `PYODIDE=<version>` tries a newer Pyodide without changing the app.
 Playwright's `setOffline` does not cut a service worker's requests, which is

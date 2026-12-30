@@ -526,7 +526,7 @@ mermaid:[
  {c:"edge types",t:"Dotted and thick",b:"Draw three nodes connected by one normal arrow, one dotted arrow, and one thick arrow.",o:null,h:["Arrow syntax varies by the characters between the dashes.","-.-> is dotted and ==> is thick.","Three ids and three lines: join the first pair with -->, the second pair with -.->, and close the triangle with ==>"]},
  {c:"sequence diagrams",t:"Request and reply",b:"Diagram a user requesting data from a server and the server replying, with the reply drawn dashed.",o:null,h:["Arrow style encodes request versus response.","->> is solid, -->> is dashed.","sequenceDiagram, then two lines of sender, arrow, receiver, colon, message. The second line swaps the names and uses the dashed arrow"]},
  {c:"state diagrams",t:"Order lifecycle",b:"Draw a state diagram: an order moves from Pending to Shipped to Delivered, and Pending can also go to Cancelled.",o:null,h:["State diagrams have a declared start marker.","[*] marks the entry point.","stateDiagram-v2, then [*] --> Pending and Pending --> Shipped"]},
- {c:"flowchart syntax",t:"Morning choice",b:"Write a left-to-right flowchart: Wake up leads to a decision labelled Raining?. Yes leads to Take umbrella, No leads to Wear hat, and both of those lead to Leave home.",o:null,h:["Two paths split at the decision and meet again at the end.","LR on the first line sets the direction, and a label on an arrow sits between pipes.","flowchart LR, then the decision in curly braces, one labelled arrow for each answer, and one arrow from each result into the last node"]},
+ {c:"flowchart syntax",t:"Morning choice",b:"Write a left-to-right flowchart: Wake up leads to a decision, 'Raining?', where Yes leads to Take umbrella and No leads to Wear hat. Both of those lead to Leave home.",o:null,h:["Two paths split at the decision and meet again at the end.","LR on the first line sets the direction, and a label on an arrow sits between pipes.","flowchart LR, then the decision in curly braces, one labelled arrow for each answer, and one arrow from each result into the last node"]},
  {c:"node shapes",t:"Shape for the job",b:"Draw a flowchart of saving a file: Start as a stadium (a pill shape), then Save file as a rectangle, then Disk as a cylinder.",o:null,h:["Some shapes combine two kinds of bracket.","([ ]) draws a stadium and [( )] draws a cylinder.","flowchart TD, then three nodes joined by two arrows, each with the brackets for its shape around its label"]},
  {c:"edge types",t:"Label the links",b:"Draw Editor, Server and Backup. A normal arrow labelled save goes from Editor to Server, and a dotted arrow labelled nightly goes from Server to Backup.",o:null,h:["A label can go on any kind of arrow.","Text between pipes, straight after the arrow, labels it. That works for the dotted arrow too.","flowchart LR, then two lines: first node, arrow, |label|, second node"]},
  {c:"sequence diagrams",t:"Order a coffee",b:"Diagram three people: Customer asks Cashier for a coffee, Cashier passes the order to Barista, and Barista gives the coffee to Customer. All three arrows are solid.",o:null,h:["Time runs down the page, so the lines go in the order things happen.","Each line is sender, arrow, receiver, colon, message. ->> is the solid arrow with a head.","sequenceDiagram, then one line per message, starting with the customer's request"]},
@@ -1769,7 +1769,10 @@ let webR=null, webRTried=false;
 // fails in a browser, checked 2026-12-12.)
 const WEBR_BASES=["https://webr.r-wasm.org/v0.6.0/"];
 const WEBR_BASE=WEBR_BASES[0];
-const MERMAID_URL="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.esm.min.mjs";
+// The one-file build. Mermaid's module build is 30 files that import each
+// other, and Safari fetches those past the service worker, so on an iPhone
+// it could never load with no signal.
+const MERMAID_URL="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js";
 const rInstalled=new Set();
 // After a package fault R's session is unusable. Drop it, so the next run
 // starts a fresh one instead of asking you to reload the app.
@@ -1881,9 +1884,20 @@ async function runRNow(w,code,keep){
 // Mermaid renders through the same CDN-on-demand pattern as Pyodide and WebR.
 // Rendering is display only: Mermaid grading stays static, as the footer says.
 let mermaidMod=null, mmdN=0;
+async function loadMermaid(){
+  if(!mermaidMod) await new Promise((ok,no)=>{
+    const s=document.createElement("script"); s.src=MERMAID_URL; s.crossOrigin="anonymous";
+    const fail=(why)=>{ clearTimeout(late); s.remove(); no(new Error(why)); };
+    // A stalled download gives up, so a drill is never stuck on "Loading".
+    const late=setTimeout(()=>fail("Mermaid took too long to download"),45000);
+    s.onload=()=>{ clearTimeout(late); window.mermaid?ok():fail("Mermaid did not start"); };
+    s.onerror=()=>fail("Mermaid could not be downloaded");
+    document.head.appendChild(s);
+  });
+  return mermaidMod=mermaidMod||window.mermaid;
+}
 async function renderMermaid(code){
-  const mod=mermaidMod||(await import(MERMAID_URL)).default;
-  mermaidMod=mod;
+  const mod=await loadMermaid();
   mod.initialize({startOnLoad:false,securityLevel:"strict",
     theme:(typeof resolvedTheme==="function"&&resolvedTheme()==="dark")?"dark":"default"});
   const r=await mod.render("mmdrun"+(++mmdN),code);
@@ -1895,8 +1909,7 @@ async function renderMermaid(code){
 // against the nodes and arrows it found. Layout and wording are not judged,
 // which is why a pass scores 4, never 5.
 async function mmdFacts(code){
-  const mod=mermaidMod||(await import(MERMAID_URL)).default;
-  mermaidMod=mod; mod.initialize({startOnLoad:false,securityLevel:"strict"});
+  const mod=await loadMermaid(); mod.initialize({startOnLoad:false,securityLevel:"strict"});
   const d=await mod.mermaidAPI.getDiagramFromText(code), db=d.db;
   const list=(v)=>v&&typeof v.values==="function"&&!Array.isArray(v)?[...v.values()]:Array.isArray(v)?v:Object.values(v||{});
   const f={type:d.type.replace(/-v2$|-elk$/,""),dir:"",nodes:[],edges:[]};
@@ -1992,7 +2005,7 @@ const MMD_CHECKS={
 // Returns the same shape as the other runners, plus checks: [[sentence, met]].
 // Throws only when the parser itself could not be loaded.
 async function runMermaid(code,title){
-  if(!mermaidMod) mermaidMod=(await import(MERMAID_URL)).default;
+  await loadMermaid();
   let f;
   try{ f=await mmdFacts(code); }
   catch(e){ return {ok:false,output:"",error:String((e&&e.message)||e).trim(),checks:[]}; }
@@ -2753,9 +2766,10 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v60";
+const APP_VERSION="shell-v61";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
-let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], newVersion=false;
+let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
+const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").then(r=>{swReg=r; askRuntime();}).catch(()=>{});
   navigator.serviceWorker.addEventListener("message",e=>{
@@ -2763,7 +2777,7 @@ if("serviceWorker" in navigator){
     // Only a higher number is news: right after an update the page itself can
     // be newer than the worker still answering.
     if(verNo(e.data.shell)>verNo(APP_VERSION)) showNewVersion();
-    cachedFiles=e.data.files; cachedPy=e.data.py||0; cachedR=e.data.r||0; cachedRPkgs=e.data.rPkgs||[]; softRefresh();
+    cachedFiles=e.data.files; cachedPy=e.data.py||0; cachedR=e.data.r||0; cachedRPkgs=e.data.rPkgs||[]; cachedMmd=mmdKept(e.data.mmd); softRefresh();
   });
   // A new service worker has taken over: ask which version it brought.
   navigator.serviceWorker.addEventListener("controllerchange",()=>askRuntime());
@@ -2811,11 +2825,27 @@ async function saveOffline(size,label,work,done){
   catch(e){ saveNote="That did not finish: "+String((e&&e.message)||e).split("\n").pop()+"."; }
   saving=null; softRefresh(); askRuntime();
 }
+// "Saved" has to mean stored, not just downloaded: a full phone refuses.
+async function confirmKept(files){
+  if(typeof caches==="undefined") return;
+  let lost=files;
+  for(let i=0;i<20&&lost.length;i++){
+    const kept=await Promise.all(lost.map(u=>caches.match(u))); lost=lost.filter((u,n)=>!kept[n]);
+    if(lost.length) await new Promise(r=>setTimeout(r,500));
+  }
+  if(lost.length) throw new Error(`the browser did not keep ${lost.length} of ${files.length} files, which usually means the phone is short of space`);
+}
 const cacheRuntime=()=>saveOffline(6,"Downloading Python…",async()=>{
   // Chapter 16 needs sqlite3, which Pyodide ships as its own package, so the
   // import fetches and keeps that too.
   const r=await runPython("import sqlite3\nprint('ready')"); if(!r.ok) throw new Error(r.error);
 },"Python is saved. It runs with no signal.");
+const cacheMmd=()=>saveOffline(1,"Downloading Mermaid…",async()=>{
+  await loadMermaid();
+  // Asked for again in case it was loaded before offline storage was running.
+  const res=await fetch(MERMAID_URL); if(!res.ok) throw new Error("the file did not arrive, tap the button again"); await res.arrayBuffer();
+  await confirmKept([MERMAID_URL]);
+},"Mermaid is saved. The diagrams in the lessons and drills draw and are graded with no signal.");
 const cacheR=()=>saveOffline(65,"Downloading R…",async(say)=>{
   const r=await runR("cat('ready')"); if(!r.ok) throw new Error(r.error);
   // The engine and the first file it asks for are listed too, so they are
@@ -2828,15 +2858,7 @@ const cacheR=()=>saveOffline(65,"Downloading R…",async(say)=>{
   } };
   await Promise.all([work(),work(),work(),work()]);
   if(missed) throw new Error(`${missed} of ${files.length} files did not arrive, tap the button again to fetch them`);
-  // "Saved" has to mean stored, not just downloaded: a full phone refuses.
-  if(typeof caches!=="undefined"){
-    let lost=files;
-    for(let i=0;i<20&&lost.length;i++){
-      const kept=await Promise.all(lost.map(u=>caches.match(u))); lost=lost.filter((u,n)=>!kept[n]);
-      if(lost.length) await new Promise(r=>setTimeout(r,500));
-    }
-    if(lost.length) throw new Error(`the browser did not keep ${lost.length} of ${files.length} files, which usually means the phone is short of space`);
-  }
+  await confirmKept(files);
 },"R is saved, with every package its chapters use. It runs with no signal.");
 
 /* ============ highlighting ============ */
@@ -3078,6 +3100,38 @@ function render(){
   if(view==="ledger"){ renderLedger(app,solid,shaky); }
   else if(view==="book"){ renderBook(app); }
   else{
+    // What you have open comes first; otherwise the button that starts a
+    // drill does, so on a phone it is on the first screen.
+    if(lesson) renderLesson(app);
+    // An exercise opened in another language (say, before a jump to the other
+    // book) is never shown, or graded, under this tab.
+    const away=task&&task._lang&&task._lang!==S.lang;
+    if(away){
+      const home=task._lang;
+      app.append(el("div",{class:"card"},el("span",{class:"lab"},"Open exercise"),
+        el("p",{class:"note"},`Your ${LANGS[home].label} exercise "${task.t}" is still open.`),
+        el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{S.lang=home;persist();render();}},`Back to it in ${LANGS[home].label}`)));
+    }
+    if(task&&!away) renderTask(app);
+    if(exec&&!away) renderRun(app);
+    if(grade&&!away) renderGrade(app);
+
+    // milestone
+    const runs=LANGS[S.lang].runs;
+    const nc=nextConcept();
+    const mile=el("div",{class:"card"},
+      el("span",{class:"lab"},"Next milestone"),
+      el("div",{style:"font-size:18px;font-weight:400;margin-top:6px"},nc),
+      el("div",{class:"meta",style:"margin-top:4px"},
+        `${solid.length} / ${LADDER[S.lang].length} cleared · ${runs==="native"?"graded by running your code":runs==="parser"?"graded with Mermaid's own parser":(runs==="pyodide"||runs==="webr")?`graded by running your code (${runs==="pyodide"?"Python":"R"} loads on your first run)`:"static checks only"}`));
+    const inHand=task&&!away, acts=el("div",{style:"display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"});
+    if(LESSONS[S.lang]&&LESSONS[S.lang][nc]) acts.append(el("button",{class:"ghost",onclick:teach},"Teach me this"));
+    const more=el("button",{class:inHand?"ghost":"primary",disabled:busy?"":null,onclick:()=>{ if(!busy) newTask(); }},inHand?"Try a different exercise":"Give me an exercise");
+    // With one open, the grade card has the main button; this one is a way out.
+    if(inHand) acts.append(more);
+    mile.append(acts); if(!inHand) mile.append(more);
+    app.append(mile);
+
     // continue-the-book card
     const lastB=S.book&&S.book.last, lastCh=lastB&&chapterById(lastB.ch);
     if(lastCh){
@@ -3099,33 +3153,6 @@ function render(){
       el("p",{class:"note",style:"margin-top:6px"},"Counts exercise time logged today plus the one open now. Reading counts toward the daily minutes quest instead."));
     if(task) tcard.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{running?stopTimer():startTimer();render();}},running?"Pause":"Resume"));
     app.append(tcard);
-
-    // milestone
-    const runs=LANGS[S.lang].runs;
-    const nc=nextConcept();
-    const mile=el("div",{class:"card"},
-      el("span",{class:"lab"},"Next milestone"),
-      el("div",{style:"font-size:18px;font-weight:400;margin-top:6px"},nc),
-      el("div",{class:"meta",style:"margin-top:4px"},
-        `${solid.length} / ${LADDER[S.lang].length} cleared · ${runs==="native"?"graded by running your code":runs==="parser"?"graded with Mermaid's own parser":(runs==="pyodide"||runs==="webr")?`graded by running your code (${runs==="pyodide"?"Python":"R"} loads on your first run)`:"static checks only"}`));
-    if(LESSONS[S.lang]&&LESSONS[S.lang][nc])
-      mile.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:teach},"Teach me this"));
-    mile.append(el("button",{class:"primary",disabled:busy?"":null,onclick:()=>{ if(!busy) newTask(); }},task?"Next exercise":"Give me an exercise"));
-    app.append(mile);
-
-    if(lesson) renderLesson(app);
-    // An exercise opened in another language (say, before a jump to the other
-    // book) is never shown, or graded, under this tab.
-    const away=task&&task._lang&&task._lang!==S.lang;
-    if(away){
-      const home=task._lang;
-      app.append(el("div",{class:"card"},el("span",{class:"lab"},"Open exercise"),
-        el("p",{class:"note"},`Your ${LANGS[home].label} exercise "${task.t}" is still open.`),
-        el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{S.lang=home;persist();render();}},`Back to it in ${LANGS[home].label}`)));
-    }
-    if(task&&!away) renderTask(app);
-    if(exec&&!away) renderRun(app);
-    if(grade&&!away) renderGrade(app);
 
     // playground: free-run scratch for the current language tab
     const pg=el("div",{class:"card"});
@@ -3149,10 +3176,12 @@ function footEl(){
   foot.append(el("div",{},
     "With no signal: JavaScript always runs. "+
     (ready?"Python runs. ":"Python needs one download first. ")+
-    (rAll?"R runs, with every package its chapters use.":cachedR?"R runs, but only with packages you have already used here.":"R needs one download first.")));
+    (rAll?"R runs, with every package its chapters use.":cachedR?"R runs, but only with packages you have already used here.":"R needs one download first.")+
+    (S.lang==="mermaid"?(cachedMmd?" Mermaid draws and grades.":" Mermaid needs one download first."):"")));
   const acts=el("div",{style:"display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"});
   if(!ready) acts.append(el("button",{class:"ghost",disabled:saving?"":null,onclick:cacheRuntime},"Save Python for offline (~6 MB)"));
   if(!rAll) acts.append(el("button",{class:"ghost",disabled:saving?"":null,onclick:cacheR},"Save R for offline (~65 MB)"));
+  if(S.lang==="mermaid"&&!cachedMmd) acts.append(el("button",{class:"ghost",disabled:saving?"":null,onclick:cacheMmd},"Save Mermaid for offline (1 MB)"));
   acts.append(el("button",{class:"ghost",onclick:exportData},"Export progress"));
   const picker=el("input",{type:"file",accept:"application/json,.json",style:"display:none","aria-label":"Choose an exported progress file"});
   picker.addEventListener("change",()=>{ const f=picker.files&&picker.files[0]; if(f) importData(f); picker.value=""; });
