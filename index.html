@@ -1888,7 +1888,11 @@ async function runR(code,pkgs){
     const late=new Promise((_,no)=>{ timer=setTimeout(()=>{ stopped=true; no(new Error("stopped")); },limit); }), t0=Date.now();
     const res=await Promise.race([runRNow(w,code,(s)=>{ shelter=s; }),late]);
     clearTimeout(timer); loads.forEach(p=>rLoaded.add(p));
-    if(!res.ok&&!res.runtime&&!res.line&&Date.now()-t0<limit/3) res.detail=await rDetail(shelter,code);
+    if(!res.ok&&!res.runtime&&!res.line&&Date.now()-t0<limit/3) {
+      // Bounded: code that fails once could still loop the second time round.
+      const d=await Promise.race([rDetail(shelter,code),new Promise(r=>setTimeout(()=>r(false),rDetail.limit||8000))]);
+      if(d===false){ shelter=null; if(webR===w) resetR(); } else res.detail=d;
+    }
     return res;
   }catch(e){
     if(!stopped) return {ok:false,output:"",error:String((e&&e.message)||e)};
@@ -2391,7 +2395,7 @@ function gradeIt(lang,code,ex,t){
     verdict: ex&&ex.checks?(correctness>=4?"Structure matches the brief, checked with Mermaid's own parser.":correctness===1?"It does not parse. Fix the syntax first.":"It parses, but the diagram is not the one asked for. See the checklist above.")
       : correctness===5?PASS_VERDICT
       : correctness===1?(ex&&ex.stopped?"It never finished. Find the loop that cannot end.":"It does not run. Fix the error before worrying about style.")
-      : correctness===2?"Output did not match. Read the diff line by line."
+      : correctness===2?"Output did not match. Compare it with the expected output, line by line."
       : "Graded on static checks only. No runtime is available for this language.",
     mastered: correctness>=4,
   };
@@ -2828,7 +2832,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v69";
+const APP_VERSION="shell-v70";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3454,6 +3458,10 @@ function renderLesson(app){
     c.append(pr);
   }
 
+  const spot=bookSpot(S.lang,lesson);
+  if(spot) c.append(el("div",{style:"margin-top:24px"},el("span",{class:"lab"},"More on this in the book"),
+    spotButton(spot,"Back to the lesson",()=>$("#lessoncard"))));
+
   const lk=S.lang+"|"+lesson, wasRead=!!(S.lessonsRead&&S.lessonsRead[lk]);
   c.append(el("button",{class:"ghost",style:"margin:24px 0 10px"+(wasRead?";color:var(--teal);border-color:var(--teal)":""),onclick:(e)=>{
     if(S.lessonsRead&&S.lessonsRead[lk]) return;
@@ -3542,11 +3550,7 @@ function renderRun(app){
     const why=exec.stopped?null:explainError(S.lang,exec);
     if(why){
       c.append(el("p",{class:"note",style:"margin-top:10px"},el("b",{},why[0]+": "),why[1]));
-      if(S.lang==="python"&&chapterById("ch05")) c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>{
-        openBook("ch05",1);
-        setTimeout(()=>showBackPill("Back to your exercise",()=>{ view="practice"; render();
-          setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }),80);
-      }},"How to read a traceback"));
+      if(S.lang==="python"&&chapterById("ch05")) c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>openBookAndBack("ch05",1,"Back to your exercise",()=>$("#taskcard"))},"How to read a traceback"));
     }
     c.append(el("span",{class:"lab",style:"margin-top:10px"},S.lang==="python"&&!exec.stopped?"Traceback":"Error"),el("pre",{class:"sig"},exec.detail||exec.error));
   }
@@ -3691,7 +3695,7 @@ function diffReason(got,want,lang){
 // Returns an element (values in monospace, so 0 and o stay distinct) or null.
 function firstDiff(got,want){
   const lines=t=>{ const x=lines4grade(t); return x?x.split("\n"):[]; };
-  const a=lines(got), b=lines(want), code=t=>el("code",{style:"white-space:pre"},t);
+  const a=lines(got), b=lines(want), code=t=>el("code",{style:"white-space:pre-wrap;overflow-wrap:anywhere"},t);
   for(let i=0;i<Math.max(a.length,b.length);i++){
     if(a[i]===b[i]) continue;
     const p=el("p",{class:"note diffnote"});
@@ -3795,25 +3799,48 @@ function renderGrade(app){
         el("b",{},"WHERE TO LOOK"),el("br"),
         ...codeSpans(task.fb?task.fb+" ":""),`This exercise comes from ${where} in ${meta.title||"the book"}. That reading covers exactly this. Reread it, then try again.`));
       c.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{
-        openBook(task.book,si!=null?si:undefined);
-        // The task, draft and grade stay in memory; the pill returns to them.
-        setTimeout(()=>showBackPill("Back to your exercise",()=>{
-          view="practice"; render();
-          setTimeout(()=>{const n=$("#taskcard"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
-        }),80);
+        openBookAndBack(task.book,si!=null?si:undefined,"Back to your exercise",()=>$("#taskcard"));
       }},
         si!=null?`Reread "${bch.sections[si].t}"`:"Reread the chapter"));
     }
   }
-  // A wrong ladder drill points at the lesson for its concept. The draft and
-  // the task stay put; the lesson opens above them.
+  // A wrong ladder drill points at the lesson for its concept, and at the
+  // book section that teaches it. The draft and the task stay put.
   else if(task&&!task.book&&exec&&grade.scores.correctness<4&&LESSONS[S.lang]&&LESSONS[S.lang][task.c]){
     c.append(el("div",{class:"hint",style:"margin-top:16px"},
       el("b",{},"WHERE TO LOOK"),el("br"),
-      `This drill practises ${task.c}. The ${task.c} lesson's reading and common mistakes cover it. Read them, then come back to your code.`));
-    c.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>openLessonFor(task.c)},`Open the ${task.c} lesson`));
+      `This drill practises ${task.c}. The ${task.c} lesson's reading and common mistakes cover it${bookSpot(S.lang,task.c)?", and so does the book section below":""}. Read, then come back to your code.`));
+    c.append(el("button",{class:"ghost",style:"margin:10px 8px 0 0",onclick:()=>openLessonFor(task.c)},`Open the ${task.c} lesson`));
+    const spot=bookSpot(S.lang,task.c);
+    if(spot) c.append(spotButton(spot,"Back to your exercise",()=>$("#taskcard")));
   }
   app.append(c);
+}
+// Opens a chapter with a pill that returns to the practice screen. The task,
+// draft, grade and lesson stay in memory; `to` finds the card to land on.
+function openBookAndBack(ch,sec,label,to){
+  openBook(ch,sec);
+  setTimeout(()=>showBackPill(label,()=>{
+    view="practice"; render();
+    setTimeout(()=>{const n=to(); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
+  }),80);
+}
+// Where the book teaches each ladder concept: chapter and section. Classes,
+// comprehensions and generators are not in the Python book.
+const BOOK_SPOTS={
+  python:{"variables & types":["ch01",1],"strings":["ch08",1],"conditionals":["ch02",4],"loops":["ch03",4],"lists":["ch06",1],
+    "dicts":["ch07",0],"functions":["ch04",2],"file I/O":["ch10",5],"error handling":["ch04",6]},
+  r:{"vectors":["r13",2],"data types":["r12",0],"data frames":["r27",2],"indexing":["r27",1],"functions":["r25",1],"apply family":["r27",5],
+    "tibbles & pipes":["r03",5],"dplyr verbs":["r03",1],"grouping & summaries":["r03",6],"tidy data":["r05",2],"joins":["r19",2],
+    "ggplot2 basics":["r01",2],"strings & regex":["r15",2],"factors & dates":["r16",1],"iteration":["r26",3]},
+};
+// {ch, si, n, t} or null, also when a book file did not load.
+function bookSpot(lang,concept){
+  const p=(BOOK_SPOTS[lang]||{})[concept], ch=p&&chapterById(p[0]), s=ch&&ch.sections[p[1]];
+  return s?{ch:p[0],si:p[1],n:ch.n,t:s.t}:null;
+}
+function spotButton(spot,label,to){
+  return el("button",{class:"ghost",style:"margin-top:10px;text-align:left",onclick:()=>openBookAndBack(spot.ch,spot.si,label,to)},`Read Chapter ${spot.n}: ${spot.t}`);
 }
 function openLessonFor(concept){
   lesson=concept; render();

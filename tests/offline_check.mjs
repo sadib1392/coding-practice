@@ -35,6 +35,8 @@ const Py = (code) => p.evaluate((c) => runPython(c).catch((e) => ({ ok: false, e
 check(/Python needs one download first\. R needs one download first/.test(await foot()), 'a new phone is told what still needs a download');
 let r = await p.evaluate(() => { runR.limit = 1500; return bootR().then(() => runR('i <- 0; while (TRUE) i <- i + 1')); });
 check(r.stopped === true && /Stopped after 2 seconds/.test(r.error), 'an endless R loop is stopped');
+r = await p.evaluate(async () => { runR.limit = 0; const real = rDetail; rDetail = () => new Promise(() => {}); rDetail.limit = 700; const x = await runR('stop("first")'); rDetail = real; return x; });
+check(!r.ok && !r.stopped && /first/.test(r.error), 'a second look that never ends is dropped and the first error stands: ' + r.error);
 r = await p.evaluate(() => { runR.limit = 0; return runR('cat(1 + 1)'); });
 check(r.ok && r.output === '2', 'and the next run gets a working R');
 const pyNote = await press('Save Python'); check(/^Python is saved/.test(pyNote), 'Save Python reports back beside its button: ' + pyNote);

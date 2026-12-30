@@ -424,6 +424,23 @@ setTimeout(async () => {
   }
 
 
+  // --- a missed drill and a lesson name the book section that teaches it ---
+  {
+    const d31 = makeDom(null); await wait(60);
+    const w = d31.window, d = w.document;
+    const gaps = w.eval(`["python","r"].flatMap(l=>LADDER[l].filter(c=>!bookSpot(l,c)).map(c=>l+" "+c))`);
+    check(JSON.stringify([...gaps]) === JSON.stringify(['python list comprehensions', 'python classes', 'python iterators & generators']), 'every concept the books teach has a section: missing ' + [...gaps].join(', '));
+    check(w.eval(`Object.entries(BOOK_SPOTS).every(([l,m])=>Object.keys(m).every(c=>LADDER[l].includes(c)))`), 'no section is listed for a concept that does not exist');
+    w.eval(`S.lang="r"; view="practice"; task=Object.assign(clone(BANK.r.find(t=>t.c==="joins")),{_lang:"r"}); exec={ok:true,output:"no"}; grade=gradeIt("r","x",exec,task); render();`);
+    const b = [...d.querySelectorAll('#gradecard button')].find(x => /^Read Chapter 19: Mutating joins/.test(x.textContent));
+    b.click(); await wait(200);
+    check(w.eval('bookCh') === 'r19' && d.activeElement.closest('#bsec2'), 'the button opens that section');
+    d.querySelector('#backq').click();
+    check(w.eval('view') === 'practice' && w.eval('task.c') === 'joins' && d.querySelector('#gradecard'), 'and the pill returns to the exercise and its grade');
+    w.eval('openLessonFor("joins")');
+    check([...d.querySelectorAll('#lessoncard button')].some(x => /^Read Chapter 19/.test(x.textContent)), 'the lesson links to the same section');
+  }
+
   // --- the books' own code passes the style notes the app gives the learner ---
   {
     const d30 = makeDom(null); await wait(60);
