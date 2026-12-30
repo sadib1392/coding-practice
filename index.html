@@ -2559,7 +2559,7 @@ async function submitRun(){
     // A second tap on code that already missed is not a second mistake.
     banner="Same code as your last try, so it was not logged and cost nothing. Change something, then run it again.";
   }else{
-    logSession(grade);
+    logSession(grade); grade.viewed=!!task._sawSolution&&grade.mastered;
     passedCode=grade.mastered&&grade.scores.correctness>=4?{k,code}:null;
     failedCode=passedCode?null:{k,code};
     if(exec&&!passedCode) failRuns++;
@@ -2851,7 +2851,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v74";
+const APP_VERSION="shell-v75";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3833,25 +3833,37 @@ function renderGrade(app){
     for(let n=1;n<=5;n++){const i=el("i");if(n<=v)i.style.background=`var(--${v>=4?"teal":v>=3?"gold":"sig"})`;pips.append(i);}
     c.append(el("div",{style:"margin-top:12px"},
       el("div",{class:"row",style:"font-size:12px;font-weight:400;letter-spacing:.06em;text-transform:uppercase"},
-        el("span",{},k+(k==="correctness"&&exec?(exec.checks?" · by parser":" · by execution"):"")),
+        el("span",{},k),
         el("span",{class:cls,style:"font-weight:500"},v+"/5")),
       pips, el("p",{class:"note"},grade.notes[k])));
   });
   if(quiet.length) c.append(el("p",{class:"note",style:"margin-top:12px"},
-    quiet.map(k=>k[0].toUpperCase()+k.slice(1)+" "+grade.scores[k]+"/5").join(" · ")+". Nothing to flag."));
-  c.append(el("p",{class:"verdict"},grade.verdict));
+    (quiet.length===3?"Style":quiet.length===1?quiet[0][0].toUpperCase()+quiet[0].slice(1):quiet[0][0].toUpperCase()+quiet[0].slice(1)+" and "+quiet[1])+": nothing to flag."));
+  // On an exact pass the line above has said it already.
+  if(grade.viewed) c.append(el("p",{class:"verdict"},"You ran this after seeing the worked solution, so it earns no XP and does not count. Start the exercise again another day to earn it."));
+  else if(grade.verdict!==PASS_VERDICT) c.append(el("p",{class:"verdict"},grade.verdict));
   // A worked solution, offered only after two real failed runs. Passing after
   // seeing it pays no XP and clears neither the concept nor the exercise.
-  const sol=task&&workedSolution(task);
-  if(sol&&failRuns>=2&&!(grade.mastered&&grade.scores.correctness>=4)){
-    if(!showSol) c.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:()=>{ showSol=true; task._sawSolution=true; render();
-      setTimeout(()=>{const n=$("#solbox"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60); }},"See a worked solution"));
+  const sol=task&&workedSolution(task), passed=grade.mastered&&grade.scores.correctness>=4;
+  const toSol=()=>setTimeout(()=>{const n=$("#solbox"); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:scrollMode(),block:"start"});},60);
+  if(sol&&failRuns>=2&&!passed){
+    if(!showSol) c.append(el("button",{class:"ghost",style:"margin-top:14px",onclick:()=>{ showSol=true; task._sawSolution=true; render(); toSol(); }},"See a worked solution"));
     else c.append(el("div",{id:"solbox",style:"margin-top:14px"},el("span",{class:"lab"},"One worked solution"),el("pre",{},sol),
       el("p",{class:"note",style:"margin-top:6px"},"Type it out yourself rather than pasting, and change something to check you follow it. A pass after viewing this earns no XP and does not count. Start the exercise again another day to earn it.")));
   }
-  if(task&&grade.mastered&&grade.scores.correctness>=4){
+  if(task&&passed){
     const step=nextStep();
     if(step) c.append(el("button",{class:"primary",style:"margin-top:14px",onclick:step.go},step.label));
+    // Seeing another way to do it is worth most right after your own works.
+    // From then on this exercise pays nothing until it is opened afresh.
+    const squash=t=>String(t).replace(/\s+/g,"").replace(/"/g,"'").replace(/;/g,"");
+    if(sol&&!grade.viewed&&exec&&exec.code){
+      if(squash(sol)===squash(exec.code)) c.append(el("p",{class:"note",style:"margin-top:14px"},"Yours is the same as the worked solution."));
+      else if(!showSol) c.append(el("button",{class:"ghost",style:"margin-top:10px",onclick:()=>{ showSol=true; task._sawSolution=true; render(); toSol(); }},"Compare with a worked solution"));
+      else c.append(el("div",{id:"solbox",style:"margin-top:18px;scroll-margin-top:12px"},el("span",{class:"lab"},"Your code"),el("pre",{},exec.code),
+        el("span",{class:"lab",style:"margin-top:14px"},"One worked solution"),el("pre",{},sol),
+        el("p",{class:"note",style:"margin-top:6px"},(exec.checks?"Both pass the checks.":"Both print the right output.")+" Look for one thing the other does that yours does not, and decide which you would rather read in a month.")));
+    }
   }
 
   // A wrong book exercise points back at the reading it came from.

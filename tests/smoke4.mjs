@@ -451,6 +451,18 @@ setTimeout(async () => {
     const xp0 = w.eval('S.game.xp'), solid0 = w.eval('(S.solid.javascript||[]).length');
     d.querySelector('#code').value = sol; await w.eval('submit()'); await wait(900);
     check(w.eval('grade.mastered') === true && w.eval('S.game.xp') === xp0 && w.eval('(S.solid.javascript||[]).length') === solid0, 'passing with the shown solution pays no XP and clears nothing');
+    check(/after seeing the worked solution, so it earns no XP/.test(d.querySelector('#gradecard').textContent), 'and the grade card says why');
+    // A pass of your own offers the solution to compare with, side by side.
+    w.eval('newTask()'); const o = w.eval('task.o');
+    d.querySelector('#code').value = 'console.log(' + JSON.stringify(o) + ')'; await w.eval('submit()'); await wait(900);
+    const g = () => d.querySelector('#gradecard').textContent;
+    check(/Output matches exactly/.test(g()) && !/4\/5|Correct output, verified/.test(g()), 'a clean pass is said once, with no unexplained 4/5');
+    const xp1 = w.eval('S.game.xp');
+    check(!d.querySelector('#solbox') && /Compare with a worked/.test(solBtn().textContent), 'a pass offers a comparison and does not open it');
+    solBtn().click();
+    check(d.querySelectorAll('#solbox pre').length === 2 && w.eval('S.game.xp') === xp1, 'comparing shows both versions and changes no score');
+    d.querySelector('#code').value = d.querySelectorAll('#solbox pre')[1].textContent; await w.eval('submit()'); await wait(900);
+    check(w.eval('S.game.xp') === xp1, 'and pasting the solution back pays nothing');
   }
 
   // --- drills count toward the exercise badges, once each ---
