@@ -1231,7 +1231,17 @@ try{ S = JSON.parse(localStorage.getItem(KEY)) || clone(blank); }
 catch(e){ S = clone(blank); }
 if(!S || typeof S !== "object") S = clone(blank);
 for(const k in blank) if(S[k]===undefined) S[k]=clone(blank[k]);
-function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ flash("Progress could not be saved: storage is full or blocked."); } }
+function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); return true; }catch(e){ flash("Progress could not be saved: storage is full or blocked."); return false; } }
+// Open in two tabs, each used to save its own copy over the other's. Now a tab
+// takes up what the other one saved, and keeps only its own unfinished code.
+window.addEventListener("storage",(e)=>{
+  if(e.key!==KEY||!e.newValue) return;
+  let d=null; try{ d=JSON.parse(e.newValue); }catch(x){}
+  if(!d||typeof d!=="object"||!Array.isArray(d.sessions)) return;
+  for(const k in blank) if(d[k]===undefined) d[k]=clone(blank[k]);
+  if(S.draft) d.draft=S.draft;
+  S=d; try{ ensureGame(); }catch(x){} applyTheme(); applyTextSize(); softRefresh();
+});
 
 /* ============ theme ============ */
 // Three settings: "light" (default), "dark", "system". Only "system" consults
@@ -2699,7 +2709,9 @@ async function drainQueue(asked){
       if(ex.runtime||ex.missing) continue;   // not the learner's fault: it stays queued
       // Out of the queue before anything is credited, so closing the app part
       // way through cannot pay for the same answer twice.
-      S.queue=S.queue.filter(x=>x!==q);
+      // Gone already means another tab graded it.
+      const at=S.queue.findIndex(x=>x===q||JSON.stringify(x)===JSON.stringify(q)); if(at<0) continue;
+      S.queue.splice(at,1);
       const g=gradeIt(q.lang,q.code,ex,{o:q.expected});
       const solid=S.solid[q.lang]||[], shaky=S.shaky[q.lang]||[];
       const pass=g.mastered;
@@ -2888,9 +2900,9 @@ function importData(file){
     let ok=false; try{ ok=window.confirm?window.confirm(msg):false; }catch(e){ ok=false; }
     if(!ok) return;
     for(const k in blank) if(d[k]===undefined) d[k]=clone(blank[k]);
-    S=d; ensureGame(); ensureBook(); persist(); applyTheme(); applyTextSize();
+    S=d; ensureGame(); ensureBook(); const kept=persist(); applyTheme(); applyTextSize();
     task=null; exec=null; grade=null; lesson=null;
-    banner=`Progress restored: ${S.sessions.length} sessions, ${S.game.xp} XP.`; render(); revealNotice();
+    banner=kept?`Progress restored: ${S.sessions.length} sessions, ${S.game.xp} XP.`:"The file is open but could not be saved: this browser's storage is full or blocked. It will be gone when you close the app."; render(); revealNotice();
   };
   r.onerror=()=>{ flash("The file could not be read. Nothing changed."); revealNotice(); };
   r.readAsText(file);
@@ -2912,7 +2924,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v77";
+const APP_VERSION="shell-v78";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);

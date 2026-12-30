@@ -815,6 +815,18 @@ setTimeout(async () => {
     w.eval('S.queue=[{date:today(),lang:"r",concept:"joins",title:"q3",code:"c",expected:"ok",secs:60,book:null}]; runR=async()=>({ok:false,output:"",error:"e",runtime:true});');
     await w.eval('drainQueue()');
     check(w.eval('S.queue.length') === 1 && !(w.eval('S.shaky.r') || []).includes('joins'), 'a package fault leaves a queued R answer queued');
+
+    // Another tab saves: this one takes it up, keeps its own code, and saves on top.
+    w.eval('S.draft={k:"mine",code:"half done"}'); const o2 = w.eval('JSON.stringify(S)'), other = JSON.parse(o2);
+    other.game.xp = 777; other.draft = null; other.sessions.unshift({ date: '2026-01-01', lang: 'r', mins: 1, topic: 'joins', score: 5, verdict: 'v' });
+    w.dispatchEvent(new w.StorageEvent('storage', { key: 'practicelog.offline.v1', newValue: JSON.stringify(other) }));
+    check(w.eval('S.game.xp') === 777 && w.eval('S.sessions[0].topic') === 'joins' && w.eval('S.draft.code') === 'half done', "a second tab's progress is taken up, not overwritten");
+    w.dispatchEvent(new w.StorageEvent('storage', { key: 'practicelog.offline.v1', newValue: '{"bad":1}' }));
+    check(w.eval('S.game.xp') === 777, 'and anything that is not progress is ignored');
+    // Storage that refuses the write.
+    w.eval('persist=()=>false; confirm=()=>true;');
+    w.eval('S.queue=[]; importData(new File([JSON.stringify({sessions:[],streak:{count:0,last:null},game:{xp:9}})],"b.json"))'); await wait(120);
+    check(/could not be saved/.test(d.querySelector('#notice').textContent), 'a restore that cannot be saved says so: ' + d.querySelector('#notice').textContent);
   }
   // --- R runs take turns ---
   {
