@@ -626,7 +626,9 @@ setTimeout(async () => {
     const same = (t, want) => { const got = words(t); check(JSON.stringify(got) === JSON.stringify(want), `code words in "${t}": ${got.join(' | ') || 'none'}`); };
     same("Call sort() or range(1, 5), then ' '.join(names).", ['sort()', 'range(1, 5)', "' '.join(names)"]);
     same('A for loop and a while loop, but a drink with statements for all.', ['for', 'while']);
-    same('Use na.rm = TRUE with dplyr::filter(x > 1), not == NA.', ['na.rm', 'TRUE', 'dplyr::filter(x > 1)', '==', 'NA']);
+    same('Use na.rm = TRUE with dplyr::filter(x > 1), not == NA.', ['na.rm = TRUE', 'dplyr::filter(x > 1)', '==', 'NA']);
+    same("For pantry = ['rice', 'salt'], total = 0. Then y = 7.5, and a TypeError.", ["pantry = ['rice', 'salt']", 'total = 0', 'y = 7.5', 'TypeError']);
+    same("sheet['B2'] = 30 runs; right = left + width = 2570 and /get?lat=52.6&lon=1.3 are left alone.", ["sheet['B2'] = 30"]);
     same('s[1:4] is row["qty"] or df$score. R prints [1] first; see df[1, ] and p$layers[[1]].', ['s[1:4]', 'row["qty"]', 'df$score', '[1]', 'df[1, ]', 'p$layers[[1]]']);
     same('None of the file(s) is long, e.g. this one. Read it (or skip it) at the end.Then stop', []);
     // every chapter paragraph keeps its exact text, and old highlights stay put

@@ -2828,7 +2828,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v68";
+const APP_VERSION="shell-v69";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -2951,6 +2951,10 @@ function anchorRange(r,txt){
 // strings inside a try: Safari before 16.4 rejects lookbehind, and those
 // phones see plain text.
 const CODE_WORDS=(()=>{ try{ return new RegExp([
+  // an assignment or a named argument: total = 0, na.rm = TRUE, names = ['a', 'b']
+  String.raw`(?<![\w.$'"\]?&-]|[-+*/] |<\w{1,10} )[A-Za-z_][\w.$]*(?:\[[^\]\n]{1,20}\])? ?(?:=|<-|\+=|-=|\*=) ?(?:\[[^\[\]\n]{0,60}\]|\{[^{}\n]{0,60}\}|'(?! and)[^'\n]{0,40}'|"[^"\n]{0,40}"|-?\d+(?:\.\d+)?|(?:True|False|None|TRUE|FALSE|NULL|NA)\b)(?!\.?\w| [-+*/%])`,
+  // the name of an error
+  String.raw`(?<![\w.])[A-Z][A-Za-z]*(?:Error|Exception|Interrupt)\b`,
   // a call, with its arguments and any method chained on: sort(), ' '.join(x)
   String.raw`(?:(?:'[^'\n]{0,12}'|"[^"\n]{0,12}")(?=\.\w+\())?(?<![\w.])\.?[A-Za-z_][\w.]*(?:::[\w.]+)?\((?!s\)|es\)|ies\))(?:[^()\n]|\([^()\n]*\)){0,60}\)(?:\.[a-z_]\w*(?:\((?:[^()\n]|\([^()\n]*\)){0,40}\))?)*`,
   // names_like_this, dotted.names and .methods
@@ -3440,10 +3444,8 @@ function renderLesson(app){
         const ta=el("textarea",{class:"pred",rows:"2",spellcheck:"false",autocapitalize:"off",autocorrect:"off",autocomplete:"off",
           placeholder:"It prints…","aria-label":`Your prediction for problem ${pi+1}`});
         ta.value=predMem[mk]||"";
-        // Grows with the lines written, so the first one never scrolls away.
-        const fit=()=>{ ta.style.height="auto"; if(ta.scrollHeight) ta.style.height=ta.scrollHeight+2+"px"; };
-        ta.addEventListener("input",()=>{ predMem[mk]=ta.value; fit(); open(false); btn.textContent=idle(); });
-        if(ta.value) setTimeout(fit,0);
+        growBox(ta);
+        ta.addEventListener("input",()=>{ predMem[mk]=ta.value; open(false); btn.textContent=idle(); });
         btn.textContent=idle(); box.append(ta);
       }
       box.append(btn,ans);
@@ -3707,6 +3709,11 @@ function firstDiff(got,want){
 // A prediction typed into a lesson, against the captured output. Phones turn
 // ' and " into curly quotes in ordinary text boxes, so those count as straight.
 const predMem={};
+// Grows a small text box with what is written, so no line scrolls out of view.
+function growBox(ta){
+  const fit=()=>{ ta.style.height="auto"; if(ta.scrollHeight) ta.style.height=ta.scrollHeight+2+"px"; };
+  ta.addEventListener("input",fit); if(ta.value) setTimeout(fit,0);
+}
 function checkPrediction(text,out,lang){
   const t=String(text).replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"');
   if(sameOutput(t,out)) return [true,"Right."];
@@ -4068,6 +4075,7 @@ function renderChapter(app,chId,ch){
       const ta=el("textarea",{class:"qans",placeholder:"Write your answer here…",autocapitalize:"sentences",
         "aria-label":`Your answer to question ${qi+1}`});
       ta.value=(S.book&&S.book.ans&&S.book.ans[chId]&&S.book.ans[chId][qi])||"";
+      growBox(ta);
       const saved=el("span",{class:"meta qsaved","aria-live":"polite"},ta.value.trim()?"Saved":"");
       const save=()=>{ saveAns(chId,qi,ta.value); delete ansPending[chId+"|"+qi]; saved.textContent=ta.value.trim()?"Saved":""; paintScore(); };
       // Save while typing (debounced), not only on blur: a phone can drop the
