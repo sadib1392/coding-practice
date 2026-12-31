@@ -674,6 +674,8 @@ setTimeout(async () => {
     same("For pantry = ['rice', 'salt'], total = 0. Then y = 7.5, and a TypeError.", ["pantry = ['rice', 'salt']", 'total = 0', 'y = 7.5', 'TypeError']);
     same("sheet['B2'] = 30 runs; right = left + width = 2570 and /get?lat=52.6&lon=1.3 are left alone.", ["sheet['B2'] = 30"]);
     same('s[1:4] is row["qty"] or df$score. R prints [1] first; see df[1, ] and p$layers[[1]].', ['s[1:4]', 'row["qty"]', 'df$score', '[1]', 'df[1, ]', 'p$layers[[1]]']);
+    same('The forms -=, *=, /= and %= work; total = total + 6 is n <- n * 2 in R, and a = a + b.c is left alone.', ['-=', '*=', '/=', '%=', 'total = total + 6', 'n <- n * 2']);
+    same('An elif chain, the in guard and the for line are code; the for line in f and wait for line two are not.', ['elif', 'in', 'for']);
     same('None of the file(s) is long, e.g. this one. Read it (or skip it) at the end.Then stop', []);
     // every chapter paragraph keeps its exact text, and old highlights stay put
     const off = w.eval(`(()=>{ let n=0; for(const l of ["python","r"]) for(const id of BOOKS[l].order) for(const s of chapterById(id).sections) for(const [k,v] of s.body) if(k!=="code"&&el("p",{},...codeSpans(v)).textContent!==v) n++; return n; })()`);

@@ -3014,7 +3014,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v99";
+const APP_VERSION="shell-v100";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3139,6 +3139,8 @@ function anchorRange(r,txt){
 const CODE_WORDS=(()=>{ try{ return new RegExp([
   // an assignment or a named argument: total = 0, na.rm = TRUE, names = ['a', 'b']
   String.raw`(?<![\w.$'"\]?&-]|[-+*/] |<\w{1,10} )[A-Za-z_][\w.$]*(?:\[[^\]\n]{1,20}\])? ?(?:=|<-|\+=|-=|\*=) ?(?:\[[^\[\]\n]{0,60}\]|\{[^{}\n]{0,60}\}|'(?! and)[^'\n]{0,40}'|"[^"\n]{0,40}"|-?\d+(?:\.\d+)?|(?:True|False|None|TRUE|FALSE|NULL|NA)\b)(?!\.?\w| [-+*/%])`,
+  // a variable updated from itself: n = n + 1
+  String.raw`(?<![\w.$])(?<v>[A-Za-z_]\w*) (?:=|<-) \k<v> (?:[-+*/%]|\*\*|//) (?:\d+|[a-z_]\w*)(?![\w.(])`,
   // the name of an error
   String.raw`(?<![\w.])[A-Z][A-Za-z]*(?:Error|Exception|Interrupt)\b`,
   // a call, with its arguments and any method chained on: sort(), ' '.join(x)
@@ -3150,10 +3152,12 @@ const CODE_WORDS=(()=>{ try{ return new RegExp([
   // indexing: s[1:4], row['qty'], df$score, p$layers[[1]], [1]
   String.raw`(?<![\w.$])[A-Za-z_][\w.]*(?:\$[A-Za-z_](?:[\w.]*\w)?)?\[\[?[^\]\n]{0,40}\]\]?(?:\[[^\]\n]{1,20}\])*|(?<![\w.$])[A-Za-z_][\w.]*\$[A-Za-z_](?:[\w.]*\w)?|(?<=^|[\s(])\[-?\d[^\]\n]{0,40}\]`,
   // operators standing alone
-  String.raw`(?<=^|[\s(])(?:===|!==|==|!=|<=|>=|=>|\*\*|//|\+=|-=|\*=|:=|%>%|\|>|<-|->|-->|-\.->|==>|->>|-->>|%in%|%%|%/%|&&|\|\||::|:::|\[\]|\{\}|\[\[ ?\]\]|\[ ?\]|\{\{ ?\}\})(?=$|[\s,.;:)])`,
+  String.raw`(?<=^|[\s(])(?:===|!==|==|!=|<=|>=|=>|\*\*|//|\+=|-=|\*=|/=|%=|//=|\*\*=|:=|%>%|\|>|<-|->|-->|-\.->|==>|->>|-->>|%in%|%%|%/%|&&|\|\||::|:::|\[\]|\{\}|\[\[ ?\]\]|\[ ?\]|\{\{ ?\}\})(?=$|[\s,.;:)])`,
   String.raw`\b(?:True|False|TRUE|FALSE|NULL|NaN|NA|undefined|elif|def)\b|\bNone\b(?! of)`,
   // a keyword named as one: "a for loop", "the in and not in operators"
   String.raw`\b(?:for|while|if|else|try|except|finally|break|continue|return|import|raise|assert|del|lambda|yield|global)\b(?= (?:loop|statement|clause|block|branch|keyword)s?\b)|\bwith\b(?= (?:statement|block)\b)|\b(?:not in|in)\b(?=(?: and not in)? operators?\b)`,
+  // and one naming a line: "the def line", "an elif chain", "the in guard"
+  String.raw`(?<=\b(?:the|The|an?|An?|each|one|this|that) )(?:for|while|if|elif|else|try|except|return|import|raise|with|in)(?= (?:line|header|guard|chain|body)s?\b(?! in\b))`,
 ].join("|"),"g"); }catch(e){ return null; } })();
 function codeSpans(txt){
   txt=String(txt==null?"":txt); if(!CODE_WORDS) return [txt];
