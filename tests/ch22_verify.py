@@ -6,6 +6,7 @@
 # in the chapter and are deliberately not executed here — the chapter's early
 # note discloses that they cannot run without a separately installed engine.
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -123,28 +124,16 @@ repl_seq("q10: length threshold keeps and drops as claimed",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Reflow the courier note",
-    run("""raw = 'The courier con-\\nfirmed the delivery\\nat the loading dock'
-print(raw.replace('-\\n', '').replace('\\n', ' '))"""),
+    run(sol("ch22", "Reflow the courier note")),
     "The courier confirmed the delivery at the loading dock")
 check("ex2 Repair the invoice code",
-    run("""code = 'INVOICE-2O2l-O07'
-fixed = code[8:].replace('O', '0').replace('l', '1')
-print(code[:8] + fixed)"""),
+    run(sol("ch22", "Repair the invoice code")),
     "INVOICE-2021-007")
 check("ex3 Check the header line",
-    run("""raw = 'PACKING      LIST      PAGE  1'
-expected = 'PACKING LIST PAGE 1'
-cleaned = ' '.join(raw.split())
-if cleaned == expected:
-    print('header ok')
-else:
-    print('header wrong')"""),
+    run(sol("ch22", "Check the header line")),
     "header ok")
 check("ex4 Drop the speck lines",
-    run("""raw = 'Delivery note\\n=\\nItems checked twice\\n.:\\nSigned on arrival'
-for line in raw.split('\\n'):
-    if len(line) > 3:
-        print(line)"""),
+    run(sol("ch22", "Drop the speck lines")),
     "Delivery note\nItems checked twice\nSigned on arrival")
 
 print()

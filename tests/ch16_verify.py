@@ -5,6 +5,7 @@
 # The reading sections form one continuous sqlite3 session, so the checks
 # below share one namespace in book order, exactly as the chapter tells it.
 import io, contextlib, os, sqlite3, sys, tempfile
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -70,7 +71,8 @@ exec('title = "Harbor\'s Edge"', ns)
 check("SQL glued with + breaks on the apostrophe",
     errline(lambda: eval("cur.execute(\"INSERT INTO records (title) VALUES ('\" + title + \"')\")", ns)),
     'sqlite3.OperationalError: near "s": syntax error')
-exec("n = cur.execute('INSERT INTO records VALUES (?, ?, ?, ?)', (title, 'Lena Vale', 1990, 15.0)).rowcount", ns)
+exec("row = (title, 'Lena Vale', 1990, 15.0)", ns)
+exec("n = cur.execute('INSERT INTO records VALUES (?, ?, ?, ?)', row).rowcount", ns)
 check("placeholder insert rowcount n", repr(eval("n", ns)), "1")
 exec("conn.commit()", ns)
 
@@ -183,47 +185,16 @@ qc.close()
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 The restock list",
-    run("""import sqlite3
-conn = sqlite3.connect(':memory:')
-cur = conn.cursor()
-cur.execute('CREATE TABLE restock (item TEXT, qty INTEGER)')
-rows = [('hinges', 12), ('washers', 40), ('dowels', 8)]
-cur.executemany('INSERT INTO restock VALUES (?, ?)', rows)
-for row in cur.execute('SELECT item, qty FROM restock ORDER BY item'):
-    print(row)"""),
+    run(sol("ch16", "The restock list")),
     "('dowels', 8)\n('hinges', 12)\n('washers', 40)")
 check("ex2 Under ten dollars",
-    run("""import sqlite3
-conn = sqlite3.connect(':memory:')
-cur = conn.cursor()
-cur.execute('CREATE TABLE plants (name TEXT, price REAL)')
-rows = [('fern', 12.5), ('basil', 4.0), ('cactus', 9.5), ('monstera', 30.0)]
-cur.executemany('INSERT INTO plants VALUES (?, ?)', rows)
-for row in cur.execute('SELECT name FROM plants WHERE price < ? ORDER BY name', (10,)):
-    print(row[0])"""),
+    run(sol("ch16", "Under ten dollars")),
     "basil\ncactus")
 check("ex3 The staff directory",
-    run("""import sqlite3
-conn = sqlite3.connect(':memory:')
-cur = conn.cursor()
-cur.execute('CREATE TABLE staff (name TEXT, role TEXT)')
-staff = {'Imani': 'projectionist', 'Theo': 'box office', 'Ravi': 'usher'}
-for name, role in staff.items():
-    cur.execute('INSERT INTO staff VALUES (?, ?)', (name, role))
-for row in cur.execute('SELECT name, role FROM staff ORDER BY name'):
-    print(f'{row[0]}: {row[1]}')"""),
+    run(sol("ch16", "The staff directory")),
     "Imani: projectionist\nRavi: usher\nTheo: box office")
 check("ex4 The clearance rack",
-    run("""import sqlite3
-conn = sqlite3.connect(':memory:')
-cur = conn.cursor()
-cur.execute('CREATE TABLE games (title TEXT, price REAL)')
-rows = [('Karts', 35.0), ('Quest', 50.0), ('Puzzler', 20.0), ('Racer', 15.0)]
-cur.executemany('INSERT INTO games VALUES (?, ?)', rows)
-cur.execute('UPDATE games SET price = price - 10 WHERE price > ?', (30,))
-cur.execute('DELETE FROM games WHERE title = ?', ('Racer',))
-cur.execute('SELECT title, price FROM games ORDER BY title')
-print(cur.fetchall())"""),
+    run(sol("ch16", "The clearance rack")),
     "[('Karts', 25.0), ('Puzzler', 20.0), ('Quest', 40.0)]")
 
 print()

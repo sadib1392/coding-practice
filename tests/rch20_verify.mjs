@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r20.js');
@@ -183,69 +183,7 @@ check('claim: skip drops rows that col_names = FALSE would keep',
   await R.run('nrow(read_excel("packhouse.xlsx", skip = 2))'), '[1] 3');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — A workbook of seed packets
-`library(tibble)
-library(writexl)
-library(readxl)
-
-packets <- tibble(
-  variety = c("Cosmos", "Nigella", "Borage"),
-  grams = c(4.5, 2, 6.5)
-)
-
-write_xlsx(packets, "packets.xlsx")
-
-read_excel("packets.xlsx")`,
-// 2 — Two tabs in one file
-`library(tibble)
-library(writexl)
-library(readxl)
-
-write_xlsx(
-  list(
-    Kilns = tibble(kiln = c("K1", "K2"), firings = c(14, 9)),
-    Glazes = tibble(glaze = c("celadon", "tenmoku", "shino"), cone = c(10, 10, 8))
-  ),
-  "pottery.xlsx"
-)
-
-excel_sheets("pottery.xlsx")
-read_excel("pottery.xlsx", sheet = "Glazes")`,
-// 3 — A column that is not numbers
-`library(tibble)
-library(writexl)
-library(readxl)
-suppressMessages(library(dplyr))
-
-write_xlsx(
-  tibble(
-    stall = c("S1", "S2", "S3", "S4"),
-    takings = c("240", "closed", "185", "closed")
-  ),
-  "market.xlsx"
-)
-
-takings <- read_excel("market.xlsx", na = "closed", col_types = c("text", "numeric"))
-
-arrange(takings, stall)
-sum(takings$takings, na.rm = TRUE)`,
-// 4 — Only part of the sheet
-`library(tibble)
-library(writexl)
-library(readxl)
-
-write_xlsx(
-  tibble(
-    ward = c("north", "south", "east", "west"),
-    beds = c(24, 18, 30, 12)
-  ),
-  "wards.xlsx"
-)
-
-read_excel("wards.xlsx", range = "A1:B3")
-read_excel("wards.xlsx", col_names = c("area", "count"), skip = 1)`,
-];
+const SOLUTIONS = solutionList('r20', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

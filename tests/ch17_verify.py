@@ -9,6 +9,7 @@
 # rebuilt from scratch in a temp directory, the same way they were built when
 # the chapter's outputs were captured.
 import io, contextlib, os, sys, tempfile, struct, zlib
+from solutions import sol
 
 fails = 0
 total = 0
@@ -32,29 +33,16 @@ def run(code):
 
 print("=== stdlib: graded exercises, reference solutions vs expected o ===")
 check("ex1 Reassemble the runs",
-    run("""runs = ['Rot', 'a posted', ' on the shed door.']
-print(''.join(runs))
-print(len(runs))"""),
+    run(sol("ch17", "Reassemble the runs")),
     "Rota posted on the shed door.\n3")
 check("ex2 Full text, minus the blanks",
-    run("""paras = ['Minutes', '', 'All present.', '', 'Meeting closed.']
-for p in paras:
-    if p != '':
-        print(p)"""),
+    run(sol("ch17", "Full text, minus the blanks")),
     "Minutes\nAll present.\nMeeting closed.")
 check("ex3 Word counts by page",
-    run("""pages = ['Harbour Rowing Club minutes', 'Item one covers the boat shed roof', 'The regatta lands in late June']
-total = 0
-for page in pages:
-    n = len(page.split())
-    print(n)
-    total += n
-print(total)"""),
+    run(sol("ch17", "Word counts by page")),
     "4\n7\n6\n17")
 check("ex4 Build the table of contents",
-    run("""toc = [(1, 'Getting the plot'), (2, 'Tools'), (2, 'Watering'), (1, 'First harvest')]
-for level, title in toc:
-    print('  ' * (level - 1) + title)"""),
+    run(sol("ch17", "Build the table of contents")),
     "Getting the plot\n  Tools\n  Watering\nFirst harvest")
 
 print("=== stdlib: pure-Python claims from sections, questions, hints ===")

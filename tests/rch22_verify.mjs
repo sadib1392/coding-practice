@@ -24,7 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r22.js');
@@ -215,67 +215,7 @@ check('claim: read_parquet is exported by nanoparquet',
   await R.run('"read_parquet" %in% getNamespaceExports("nanoparquet")'), '[1] TRUE');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Types out and back
-`library(nanoparquet)
-suppressMessages(library(dplyr))
-
-kilns <- data.frame(
-  fired_on = as.Date(c("2026-05-16", "2026-05-02", "2026-05-09")),
-  glaze = factor(c("matte", "gloss", "matte")),
-  pots = c(19L, 24L, 31L)
-)
-
-write_parquet(kilns, "kilns.parquet")
-back <- read_parquet("kilns.parquet")
-
-sapply(back, class)
-arrange(back, fired_on)`,
-// 2 — Only the columns you asked for
-`library(nanoparquet)
-suppressMessages(library(dplyr))
-
-hives <- data.frame(
-  apiary = c("Ridge", "Marsh", "Ridge", "Fen", "Marsh", "Fen"),
-  hive = c("h1", "h2", "h3", "h4", "h5", "h6"),
-  honey_kg = c(14.2, 9.8, 17.5, 11.1, 12.4, 8.3)
-)
-
-write_parquet(hives, "hives.parquet")
-
-read_parquet("hives.parquet", col_select = c("apiary", "honey_kg")) |>
-  arrange(desc(honey_kg)) |>
-  head(3)`,
-// 3 — Crates by port
-`library(nanoparquet)
-suppressMessages(library(dplyr))
-
-hauls <- data.frame(
-  port = c("Rye", "Hoy", "Rye", "Fowey", "Hoy", "Rye"),
-  crates = c(12L, 7L, 15L, 9L, 11L, 6L)
-)
-
-write_parquet(hauls, "hauls.parquet")
-
-read_parquet("hauls.parquet") |>
-  group_by(port) |>
-  summarise(trips = n(), total = sum(crates)) |>
-  arrange(port)`,
-// 4 — Two files, one table
-`library(nanoparquet)
-suppressMessages(library(dplyr))
-
-north <- data.frame(plot = c("n1", "n2"), yield_t = c(3.4, 2.9))
-south <- data.frame(plot = c("s1", "s2"), yield_t = c(4.1, 3.7))
-
-write_parquet(north, "north.parquet")
-write_parquet(south, "south.parquet")
-
-both <- rbind(read_parquet("north.parquet"), read_parquet("south.parquet"))
-
-nrow(both)
-arrange(both, plot)`,
-];
+const SOLUTIONS = solutionList('r22', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   noNetwork(SOLUTIONS[i], 'exercise ' + (i + 1));

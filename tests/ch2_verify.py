@@ -3,6 +3,7 @@
 # output (as embedded in the chapter file) is asserted here, so any drift
 # between the chapter text and real execution fails the run.
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -160,39 +161,16 @@ repl_seq("q9: equality across types",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Three questions, three answers",
-    run("""a = 17
-b = 20
-print(a > b)
-print(a != b)
-print(a + 3 == b)"""),
+    run(sol("ch02", "Three questions, three answers")),
     "False\nTrue\nTrue")
 check("ex2 The bouncer",
-    run("""name = 'Ada'
-on_list = True
-if name == 'Ada' and on_list:
-    print('Come in')
-else:
-    print('Not tonight')"""),
+    run(sol("ch02", "The bouncer")),
     "Come in")
 check("ex3 Greeting by the clock",
-    run("""hour = 14
-if hour < 12:
-    print('Good morning')
-elif hour < 18:
-    print('Good afternoon')
-else:
-    print('Good evening')"""),
+    run(sol("ch02", "Greeting by the clock")),
     "Good afternoon")
 check("ex4 Parcel pricing",
-    run("""weight = 7
-if weight <= 1:
-    print('Price: $4')
-elif weight <= 5:
-    print('Price: $8')
-elif weight <= 20:
-    print('Price: $15')
-else:
-    print('Too heavy to ship')"""),
+    run(sol("ch02", "Parcel pricing")),
     "Price: $15")
 
 print()

@@ -4,6 +4,7 @@
 # between the chapter text and real execution fails the run.
 # All file operations happen inside a fresh temp directory.
 import io, contextlib, os, sys, tempfile
+from solutions import sol
 
 os.chdir(tempfile.mkdtemp())
 
@@ -177,7 +178,8 @@ repl_seq("loads: types mapped, dumps, sort_keys, strictness error",
 print("=== section: JSON files: load and dump ===")
 check("dump / load round trip program",
     run("""import json
-club = {'name': 'Switchback Hiking Club', 'founded': 2019, 'members': ['Ana', 'Priya', 'Tomas']}
+club = {'name': 'Switchback Hiking Club', 'founded': 2019,
+        'members': ['Ana', 'Priya', 'Tomas']}
 with open('club.json', 'w') as file:
     json.dump(club, file)
 with open('club.json') as file:
@@ -265,48 +267,16 @@ repl_seq("q7: true / null / 9.4 / [1, 2] mappings",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Restock report",
-    run("""import csv
-with open('restock.csv', 'w', newline='') as file:
-    writer = csv.writer(file)
-    writer.writerow(['item', 'qty'])
-    writer.writerow(['Deck screws', 140])
-    writer.writerow(['Wall anchors, plastic', 500])
-    writer.writerow(['Hinges', 48])
-with open('restock.csv') as file:
-    for row in csv.reader(file):
-        print(row)"""),
+    run(sol("ch18", "Restock report")),
     "['item', 'qty']\n['Deck screws', '140']\n['Wall anchors, plastic', '500']\n['Hinges', '48']")
 check("ex2 Low stock, by name",
-    run("""import csv
-with open('stock_take.csv', 'w', newline='') as file:
-    writer = csv.writer(file)
-    writer.writerow(['item', 'aisle', 'qty'])
-    writer.writerow(['Felt pads', 2, 300])
-    writer.writerow(['Chain, brass', 5, 18])
-    writer.writerow(['Tarps', 9, 44])
-    writer.writerow(['Rope', 5, 260])
-with open('stock_take.csv') as file:
-    for row in csv.DictReader(file):
-        if int(row['qty']) < 50:
-            print(f"{row['item']} ({row['qty']} left)")"""),
+    run(sol("ch18", "Low stock, by name")),
     "Chain, brass (18 left)\nTarps (44 left)")
 check("ex3 Trail log, patched",
-    run("""import json
-record_text = '{"trail": "Sable Ridge", "distance_km": 12.5, "completed": false, "partner": null}'
-record = json.loads(record_text)
-record['completed'] = True
-record['partner'] = 'Ana'
-print(json.dumps(record, sort_keys=True))"""),
+    run(sol("ch18", "Trail log, patched")),
     '{"completed": true, "distance_km": 12.5, "partner": "Ana", "trail": "Sable Ridge"}')
 check("ex4 Leads from the roster",
-    run("""import xml.etree.ElementTree as ET
-xml_text = '<club><member level="lead"><name>Ana</name></member><member level="new"><name>Tomas</name></member><member level="lead"><name>Priya</name></member></club>'
-root = ET.fromstring(xml_text)
-leads = []
-for member in root.findall('member'):
-    if member.attrib['level'] == 'lead':
-        leads.append(member.find('name').text)
-print(leads)"""),
+    run(sol("ch18", "Leads from the roster")),
     "['Ana', 'Priya']")
 
 print()

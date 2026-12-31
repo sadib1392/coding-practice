@@ -8,6 +8,7 @@
 # The traceback block is made deterministic by compiling with the synthetic
 # filename 'wrong.py' (no absolute paths, no machine-specific frames).
 import io, contextlib, builtins, sys, os, subprocess, tempfile, traceback
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -194,7 +195,8 @@ logging.disable(logging.CRITICAL)
 """ + STAIR_FIX)
 check("prose claim: disabled staircase output shrinks to 10", out, "10")
 LOGFILE = """import logging
-logging.basicConfig(filename='cafe_log.txt', level=logging.DEBUG, format='%(levelname)s - %(message)s')
+logging.basicConfig(filename='cafe_log.txt', level=logging.DEBUG,
+                    format='%(levelname)s - %(message)s')
 logging.debug('opening stock counted')
 logging.warning('milk is past its date')"""
 out, d = run_prog(LOGFILE)
@@ -247,49 +249,16 @@ check("q8: disable(CRITICAL) silences every call", out, "")
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 The width gate",
-    run("""def check_width(cm):
-    if cm < 1 or cm > 300:
-        raise ValueError('width out of range')
-    print('width accepted')
-
-check_width(120)
-try:
-    check_width(450)
-except ValueError as e:
-    print('rejected: ' + str(e))"""),
+    run(sol("ch05", "The width gate")),
     "width accepted\nrejected: width out of range")
 check("ex2 Tolerant converter",
-    run("""def to_int(text):
-    try:
-        return int(text)
-    except ValueError:
-        return 0
-
-a = '42'
-b = 'forty'
-print(to_int(a) + to_int(b))"""),
+    run(sol("ch05", "Tolerant converter")),
     "42")
 check("ex3 The payroll tripwire",
-    run("""hours = 7.5
-rate = 12
-pay = hours * rate
-assert pay >= 0, 'pay went negative'
-print('pay: ' + str(pay))"""),
+    run(sol("ch05", "The payroll tripwire")),
     "pay: 90.0")
 check("ex4 Sum with a guard",
-    run("""def total_to(n):
-    if n < 1:
-        raise ValueError('n must be at least 1')
-    total = 0
-    for step in range(1, n + 1):
-        total = total + step
-    return total
-
-print(total_to(5))
-try:
-    print(total_to(0))
-except ValueError as e:
-    print('error: ' + str(e))"""),
+    run(sol("ch05", "Sum with a guard")),
     "15\nerror: n must be at least 1")
 
 print()

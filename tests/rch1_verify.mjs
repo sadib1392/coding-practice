@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r01.js');
@@ -166,64 +166,7 @@ check('claim: wheel_cm is numeric and frame is character',
   '[1] "numeric"\n[1] "character"');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Three garden beds
-`library(tibble)
-
-plots <- tibble(
-  bed = c("north", "south", "east"),
-  beans_kg = c(3.5, 4.2, 2.8)
-)
-
-plots`,
-// 2 — One point per row
-`library(ggplot2)
-library(tibble)
-
-kilns <- tibble(
-  hours = c(6, 8, 10, 12, 14),
-  cracks = c(1, 2, 2, 5, 7)
-)
-
-p <- ggplot(kilns, aes(x = hours, y = cracks)) +
-  geom_point()
-
-length(p$layers)
-class(p$layers[[1]]$geom)[1]
-nrow(p$data)`,
-// 3 — A third column and a second layer
-`library(ggplot2)
-library(tibble)
-
-reefs <- tibble(
-  depth_m = c(3, 5, 8, 11, 14, 18),
-  species = c(21, 19, 16, 12, 9, 5),
-  zone = c("inner", "inner", "inner", "outer", "outer", "outer")
-)
-
-p <- ggplot(reefs, aes(x = depth_m, y = species, colour = zone)) +
-  geom_point() +
-  geom_smooth(method = "lm", se = FALSE)
-
-names(p$mapping)
-length(p$layers)
-class(p$layers[[2]]$geom)[1]`,
-// 4 — Bars that count for you
-`library(ggplot2)
-library(tibble)
-
-shifts <- tibble(
-  worker = c("Ines", "Dara", "Yuki", "Omar", "Lena"),
-  depot = c("east", "west", "east", "east", "west")
-)
-
-p <- ggplot(shifts, aes(x = depot)) +
-  geom_bar()
-
-class(p$layers[[1]]$geom)[1]
-class(p$layers[[1]]$stat)[1]
-ggplot_build(p)$data[[1]]$count`,
-];
+const SOLUTIONS = solutionList('r01', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

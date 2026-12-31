@@ -101,7 +101,55 @@ setTimeout(async ()=>{
   check(lc.includes('Reading') && lc.includes('Practice · predict the verdict'), 'Mermaid lesson has Reading and predict-the-verdict practice');
   const mmdReveal=[...d.querySelectorAll('#lessoncard button')].find(b=>b.textContent.includes('Reveal output'));
   mmdReveal.click();
-  check(d.querySelector('#lessoncard').textContent.includes('VALID — parses as flowchart-v2'), 'Mermaid practice reveals a parser-captured verdict');
+  check(d.querySelector('#lessoncard').textContent.includes('VALID: parses as flowchart-v2'), 'Mermaid practice reveals a parser-captured verdict');
+
+  // --- predictions are checked ---
+  {
+    clickText('JS'); clickText('teach me this');
+    const box=d.querySelector('#lessoncard .prob'), ta=box.querySelector('textarea.pred'), btn=box.querySelector('button');
+    const type=(t)=>{ ta.value=t; ta.dispatchEvent(new w.Event('input')); };
+    check(btn.textContent==='Reveal output', 'with nothing written the button just reveals');
+    const before=JSON.stringify(w.localStorage);
+    type('6\nnumber number boolean'); check(btn.textContent==='Check my prediction', 'writing a prediction offers to check it');
+    btn.click(); check(/✗/.test(box.querySelector('.verd').textContent)&&/number string boolean/.test(box.textContent), 'a wrong prediction is marked wrong and shows the output');
+    type('6\nnumber string boolean'); check(btn.textContent==='Check my prediction', 'changing it closes the answer');
+    btn.click(); check(box.querySelector('.verd').textContent==='✓ Right.', 'a right prediction is marked right');
+    check(JSON.stringify(w.localStorage)===before, 'predictions are stored nowhere');
+    w.eval('render()'); check(d.querySelector('#lessoncard textarea.pred').value.startsWith('6'), 'a redraw keeps what you wrote');
+    const cp=(a,b)=>w.eval('checkPrediction')(a,b,'python');
+    check(cp("[\u2018a\u2019, \u2018b\u2019]","['a', 'b']")[0], 'curly quotes from a phone keyboard count as straight');
+    check(cp('1 2','1\n2')[0]&&/line breaks/.test(cp('1 2','1\n2')[1]), 'spacing alone is not a wrong prediction');
+    check(!cp('[a, b]',"['a', 'b']")[0]&&/quotes/.test(cp('[a, b]',"['a', 'b']")[1]), 'missing quotes are named');
+    check(/^Line 2 /.test(cp('3.5\n3.5\n1','3.5\n3\n1')[1]), 'the wrong line is named');
+    check(!cp('3','3.0')[0], '3 for 3.0 is wrong: the type is the lesson');
+    check(w.eval('checkPrediction')('2 4 6','[1] 2 4 6','r')[0] && !cp('2 4 6','[1] 2 4 6')[0], 'R answers may leave out the [1]');
+    clickText('MMD'); clickText('teach me this');
+    const mb=d.querySelector('#lessoncard .prob'); [...mb.querySelectorAll('button')].find(b=>b.textContent==='It fails').click();
+    check(/✗/.test(mb.querySelector('.verd').textContent), 'a wrong Mermaid verdict is marked wrong');
+    [...mb.querySelectorAll('button')].find(b=>b.textContent==='It parses').click();
+    check(/✓/.test(mb.querySelector('.verd').textContent), 'a right one is marked right');
+  }
+
+  // Highlights saved while the readings still had em dashes.
+  const at=(saved,txt)=>{ const r=w.eval(`anchorRange([0,3,${JSON.stringify(saved)}],${JSON.stringify(txt)})`); return r?txt.slice(r[0],r[1]):null; };
+  check(at('a view \u2014 not a list','What you get is a view, not a list at all.')==='a view, not a list', 'a highlight saved across a dash finds the comma that replaced it');
+  check(at('verbs \u2014 filter, select \u2014 and','Three verbs (filter, select), and more.')==='verbs (filter, select), and', 'and brackets');
+  check(at('gone \u2014 for good','Nothing of the kind here.')===null, 'and stays undrawn when the words are gone');
+
+  // Adding one to a paragraph that was edited since the others were saved.
+  {
+    w.eval('S.highlights={k:[[0,5,"delta"],[2,6,"gone words"],[8,12,"alpha"]]}');
+    const p=d.createElement('p'); p.setAttribute('data-hl','k'); d.body.append(p);
+    w.eval('hlSpans("k","alpha beta gamma delta").forEach(x=>document.querySelector("[data-hl=k]").append(x))');
+    const marks=()=>[...p.querySelectorAll('mark')].map(m=>m.textContent).join();
+    check(marks()==='alpha,delta', 'moved highlights are all drawn, whatever order they were saved in: '+marks());
+    const tn=[...p.childNodes].find(n=>/beta/.test(n.textContent)), rg=d.createRange(), at0=tn.textContent.indexOf('beta');
+    rg.setStart(tn,at0); rg.setEnd(tn,at0+4); const sl=w.getSelection(); sl.removeAllRanges(); sl.addRange(rg);
+    w.eval('applyHighlight()');
+    check(marks()==='alpha,beta,delta', 'a new highlight leaves the older ones on their own words: '+marks());
+    check(w.eval('S.highlights.k.some(r=>r[2]==="gone words")'), 'and one whose words are gone is kept in your notes');
+    p.remove();
+  }
 
   console.log(fails===0?'\nSMOKE2: ALL PASS':`\nSMOKE2: ${fails} FAILURE(S)`);
   process.exit(fails===0?0:1);

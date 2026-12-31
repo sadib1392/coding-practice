@@ -8,6 +8,7 @@
 # installed, that whole section is skipped WITHOUT failing; the stdlib checks
 # — including all four graded-exercise reference solutions — always run.
 import io, contextlib, os, sys, tempfile
+from solutions import sol
 
 fails = 0
 checks = 0
@@ -52,37 +53,16 @@ repl_seq("loaves times price per bread, and the order total",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Total a loaf column",
-    run("""rows = [['Item', 'Loaves'], ['Sourdough', 12], ['Rye', 8], ['Baguette', 20]]
-total = 0
-for row in rows[1:]:
-    print(row[0] + ': ' + str(row[1]))
-    total = total + row[1]
-print('Total loaves: ' + str(total))"""),
+    run(sol("ch14", "Total a loaf column")),
     "Sourdough: 12\nRye: 8\nBaguette: 20\nTotal loaves: 40")
 check("ex2 Rows into columns",
-    run("""grid = [[1, 2, 3], [4, 5, 6]]
-for c in range(3):
-    column = []
-    for r in range(2):
-        column.append(grid[r][c])
-    print(column)"""),
+    run(sol("ch14", "Rows into columns")),
     "[1, 4]\n[2, 5]\n[3, 6]")
 check("ex3 A sheet in a dictionary",
-    run("""sheet = {'A1': 'Item', 'B1': 'Qty', 'A2': 'Nails', 'B2': 150, 'A3': 'Screws', 'B3': 95, 'A4': 'Hooks', 'B4': 60}
-total = 0
-for r in range(2, 5):
-    qty = sheet['B' + str(r)]
-    print(sheet['A' + str(r)] + ': ' + str(qty))
-    total = total + qty
-print('Total: ' + str(total))"""),
+    run(sol("ch14", "A sheet in a dictionary")),
     "Nails: 150\nScrews: 95\nHooks: 60\nTotal: 305")
 check("ex4 The price fixer",
-    run("""rows = [['Rope', 40], ['Chalk', 21], ['Tape', 12], ['Harness', 55]]
-fixes = {'Chalk': 9, 'Tape': 4}
-for row in rows:
-    if row[0] in fixes:
-        row[1] = fixes[row[0]]
-    print(row[0] + ': $' + str(row[1]))"""),
+    run(sol("ch14", "The price fixer")),
     "Rope: $40\nChalk: $9\nTape: $4\nHarness: $55")
 
 # ---------------------------------------------------------------------------

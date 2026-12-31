@@ -7,6 +7,7 @@
 #                printed side effects and the suppression of bare None
 #   run_err   — programs that end in an error; asserts output + final line
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -349,39 +350,16 @@ print(per_person(60, 0))"""),
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Two tickets",
-    run("""def ticket(name):
-    print('Ticket for ' + name)
-
-ticket('Iris')
-ticket('Hugo')"""),
+    run(sol("ch04", "Two tickets")),
     "Ticket for Iris\nTicket for Hugo")
 check("ex2 Return, then reuse",
-    run("""def double(n):
-    return n * 2
-
-print(double(7))
-print(double(double(5)))"""),
+    run(sol("ch04", "Return, then reuse")),
     "14\n20")
 check("ex3 Pass or fail",
-    run("""def grade(score):
-    if score >= 50:
-        return 'pass'
-    else:
-        return 'fail'
-
-print(grade(72))
-print(grade(50))
-print(grade(31))"""),
+    run(sol("ch04", "Pass or fail")),
     "pass\npass\nfail")
 check("ex4 Split the bill",
-    run("""def split_bill(total, people):
-    try:
-        return total / people
-    except ZeroDivisionError:
-        print('No diners')
-
-print(split_bill(80, 4))
-print(split_bill(80, 0))"""),
+    run(sol("ch04", "Split the bill")),
     "20.0\nNo diners\nNone")
 
 print()

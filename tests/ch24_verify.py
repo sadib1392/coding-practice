@@ -7,6 +7,7 @@
 # WITHOUT outputs and are deliberately not executed here. Everything below
 # is stdlib only.
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -136,25 +137,10 @@ repl_seq("q9: no-arg split collapses whitespace",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Say it in full",
-    run("""expansions = {'Dr.': 'Doctor', 'Ave.': 'Avenue', 'appt.': 'appointment'}
-text = 'Your appt. with Dr. Okafor is on Maple Ave.'
-spoken = []
-for word in text.split():
-    spoken.append(expansions.get(word, word))
-print(' '.join(spoken))"""),
+    run(sol("ch24", "Say it in full")),
     "Your appointment with Doctor Okafor is on Maple Avenue")
 
-EX2 = """text = 'Please collect your parcel from the front desk before noon'
-line = ''
-for word in text.split():
-    if line == '':
-        line = word
-    elif len(line) + 1 + len(word) <= 20:
-        line = line + ' ' + word
-    else:
-        print(line)
-        line = word
-print(line)"""
+EX2 = sol("ch24", "Twenty characters at a time")
 ex2_out = run(EX2)
 check("ex2 Twenty characters at a time", ex2_out,
     "Please collect your\nparcel from the\nfront desk before\nnoon")
@@ -162,11 +148,7 @@ check("ex2 every chunk is 20 chars or fewer",
     [p for p in ex2_out.split("\n") if len(p) > 20], [])
 
 check("ex3 The pace check",
-    run("""def pace(transcript, seconds):
-    return round(len(transcript.split()) * 60 / seconds)
-
-transcript = 'the fire alarm test scheduled for friday morning has moved to monday afternoon instead'
-print('pace:', pace(transcript, 6), 'wpm')"""),
+    run(sol("ch24", "The pace check")),
     "pace: 140 wpm")
 repl_seq("ex3 word count behind the pace",
     [("transcript = 'the fire alarm test scheduled for friday morning has moved to monday afternoon instead'", True),
@@ -175,13 +157,7 @@ repl_seq("ex3 word count behind the pace",
     ["14", "140.0"])
 
 check("ex4 Strike the fillers",
-    run("""raw = 'Um the uh delivery got um pushed to uh Thursday'
-kept = []
-for word in raw.split():
-    if word.lower() not in ('um', 'uh'):
-        kept.append(word)
-print(' '.join(kept))
-print('cut:', len(raw.split()) - len(kept))"""),
+    run(sol("ch24", "Strike the fillers")),
     "the delivery got pushed to Thursday\ncut: 4")
 
 print()

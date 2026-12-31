@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r27.js');
@@ -210,49 +210,7 @@ check('claim: the third index of a data frame bracket is drop',
   '[1] 18.5\n[1] TRUE');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Three ways to pick a depth
-`depth_m <- c(quay = 4.2, jetty = 2.8, channel = 7.5, slip = 3.1, basin = 5.9)
-
-depth_m["channel"]
-depth_m[-2]
-depth_m[depth_m > 4]`,
-// 2 — Rows by condition, columns by name
-`moorings <- data.frame(
-  berth = c("A1", "A2", "B1", "B2", "C1"),
-  fee = c(46, 22, 38, 61, 29),
-  depth_m = c(3.4, 2.1, 5.0, 2.9, 4.2)
-)
-
-wanted <- moorings[moorings$depth_m >= 3, c("berth", "fee")]
-wanted[order(wanted$fee), ]`,
-// 3 — One number per boat, guaranteed
-`catches <- list(
-  Wren = c(12, 18, 9),
-  Heron = c(41, 37),
-  Snipe = c(8, 8, 8, 8),
-  Egret = c(25, 30, 22)
-)
-
-boat_totals <- vapply(catches, sum, numeric(1))
-sort(boat_totals)`,
-// 4 — A loop that survives an empty element
-`readings <- list(
-  dawn = c(4, 9, 2),
-  noon = c(11, 7),
-  dusk = c(6, 6, 6, 3),
-  night = numeric(0)
-)
-
-spans <- numeric(length(readings))
-names(spans) <- names(readings)
-
-for (i in seq_along(readings)) {
-  spans[i] <- sum(readings[[i]])
-}
-
-spans`,
-];
+const SOLUTIONS = solutionList('r27', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

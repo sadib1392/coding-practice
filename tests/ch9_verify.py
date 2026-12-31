@@ -3,6 +3,7 @@
 # output (as embedded in the chapter file) is asserted here, so any drift
 # between the chapter text and real execution fails the run.
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -175,9 +176,9 @@ repl_seq("^ and $ force the whole string to fit",
     ["'B-12'", "None"])
 repl_seq("dot is exactly one character",
     [("import re", True),
-     ("bg = re.compile(r'b.g')", True),
-     ("bg.findall('big bag bug bog')", False),
-     ("bg.search('brig')", False)],
+     ("dot = re.compile(r'b.g')", True),
+     ("dot.findall('big bag bug bog')", False),
+     ("dot.search('brig')", False)],
     ["['big', 'bag', 'bug', 'bog']", "None"])
 repl_seq("dot-star grabs between landmarks",
     [("import re", True),
@@ -285,36 +286,16 @@ repl_seq("q10: flags combine with |",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 First code, then the count",
-    run(r"""import re
-line = 'Manifest: ORD-2026-0481, ORD-2025-9930, ORD-2026-1004'
-pat = re.compile(r'ORD-\d{4}-\d{4}')
-print(pat.search(line).group())
-print(len(pat.findall(line)))"""),
+    run(sol("ch09", "First code, then the count")),
     "ORD-2026-0481\n3")
 check("ex2 Split the code",
-    run(r"""import re
-code = 'ORD-2026-0481'
-pat = re.compile(r'ORD-(\d{4})-(\d{4})')
-mo = pat.search(code)
-print(mo.group(1))
-print(mo.group(2))"""),
+    run(sol("ch09", "Split the code")),
     "2026\n0481")
 check("ex3 Redacted log",
-    run(r"""import re
-log = 'mira@example.com opened bay 7; dev@example.org closed bay 12'
-pat = re.compile(r'\w+@\w+\.\w+')
-print(pat.sub('[redacted]', log))"""),
+    run(sol("ch09", "Redacted log")),
     "[redacted] opened bay 7; [redacted] closed bay 12")
 check("ex4 Label check",
-    run(r"""import re
-labels = ['B-07', 'B-123', 'C-44', 'B-9']
-pat = re.compile(r'^B-\d{2}$')
-for label in labels:
-    mo = pat.search(label)
-    if mo != None:
-        print(label + ' ok')
-    else:
-        print(label + ' bad')"""),
+    run(sol("ch09", "Label check")),
     "B-07 ok\nB-123 bad\nC-44 bad\nB-9 bad")
 
 print()

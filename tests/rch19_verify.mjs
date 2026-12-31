@@ -21,7 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r19.js');
@@ -94,79 +94,7 @@ const R = await makeR(CH.pkgs);
 
 // ------------------------------------------ 1. exercises, from a cold session ----
 // dplyr has NOT been attached yet, so the preamble is genuinely under test.
-const SOLUTIONS = [
-// 1 — Attach the depot to each van
-`suppressPackageStartupMessages(library(dplyr))
-
-depots <- tibble(
-  depot_id = c(1L, 2L, 3L),
-  city     = c("Lund", "Malmo", "Ystad")
-)
-
-vans <- tibble(
-  van_id   = c(7L, 8L, 9L, 10L),
-  depot_id = c(2L, 1L, 3L, 2L),
-  seats    = c(3L, 2L, 3L, 5L)
-)
-
-vans |>
-  left_join(depots, join_by(depot_id)) |>
-  arrange(van_id)`,
-// 2 — Members who have not paid
-`suppressPackageStartupMessages(library(dplyr))
-
-members <- tibble(
-  member_id = c(11L, 12L, 13L, 14L),
-  name      = c("Ada", "Bo", "Cleo", "Dov")
-)
-
-payments <- tibble(
-  ref       = c("P1", "P2", "P3"),
-  member_id = c(12L, 14L, 12L)
-)
-
-members |>
-  anti_join(payments, join_by(member_id)) |>
-  arrange(member_id)`,
-// 3 — Cost of every pick that matched
-`suppressPackageStartupMessages(library(dplyr))
-
-parts <- tibble(
-  part_id = c("A1", "A2", "A3"),
-  price   = c(2.5, 4, 1.25)
-)
-
-picks <- tibble(
-  pick_id = c(1L, 2L, 3L, 4L),
-  part_id = c("A2", "A1", "A9", "A2"),
-  qty     = c(3L, 2L, 1L, 5L)
-)
-
-picks |>
-  inner_join(parts, join_by(part_id)) |>
-  mutate(cost = price * qty) |>
-  select(pick_id, part_id, cost) |>
-  arrange(pick_id)`,
-// 4 — Kilos per zone
-`suppressPackageStartupMessages(library(dplyr))
-
-plots <- tibble(
-  plot_id = c(1L, 2L, 3L),
-  zone    = c("north", "north", "south")
-)
-
-hauls <- tibble(
-  haul_id = c(1L, 2L, 3L, 4L, 5L),
-  plot_id = c(1L, 1L, 2L, 3L, 3L),
-  kg      = c(4, 6, 2, 5, 3)
-)
-
-hauls |>
-  left_join(plots, join_by(plot_id)) |>
-  group_by(zone) |>
-  summarise(total_kg = sum(kg)) |>
-  arrange(zone)`,
-];
+const SOLUTIONS = solutionList('r19', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

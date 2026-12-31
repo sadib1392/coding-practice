@@ -22,7 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r24.js');
@@ -218,58 +218,7 @@ check('claim: the whole item text is what as.numeric could not read',
   await R.run('html_text2(html_element(page, ".bean"))'), '[1] "Kenya Nyeri 18"');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Read the noticeboard
-`library(rvest)
-
-board <- '<ul id="notices">
-<li class="note">Bins out Tuesday</li>
-<li class="note">Hall closed Friday</li>
-<li class="note">Choir practice Wednesday</li>
-</ul>'
-
-sort(html_text2(html_elements(read_html(board), ".note")))`,
-// 2 — Collect the links
-`library(rvest)
-
-links <- '<p>
-<a class="doc" href="https://example.com/rules">Rules</a>
-<a class="doc" href="https://example.org/forms">Forms</a>
-<a class="doc" href="https://example.net/map">Map</a>
-</p>'
-
-sort(html_attr(html_elements(read_html(links), ".doc"), "href"))`,
-// 3 — A stall with no price
-`library(rvest)
-
-stalls <- '<ul>
-<li class="stall"><span class="item">Honey</span></li>
-<li class="stall"><span class="item">Bread</span> <span class="cost">4</span></li>
-<li class="stall"><span class="item">Cheese</span> <span class="cost">7</span></li>
-</ul>'
-
-items <- html_elements(read_html(stalls), ".stall")
-
-market <- data.frame(
-  stall = html_text2(html_element(items, ".item")),
-  cost = as.numeric(html_text2(html_element(items, ".cost")))
-)
-
-market[order(market$stall), ]`,
-// 4 — Sort the tide table
-`library(rvest)
-
-tides <- '<table>
-<tr><th>beach</th><th>height_cm</th></tr>
-<tr><td>Cromer</td><td>310</td></tr>
-<tr><td>Wells</td><td>275</td></tr>
-<tr><td>Salthouse</td><td>402</td></tr>
-</table>'
-
-heights <- read_html(tides) |> html_element("table") |> html_table()
-
-heights[order(heights$height_cm), ]`,
-];
+const SOLUTIONS = solutionList('r24', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   noFetch(SOLUTIONS[i], 'exercise ' + (i + 1));

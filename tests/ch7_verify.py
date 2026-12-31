@@ -3,6 +3,7 @@
 # output (as embedded in the chapter file) is asserted here, so any drift
 # between the chapter text and real execution fails the run.
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -254,36 +255,16 @@ repl_seq("q10: chained brackets and [0] on a dict",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 The scoreboard",
-    run("""standings = {'Rovers': 11, 'United': 8, 'Wanderers': 5}
-for team, points in standings.items():
-    print(team + ' has ' + str(points) + ' points')"""),
+    run(sol("ch07", "The scoreboard")),
     "Rovers has 11 points\nUnited has 8 points\nWanderers has 5 points")
 check("ex2 Off the menu",
-    run("""menu = {'espresso': 3, 'flat white': 5, 'mocha': 6}
-orders = ['espresso', 'chai', 'mocha']
-for drink in orders:
-    if drink in menu:
-        print(drink + ' costs $' + str(menu[drink]))
-    else:
-        print('no ' + drink + ' today')"""),
+    run(sol("ch07", "Off the menu")),
     "espresso costs $3\nno chai today\nmocha costs $6")
 check("ex3 The bird tally",
-    run("""sightings = ['heron', 'gull', 'heron', 'tern', 'gull', 'heron']
-tally = {}
-for bird in sightings:
-    tally.setdefault(bird, 0)
-    tally[bird] = tally[bird] + 1
-print(tally)"""),
+    run(sol("ch07", "The bird tally")),
     "{'heron': 3, 'gull': 2, 'tern': 1}")
 check("ex4 Lockers at both sites",
-    run("""lockers = {'gym': {'small': 6, 'large': 2}, 'pool': {'small': 3, 'large': 5}}
-small = 0
-large = 0
-for site in lockers.values():
-    small = small + site['small']
-    large = large + site['large']
-print('small lockers: ' + str(small))
-print('large lockers: ' + str(large))"""),
+    run(sol("ch07", "Lockers at both sites")),
     "small lockers: 9\nlarge lockers: 7")
 
 print()

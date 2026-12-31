@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r10.js');
@@ -187,69 +187,7 @@ check('claim: group residual means are far smaller than the residual range',
   '[1] 0.89\n[1] 16.6');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Two readings that do not belong
-`suppressMessages(library(dplyr))
-library(tibble)
-
-gauges <- tibble(
-  station = c("A1", "A2", "A3", "B1", "B2", "B3",
-              "C1", "C2", "C3", "D1", "D2", "D3"),
-  reading = c(4.2, 4.6, 4.1, 5.0, 4.8, 512.0, 4.4, 4.9, 0.0, 5.2, 4.7, 4.5)
-)
-
-gauges |>
-  filter(reading > 10 | reading < 1) |>
-  arrange(reading)`,
-// 2 — Middle and spread per field
-`suppressMessages(library(dplyr))
-library(tibble)
-
-harvest <- tibble(
-  field = c("east", "east", "east", "east", "north", "north",
-            "north", "west", "west", "west", "west", "west"),
-  tonnes = c(3.2, 4.1, 3.8, 3.5, 5.6, 5.1, 6.0, 2.4, 2.9, 2.2, 3.1, 2.6)
-)
-
-harvest |>
-  group_by(field) |>
-  summarise(n = n(), med = median(tonnes), iqr = IQR(tonnes)) |>
-  arrange(field)`,
-// 3 — Counts that cannot be compared
-`suppressMessages(library(dplyr))
-library(tibble)
-
-tickets <- tibble(
-  line = c("blue", "blue", "blue", "blue", "blue",
-           "green", "green", "green", "red", "red"),
-  fare = c("adult", "adult", "child", "child", "adult",
-           "adult", "child", "adult", "child", "adult")
-)
-
-tickets |>
-  count(line, fare) |>
-  group_by(line) |>
-  mutate(share = round(n / sum(n), 3)) |>
-  ungroup() |>
-  arrange(line, fare)`,
-// 4 — Where the gaps are
-`suppressMessages(library(dplyr))
-library(tibble)
-
-loggers <- tibble(
-  site = c("dune", "dune", "dune", "dune", "fen", "fen", "fen", "fen"),
-  humidity = c(62, NA, 58, 65, 81, 79, NA, NA)
-)
-
-loggers |>
-  group_by(site) |>
-  summarise(
-    n = n(),
-    gaps = sum(is.na(humidity)),
-    mean_ok = round(mean(humidity, na.rm = TRUE), 2)
-  ) |>
-  arrange(site)`,
-];
+const SOLUTIONS = solutionList('r10', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

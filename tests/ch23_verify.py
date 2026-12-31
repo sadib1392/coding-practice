@@ -11,6 +11,7 @@
 # geometry, the cursor-simulator session, the executable claims made by the
 # practice questions, and all four graded-exercise reference solutions.
 import io, contextlib, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -158,51 +159,16 @@ check("q10: boundary clicks against the 600/350/200/250 window",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Walk the cursor",
-    run("""x = 400
-y = 300
-moves = [(150, 0), (0, 125), (-90, -40), (200, 15)]
-for dx, dy in moves:
-    x = x + dx
-    y = y + dy
-print('Final position:', x, y)"""),
+    run(sol("ch23", "Walk the cursor")),
     "Final position: 660 400")
 check("ex2 Clicks in the window",
-    run("""clicks = [(250, 200), (600, 300), (199, 149), (599, 449), (400, 500)]
-count = 0
-for x, y in clicks:
-    if 200 <= x < 600 and 150 <= y < 450:
-        count = count + 1
-print('Inside:', count)"""),
+    run(sol("ch23", "Clicks in the window")),
     "Inside: 2")
 check("ex3 Spell out the hotkey",
-    run("""hotkey = ('ctrl', 'alt', 's')
-events = []
-for k in hotkey:
-    events.append('press ' + k)
-for k in reversed(hotkey):
-    events.append('release ' + k)
-print(', '.join(events))"""),
+    run(sol("ch23", "Spell out the hotkey")),
     "press ctrl, press alt, press s, release s, release alt, release ctrl")
 check("ex4 Run the plan",
-    run("""def run_plan(plan):
-    x = 0
-    y = 0
-    clicks = 0
-    for step in plan:
-        if step[0] == 'moveto':
-            x = step[1]
-            y = step[2]
-        elif step[0] == 'move':
-            x = x + step[1]
-            y = y + step[2]
-        elif step[0] == 'click':
-            clicks = clicks + 1
-    return x, y, clicks
-
-plan = [('moveto', 300, 200), ('click',), ('move', 45, -80), ('click',),
-        ('move', -120, 60), ('click',)]
-x, y, clicks = run_plan(plan)
-print('Ends at', x, y, 'after', clicks, 'clicks')"""),
+    run(sol("ch23", "Run the plan")),
     "Ends at 225 180 after 3 clicks")
 
 print()

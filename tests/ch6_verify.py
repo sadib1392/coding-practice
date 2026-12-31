@@ -5,6 +5,7 @@
 # Random snippets carry no exact-output claims in the chapter; they are
 # property-checked here (membership / permutation / None return) instead.
 import io, contextlib, builtins, sys, copy, random
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -314,30 +315,16 @@ repl_seq("q10: shallow copy shares inners, deepcopy does not",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Ends of the shelf",
-    run("""tools = ['hammer', 'wrench', 'saw', 'drill']
-print('First: ' + tools[0])
-print('Last: ' + tools[-1])"""),
+    run(sol("ch06", "Ends of the shelf")),
     "First: hammer\nLast: drill")
 check("ex2 Stockroom moves",
-    run("""crates = ['apples', 'pears', 'plums']
-crates.append('figs')
-crates.remove('pears')
-crates.insert(0, 'kiwis')
-print(crates)"""),
+    run(sol("ch06", "Stockroom moves")),
     "['kiwis', 'apples', 'plums', 'figs']")
 check("ex3 Receipt total",
-    run("""prices = [4, 7, 2, 9]
-total = 0
-for price in prices:
-    total += price
-print('Total: ' + str(total))"""),
+    run(sol("ch06", "Receipt total")),
     "Total: 22")
 check("ex4 Roll call, alphabetized",
-    run("""names = ['Rosa', 'Amir', 'Lena']
-names.sort()
-print('Roll call:')
-for name in names:
-    print(name)"""),
+    run(sol("ch06", "Roll call, alphabetized")),
     "Roll call:\nAmir\nLena\nRosa")
 
 print()

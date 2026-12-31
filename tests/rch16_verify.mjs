@@ -19,7 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r16.js');
@@ -171,55 +171,7 @@ check('claim: an ordered factor is still a factor',
   await R.run('is.factor(grades)\nis.ordered(grades)'), '[1] TRUE\n[1] TRUE');
 
 // ------------------------------------------------ exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — Three membership tiers
-`library(forcats)
-
-tiers_f <- factor(c("bronze", "gold", "silver", "gold", "bronze", "gold"),
-                  levels = c("bronze", "silver", "gold"))
-
-tiers_f
-levels(tiers_f)
-table(tiers_f)`,
-// 2 — A typo becomes a hole
-`library(forcats)
-
-ranks_f <- factor(c("low", "high", "mid", "hgh", "low"),
-                  levels = c("low", "mid", "high"))
-
-ranks_f
-sort(ranks_f)
-sum(is.na(ranks_f))`,
-// 3 — Two ways to order the same routes
-`library(forcats)
-library(tibble)
-suppressMessages(library(dplyr))
-
-trips <- tibble(
-  route = factor(c("north", "south", "north", "east", "south",
-                   "north", "east", "east", "east")),
-  km = c(4, 30, 5, 12, 28, 6, 14, 11, 20)
-)
-
-levels(fct_infreq(trips$route))
-levels(fct_reorder(trips$route, trips$km))
-count(trips, route)`,
-// 4 — Boxes per crew
-`library(forcats)
-library(tibble)
-suppressMessages(library(dplyr))
-
-shifts <- tibble(
-  crew = factor(c("dawn", "dusk", "dawn", "night", "dusk", "night", "dawn", "night"),
-                levels = c("dawn", "dusk", "night")),
-  boxes = c(40, 55, 44, 61, 52, 66, 38, 70)
-)
-
-shifts |>
-  group_by(crew) |>
-  summarise(total = sum(boxes), mid = median(boxes)) |>
-  arrange(desc(total))`,
-];
+const SOLUTIONS = solutionList('r16', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

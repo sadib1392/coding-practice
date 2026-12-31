@@ -5,6 +5,7 @@
 # Nondeterministic demos (time.time, ctime, now, sleeps, launched children)
 # are property-checked instead of string-matched.
 import io, contextlib, builtins, sys, shutil, subprocess, datetime, time
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -217,32 +218,16 @@ repl_seq("q9: %m versus %M on the fixed stamp",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Days until the deadline",
-    run("""import datetime
-opened = datetime.datetime(2026, 7, 23)
-due = datetime.datetime(2026, 12, 25)
-gap = due - opened
-print('Days left:', gap.days)"""),
+    run(sol("ch19", "Days until the deadline")),
     "Days left: 155")
 check("ex2 The invitation line",
-    run("""import datetime
-event = datetime.datetime(2026, 9, 12, 15, 30)
-print(event.strftime('%A %d %B %Y, %I:%M %p'))"""),
+    run(sol("ch19", "The invitation line")),
     "Saturday 12 September 2026, 03:30 PM")
 check("ex3 The library due date",
-    run("""import datetime
-def due_date(borrowed, loan_days):
-    return borrowed + datetime.timedelta(days=loan_days)
-print(due_date(datetime.datetime(2026, 7, 23), 21).strftime('%Y-%m-%d'))"""),
+    run(sol("ch19", "The library due date")),
     "2026-08-13")
 check("ex4 Tidy the appointment list",
-    run("""import datetime
-appointments = ['03/11/2026', '21/08/2026', '05/01/2027']
-parsed = []
-for s in appointments:
-    parsed.append(datetime.datetime.strptime(s, '%d/%m/%Y'))
-parsed.sort()
-for d in parsed:
-    print(d.strftime('%Y-%m-%d'))"""),
+    run(sol("ch19", "Tidy the appointment list")),
     "2026-08-21\n2026-11-03\n2027-01-05")
 
 print()

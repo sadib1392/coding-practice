@@ -19,8 +19,9 @@ Three things distinguish it from a flashcard app:
    runs on Pyodide, R runs on WebR, JavaScript runs in the browser engine — all
    WASM/native, CDN-loaded on demand. Output is diffed (via `norm()`) against an
    exact expected string.
-2. **It works offline.** Service worker precaches the shell; a button caches
-   the ~12 MB Pyodide runtime permanently.
+2. **It works offline.** Service worker precaches the shell; footer buttons
+   save the Python engine (~6 MB) and the R engine with every package the book
+   uses (~65 MB) for use with no signal.
 3. **Teaching comes before drilling.** Concept lessons with readings and
    warm-up problems, plus a chapter-by-chapter book course.
 4. **Progress is gamified.** XP, levels, a daily goal, streaks, hearts, daily
@@ -39,19 +40,20 @@ book/r01.js …r29.js     R book chapters (R for Data Science, 2e)
 sw.js                   service worker: shell precache + Pyodide/WebR runtime cache
 manifest.webmanifest    PWA manifest
 icon-*.png, apple-touch-icon.png
-tests/                  jsdom smoke suites, shape contract check, one self-checking
-                        chN_verify.py per Python chapter, one rchN_verify.mjs per R
-                        chapter, and rverify.mjs (the shared WebR harness)
+drill_solutions.js      one worked solution per drill, shown after grading
+book_solutions.js       one per book exercise, R drill and Mermaid drill
+tests/                  see "Testing"; run_all.mjs runs everything
 .github/workflows/deploy-pages.yml   auto-deploy to GitHub Pages
 ```
 
-## Current state (as of 2026-07-28)
+## Current state (as of 2026-12-30)
 
-Everything below is merged to `main` and deployed:
+Work reaches `main` through one rolling PR; check `git log origin/main` for
+what is live. What the app does:
 
 - **Concept ladder practice** (original app): `LANGS` / `LADDER` / `BANK` /
   `LESSONS`, graded drills, streaks, ledger, offline queue for Python.
-- **Lessons** for all 33 ladder concepts (12 py / 10 js / 6 r / 5 mermaid):
+- **Lessons** for all 42 ladder concepts (12 py / 10 js / 15 r / 5 mermaid):
   intro `i`, syntax pairs `s`, gotchas `w`.
 - **Extended lessons cover all four languages** (42 concepts): every concept
   has `read` (3+ paragraphs) and `practice` (3 problems). Verification per
@@ -61,9 +63,13 @@ Everything below is merged to `main` and deployed:
   real mermaid.parse verdicts captured in Chromium** (tests/mmd_verify.mjs;
   practice is predict-the-verdict, and two verdicts are deliberately
   "surprisingly VALID": bare state names and the old stateDiagram header).
-- **R ladder is 15 concepts** covering base R and the tidyverse, with 2 BANK
-  drills each (30). Every R drill carries a real expected output captured from
+- **R ladder is 15 concepts** covering base R and the tidyverse, with 3 BANK
+  drills each (45). Every R drill carries a real expected output captured from
   WebR — they were all `o:null` before R could execute.
+- **Predictions are checked**: under each lesson problem you write what the code
+  prints and `checkPrediction()` compares it (curly quotes from a phone keyboard,
+  spacing and R's `[1]` are forgiven). Mermaid problems have It parses / It fails.
+  Kept in memory (`predMem`), stored nowhere, no XP.
 - **Text highlighting**: select prose in lessons or book → floating Highlight
   button → saved as character-offset ranges in `S.highlights`, keyed per prose
   block; tap a highlight to remove. Survives reload.
@@ -97,13 +103,38 @@ Everything below is merged to `main` and deployed:
   owner has been offered locked progression and hasn't asked for it.
 - **Write-in question answers** (owner's July 27 ask): every book question has
   a `textarea.qans` above its Reveal button; answers persist in `S.book.ans`
-  (saved on change and on reveal) and restore on reload.
+  and restore on reload. They save 0.7s after typing stops, on change, on
+  reveal, and are flushed on `visibilitychange`/`pagehide` (a phone can drop
+  the page before a blur). A "Saved" label confirms each one.
 - **Failed-exercise feedback** (owner's July 27 ask): when a book exercise is
   proven wrong **by execution** (never on a static/queued grade), the grade
   card appends a WHERE TO LOOK hint naming the chapter — and the exact section
   plus a tie-back sentence when the exercise carries `sec`/`fb` — with a
-  "Reread" button that jumps there. ch01 has `sec`/`fb` on all 4 exercises;
-  the other 52 chapters fall back to chapter-level pointers until backfilled.
+  "Reread" button that jumps there. **Every exercise in all 53 chapters
+  carries `sec`/`fb`, and every question carries `sec`** (backfilled
+  2026-10-19); `shape_check` now requires them. Reread from an exercise shows
+  a "Back to your exercise" pill; the landing section briefly highlights.
+- **Missed-question pointer**: marking a question "Missed it" shows WHERE TO
+  LOOK with the question's `sec` and a Reread button, plus a "Back to
+  question N" pill (`showBackPill`). The ledger's "Questions to revisit" card
+  lists every Missed-it question across both books (`missedQuestions()`), and
+  the chapter path shows "N to revisit".
+- **Drill feedback**: a wrong ladder drill points at its concept's lesson
+  (opens above the task, draft kept). A MISMATCH names the first differing
+  line (`firstDiff`, same normalisation as `norm`). A Python crash names the
+  learner's failing line from the innermost `File "<exec>"` frame
+  (`errorLine`) with a button that selects it; `runPython` keeps the
+  learner's frames and drops Pyodide internals and caret-only lines.
+- **Code editing** (`wireEditor`, one module for every code box): Tab /
+  Shift+Tab indent, Escape releases Tab, Enter auto-indents after `:` or an
+  open bracket, Ctrl/Cmd+Enter runs. On touch screens a shared `#keybar`
+  (Run key first, then Tab keys and per-language symbols) sits above the
+  on-screen keyboard via `visualViewport`. A focused field that ends up under
+  the keyboard is scrolled back into view. Fields are 16px on touch screens
+  so iOS does not zoom on focus.
+- **Phone layout**: under 560px the nav is two full-width rows (languages,
+  views); on touch screens every control is at least 44px; body, toasts,
+  overlay, key bar and pills respect all four safe-area insets.
 - `openBook()` now derives the language from the chapter id (`bookLangOf`);
   it previously forced python, which broke opening R chapters directly.
 - **Question self-checks**: after revealing a book answer, "I had it" /
@@ -115,12 +146,33 @@ Everything below is merged to `main` and deployed:
   chapter's exercises (book language, chapter `pkgs` honored) and as a
   "Playground" card on the practice view for the current language tab. The R
   runner also auto-installs packages named in `library()`/`require()` calls.
-  **Mermaid renders** via CDN-on-demand ESM import (`renderMermaid`, theme
-  follows the app theme); the SW caches `/npm/mermaid` chunks in the RUNTIME
-  cache so rendering works offline after first use. Rendering is display
-  only — Mermaid **grading** is still static and still capped, as disclosed.
+  **Mermaid renders** from the one-file CDN build (`loadMermaid`,
+  `renderMermaid`; theme follows the app theme), kept in the RUNTIME cache.
+  Do not switch to the module build: Safari fetches a module's own imports past
+  the service worker, so it never loads offline on an iPhone.
+- **Mermaid is graded by its own parser** (`mermaid.parse`), then by required
+  pieces of the diagram. A diagram that does not parse fails with the parser's
+  message. The mark tops out at 4/5, because a valid diagram can still say the
+  wrong thing. With no parser available the static checks apply, capped at 3/5.
+- **`>>>` prompt mode**: Python "Try it yourself" boxes can echo each
+  expression's value the way the book's prompt examples do.
+- **Try-it buttons on book examples**: a chapter may carry `files` (sample
+  files written before a run) and `noRun` (examples that cannot run in the
+  app). `tests/book_run_check.mjs` runs every other example in the app.
+- **Due for review** (`REVIEW_AFTER` = 10 days since the last pass, from
+  `reviewDates`): listed in the ledger and mixed into drills. The ledger also
+  shows 12 weeks of history and the date of the last export (`S.lastExport`).
+- **No em dashes in app text.** `shape_check` fails on one.
+- **Reading view**: `codeSpans()` sets code words in prose in the code font as a
+  paragraph is drawn (`CODE_WORDS`; the stored text and highlight offsets do
+  not change, and Safari before 16.4 gets plain text). `chapterBar()` is the bar
+  that names the section you are in and jumps to others.
+- **Screens open on the next step**: Practice puts an open exercise or the
+  exercise button first; the Book tab puts `continueCard()` first.
 - Nav is three tabs: PRACTICE / BOOK / LEDGER, plus language tabs.
-- Service worker `SHELL` is at `shell-v10`.
+- `SHELL` in `sw.js` and `APP_VERSION` in `index.html` move together with every
+  shell change; `tests/sw_check.mjs` enforces it. An open app that sees a newer
+  worker offers a reload.
 - **Themes**: Light (default) / Dark / System, chosen in the ledger. See the
   theme constraint under "Hard constraints".
 
@@ -131,10 +183,10 @@ Everything below is merged to `main` and deployed:
 | `LANGS` | per-language metadata; `runs` is `"native"`, `"pyodide"`, `"webr"`, or `false` |
 | `LADDER` | ordered concept list per language |
 | `BANK` | ladder exercises |
-| `LESSONS` | lessons (`i`, `s`, `w`, and for Python and R `read`, `practice`) |
+| `LESSONS` | lessons (`i`, `s`, `w`, `read`, `practice`) |
 | book consts | `BOOKS` (python + r), `curBook()`, `bookChapters()`, `chapterById()` |
 | storage | `S`, `persist()`, key `practicelog.offline.v1` |
-| theme | `applyTheme()`, `resolvedTheme()`, `setTheme()`, `watchSystemTheme()` |
+| theme | `applyTheme()`, `resolvedTheme()`, `setTheme()`, `watchSystemTheme()`; a small script in `<head>` sets the saved theme before the first paint (reads storage, never writes) |
 | game | `XP`, `levelInfo`, hearts, quests, `BADGES`, `awardXP`, `sfx`, `toast` |
 | helpers | `el()`, `norm()`, `clone()` (JSON-based) |
 | execution | `runPython`, `runJS`, `bootPython`, `bootR`, `runR`, `ensureRPkgs` |
@@ -142,6 +194,7 @@ Everything below is merged to `main` and deployed:
 | actions | `teach`, `newTask`, `submit`, `logSession`, `drainQueue` |
 | book actions | `openBook`, `markRead`, `startBookExercise`, `firstUnread`, `ensureBook` |
 | PWA | SW registration, `cacheRuntime` |
+| search | `searchBooks` (ranked, both books and every lesson), `snippet`, `drawSearch` |
 | highlighting | `hlSpans`, `hlElK`/`hlEl`, `applyHighlight`, `wireHighlighting` |
 | render | `render`, `renderStats`, `drawToasts`, `drawParty`, `confetti`, `renderBook`, `renderChapter`, `renderLesson`, `renderTask`, `renderRun`, `renderGrade`, `renderLedger` |
 
@@ -160,23 +213,49 @@ Everything below is merged to `main` and deployed:
 The chapter path shows progression but **does not gate** chapters — the owner
 asked for that explicitly. The next unfinished chapter pulses instead.
 
+### A run in progress (rules that each came from a real bug)
+
+- `submitRun()` captures `held` (the exercise) and `lang` before its first
+  await. Search and the back gesture can change `S.lang` during a run, so
+  nothing after an await may read `S.lang` or `task` to decide who gets credit.
+- `runGoing()` is the guard for anything that replaces the open exercise. Call
+  it first in any new function that sets `task`.
+- `runPython` and `runR` each queue their runs (`pyChain`, `rChain`): one at a
+  time, in order. Never call `runPythonNow` or `runRTurn` directly.
+- WebR's `installPackages()` never throws, so `ensureRPkgs` asks R what it can
+  find and returns the missing ones. A graded run then queues the submission.
+  Pyodide's equivalent is `exec.missing`. A missing download is never a wrong
+  answer.
+- `drainQueue()` takes an entry out of `S.queue` before paying for it.
+- Python text without a final newline waits in Python's own buffer; `flush()`
+  in `pyRunner` pushes it out after every run. `sys.stdout.flush()` does not.
+- A `storage` listener takes up what another tab saved, keeping this tab's
+  draft. `freshen()` brings hearts, goal and streak up to date when the app is
+  reopened, without redrawing anything you could be typing in.
+
 ### State shape (`S`, single localStorage key)
 
 ```js
 S = {
-  lang, sessions[], streak{count,last},
+  lang, sessions[], streak{count,last}, lastExport,
   solid{lang:[concepts]}, shaky{...},
   queue[],                          // Python submissions awaiting a runtime
                                     // entries carry book:chId|null for credit
-  highlights{ key: [[start,end],...] },  // key: "python|loops|r0" or "book|ch01|s2|b1"
+  draft:{k,lang,book,t,code}|null,  // unsubmitted code for one exercise (k = taskKey)
+  solutions{ "lang|book|title": code }, // last passing code per exercise; drills have book ""
+  lessonsRead{ "lang|concept": date },  // "Mark lesson as read" (pays XP.lesson once)
+  highlights{ key: [[start,end,text?],...] },  // key: "python|loops|r0" or "book|ch01|s2|b1";
+                                    // text (newer ranges) lets a highlight re-find its words
   book{ last:{ch,sec}|null, read:{ch01:{0:true,...}}, ex:{ch01:["Exercise title",...]},
         ans:{ch01:{0:"the learner's written answer",...}},     // write-in question answers
         quiz:{ch01:{0:true,1:false,...}} },                    // self-check marks (no XP)
   game{ xp, day, todayXp, goal, hearts, heartTs, freezes, combo, bestCombo,
         quests:{day,items[]}, badges:{id:date}, hist:{date:xp}, goalDays,
-        lastGoalDay, opts:{hearts,sound,motion} }
+        lastGoalDay, opts:{hearts,sound,motion,text} }   // text: "s"|"m"|"l" reading size
 }
 ```
+Day keys (`today()`) are the device's **local** date since 2026-12-12; older
+UTC keys that run ahead are folded into today by `fixFutureDays()`.
 `ensureGame()` backfills and rolls the day over; every game mutation still
 routes through `persist()`.
 `blank` defines defaults; a top-level backfill loop migrates old stored states.
@@ -189,16 +268,17 @@ window.BOOK.chapters.chNN = {
   n, title, src,                       // src links to the original chapter
   blurb,
   sections: [ { t, body: [ ["p",text] | ["code",text] | ["note",text] ] } ],
-  questions: [ { q, a } ],             // reveal-style self-checks
+  questions: [ { sec, q, a } ],        // reveal-style self-checks; sec is the
+                                       // section that answers it ("Missed it")
+  files, noRun,                        // optional, see "Try-it buttons" above
   exercises: [ { c, t, b, o, h:[3], book:"chNN",
-                 sec?, fb? } ]  // BANK-shaped, graded. Optional: sec is the index
-                                // of the section that teaches this exercise, fb a
-                                // one-sentence tie-back shown on a failed attempt.
-                                // Both feed the WHERE TO LOOK feedback in
-                                // renderGrade; without sec it falls back to a
-                                // chapter-level pointer. ch01 is the exemplar —
-                                // backfilling sec/fb across chapters is an open
-                                // content task. shape_check validates both.
+                 sec, fb } ]    // BANK-shaped, graded. sec is the index of the
+                                // section that teaches this exercise, fb one or
+                                // two sentences on the likely mistake (never the
+                                // answer or the expected output). Both feed the
+                                // WHERE TO LOOK feedback in renderGrade.
+                                // shape_check REQUIRES sec on every question and
+                                // sec + fb on every exercise.
 };
 ```
 Exercise `c` maps to a `LADDER.python` concept so passing also advances the
@@ -213,11 +293,24 @@ id in `BOOK_ORDER`, file in `APP_FILES` in sw.js, bump `SHELL`.
 
 ### R execution (WebR)
 
-`bootR()` dynamically imports `https://webr.r-wasm.org/latest/webr.mjs`;
+`bootR()` dynamically imports WebR 0.6.0 from `webr.r-wasm.org`;
 `runR(code, pkgs)` installs any missing packages then runs through `captureR`
 with **`captureConditions:false`**, which is deliberate: an R error then lands
 in the transcript as the `Error: ...` line R itself prints (matching a real
 console) instead of throwing, and `runR` flags it by spotting that line.
+
+Runs stop after 30 seconds (`R_LIMIT_MS`), or 90 on the run that first loads a
+package, and R restarts on the next run.
+A failed run also carries `detail`, the full tidyverse message: WebR's
+transcript has only the headline (`select(zz)` prints `Error: ` and nothing
+more), so `rDetail()` runs quick failures once more with output discarded and
+reads the condition. It is shown, never graded; the transcript is unchanged.
+`explainError(lang, run)` adds one sentence per common mistake in Python, R and
+JavaScript; `py_error_check`, `r_error_check` and `js_error_check` run each one
+in the real engine. `diffReason()` does the same for a wrong output.
+Offline: WebR asks for `translations/DESCRIPTION` with a HEAD request before it
+starts, which a cache cannot answer, so `sw.js` answers it (`runtimeHead`).
+Package lists go network first, package files cache first.
 
 Verified facts, not assumptions:
 - WebR needs **no cross-origin isolation**, so it works on GitHub Pages. Tested
@@ -237,8 +330,10 @@ Verified facts, not assumptions:
   learner's own output.
 - dplyr there is 1.2.1, whose regroup message differs from the familiar 1.1.x
   wording. `getwd()` is `/home/web_user`; relative-path file I/O works; the
-  global env and filesystem persist between runs, so blocks needing a clean
+  global env and filesystem persist between Try it runs, so blocks needing a clean
   slate start with `rm(list = ls())` and file writes are idempotent.
+  **Graded runs start clean**: `runRTurn` sets aside variables and attached
+  packages (`R_ASIDE`), runs, then puts them back (`R_BACK`). Files stay.
 - **Errors print as `Error: <message>`** — WebR drops the `Error in <call> :`
   prefix desktop R shows, and rlang's multi-line bullets do not survive
   `captureConditions:false`. To teach the full message, catch it and print
@@ -306,7 +401,9 @@ would apply. Until verified, keep writing original text.
   The `prefers-color-scheme: dark` re-assertion block still exists but every
   rule is scoped `html:not([data-theme="dark"])`, so an OS-imposed dark theme is
   still overridden while a deliberately chosen one is not. `smoke4.mjs` asserts
-  a dark-preferring device does NOT darken the app on the Light setting.
+  a dark-preferring device does NOT darken the app on the Light setting. That
+  block uses `!important`, so a new class that colours a `.card`, `pre` or
+  `textarea` needs its own line there; `layout_check` compares every colour.
 - **Components must not hardcode colours.** Use the semantic pairs —
   `--fill`/`--onFill` (ink-coloured buttons and pills), `--onAccent` (text on a
   teal or gold fill), `--hl`/`--onHl` (highlights), `--knobShadow`. A literal
@@ -328,19 +425,57 @@ would apply. Until verified, keep writing original text.
 
 ## Testing
 
-No framework; jsdom harnesses in `tests/`. Setup: `npm install jsdom`
-(gitignored). Run from repo root:
+**One command runs everything:** `node tests/run_all.mjs` (add `--fast` to
+skip the WebR and real-browser suites). It finds Python 3.12 and prints one pass/fail table.
+`tests/hint_check.mjs` fails if a tier-3 hint prints its exercise's answer or
+quotes most of the solution, or if a brief leaves out a name the output needs;
+`tests/sw_check.mjs` fails if a book file is missing from one of the three
+lists, or shell files changed since origin/main without a SHELL bump. WebR
+and Mermaid are pinned (0.6.0, 11.17.2): install `webr@0.6.0` to match.
+
+**Checks in a real browser** (playwright-core plus Chrome, through
+`tests/browser.mjs`): `layout_check` (sideways scrolling, 44px targets, text
+size and contrast), `tap_check` (3,000 random taps, as a new
+learner and with a long history; run it after changing navigation or a
+redraw), `js_error_check`, `pyodide_check` (worker, 5 s stop, prompt mode), `mmd_grade_check`, `book_run_check` (every book example, lesson answer
+and solution in the app's own runner), `ch_pyodide_check` (the chapter verify
+scripts inside Pyodide) and `offline_check` (saves R, Python and Mermaid, cuts
+the network, runs all three). `BROWSER=webkit` runs any of them on Safari's engine, the
+one on the owner's iPhone; run it after touching a runner or the service
+worker. `PYODIDE=<version>` tries a newer Pyodide without changing the app.
+Playwright's `setOffline` does not cut a service worker's requests, which is
+why `offline_check` uses its own proxy.
+
+No framework; jsdom harnesses in `tests/`. Setup: `npm install jsdom webr`
+(both dev-only and gitignored; `webr` drives the R verify scripts). Run the
+Python verifiers with Python 3.11+ (Pyodide is 3.12): on 3.9, ch4 and ch21
+fail on error-message wording that changed in 3.10/3.11, not on content.
+As of 2026-12-30, repo.r-wasm.org's RSQLite build does not load on WebR 0.6.0
+("could not load dynamic lib"). The app and `tests/rverify.mjs` both install
+the packages in `R_UNIVERSE` (DBI and RSQLite, from r-dbi.r-universe.dev;
+mixing sources breaks RSQLite) from
+R-universe instead, so R ch21 runs and `rch21_verify.mjs` passes all 74
+checks on 0.6.0. Keep the two `R_UNIVERSE` maps in step. If a package's
+compiled library ever fails to load, the app refuses to grade (no heart) and
+rch21 skips with the reason. Install all dev packages in ONE command
+(`npm install jsdom webr playwright-core mermaid@11 --no-save`): a later
+`--no-save` install of one package prunes the others. `tests/mmd_verify.mjs`
+uses mermaid@11 (the app's version), runs from `tests/` with `tests/node_modules`
+linked to the root one, and takes a local Chrome via `CHROMIUM=...`. To run
+the Python verifiers with zero skips, use a Python 3.12 venv with
+beautifulsoup4, openpyxl, pypdf, python-docx, pillow, matplotlib, pyperclip.
+Run from repo root:
 
 ```bash
 node tests/smoke.mjs    # core: renders, lesson shows, JS drill PASS 5/5, wrong answer MISMATCH
 node tests/smoke2.mjs   # lessons: reading/practice sections, reveal toggle, highlight round-trip
-node tests/smoke3.mjs   # book: deep flows + auto-checks EVERY wired chapter's render counts
+node tests/smoke3.mjs   # book: deep flows + auto-checks EVERY wired chapter (both books)
 node tests/smoke4.mjs   # game + theme: XP, hearts, quests, badges, levels, celebration
 node tests/contrast_check.mjs     # WCAG AA for both palettes (parses the CSS variables)
 node tests/shape_check.mjs        # data contract for all book/ch*.js (counts, concepts, register)
 for n in $(seq 1 29); do [ -f "tests/rch${n}_verify.mjs" ] && (node "tests/rch${n}_verify.mjs" >/dev/null || echo "r$n FAIL"); done
-python3 tests/practice_verify.py  # re-verify lesson practice outputs (prints for eyeballing)
-python3 tests/ch1_verify.py       # chapter 1 outputs (print-style, the original pattern)
+python3 tests/practice_verify.py  # Python lesson problems: runs the code in index.html, compares its answers
+python3 tests/ch1_verify.py       # chapter 1: every example read from book/ch01.js and run
 for n in $(seq 2 24); do python3 "tests/ch${n}_verify.py" > /dev/null || echo "ch$n FAIL"; done
 ```
 
@@ -351,25 +486,37 @@ battery is green on a stdlib-only machine. All suites must pass before
 pushing. Always test the failing case too — a grader that passes everything
 is worse than no grader. Note: jsdom skips external `<script src>`; smoke3
 reads every `book/ch*.js` and evals them in `beforeParse` to replicate real
-script order, so new chapters need no smoke3 edits.
+script order, so new chapters need no smoke3 edits. It now loads `book/r*.js`
+too and runs the same render-count loop over the R book, including one
+Missed-it pointer per question.
 
 ## Deploy
 
 Push to `main` → workflow deploys to GitHub Pages automatically. The owner
 works on mobile and merges PRs from the GitHub app; branch-then-PR has been
-the pattern. iOS install: Safari only → Add to Home Screen; then "Cache
-Python for offline" on wifi.
+the pattern. iOS install: Safari only → Add to Home Screen; then "Save
+Python for offline" on wifi ("Save R for offline" too, for the R book).
 
 ## Known limitations — do not "fix" silently
 
-- Mermaid **grading** never executes; correctness capped at 3/5 (disclosed in
-  footer). Mermaid does **render** in the free-run runners — display only, it
-  emits no text to diff, so the grading cap stands. R executes via WebR.
+- Mermaid marks stop at 4/5 (see "Mermaid is graded by its own parser").
 - Pyodide cache is evictable (iOS ~7 weeks unused); the cache button
   reappearing is intended.
 - Progress is device-local; "Export progress" is the backup.
-- `runJS` uses `new Function` — acceptable only because the sole author of the
-  code is the person running it. Never feed it code from any other source.
+- `runJS` runs `jsRunCore` (new Function) inside a Web Worker with a 5 s
+  limit, so a runaway loop is stopped and drill code cannot touch the app;
+  without Worker support it falls back to the page. Still only for code the
+  learner wrote. Python runs in its own classic worker with the same limit:
+  `terminate()` and a restart, no cross-origin isolation. Pyodide 314 drops
+  classic workers, so an upgrade needs a module worker.
+- Graded Python runs use a fresh globals dict (`runPython(code,{fresh:true})`);
+  free runners share state. stderr is kept apart (`exec.warnings`).
+- Grading compares line by line (`sameOutput`): leading spaces and line
+  breaks count, trailing spaces and end blank lines do not. `norm()` remains
+  only to detect "right text, wrong spacing".
+- WebR is pinned to v0.6.0 and Mermaid to 11.17.2; bump them together with a
+  full verify run. Drill worked solutions live in `drill_solutions.js`
+  (checked by `tests/drill_verify.mjs`).
 - JS runner waits a fixed 700 ms for async output; keep drill delays < 500 ms.
 
 ### Pyodide runtime facts (verified by real testing during the book build)
@@ -393,8 +540,8 @@ Python for offline" on wifi.
    with lessons and drills. Future book work is edits, not additions.
 4. ~~Extend `read`/`practice` to JS and Mermaid~~ **DONE: all 42 concepts in
    all four languages carry the deep tier, outputs/verdicts verified.**
-5. More Python BANK drills (2-3 per concept; `while` loops and string
-   formatting underrepresented).
+5. More BANK drills. Python has the most; `while` loops and string
+   formatting were the thin spots the owner named.
 6. Gamification follow-ups the owner has NOT asked for, so do not add
    unprompted: locked chapter progression (the path deliberately does not gate),
    streak-freeze spending UI, and any leaderboard (there is no backend, and a

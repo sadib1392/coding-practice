@@ -8,6 +8,7 @@
 # fresh empty subdirectory — matching the chapter's promise that any block
 # runs from scratch in an empty folder. Nothing touches the repo tree.
 import io, contextlib, builtins, os, sys, tempfile
+from solutions import sol
 
 ROOT = tempfile.mkdtemp(prefix="ch11_verify_")
 os.chdir(ROOT)
@@ -329,19 +330,7 @@ with zipfile.ZipFile('backup.zip') as z:
     "['r.txt']")
 
 print("=== graded exercises: reference solutions vs expected o ===")
-EX1 = """import os, shutil
-from pathlib import Path
-os.makedirs('shipment/text', exist_ok=True)
-os.makedirs('shipment/images', exist_ok=True)
-for name in ['crate1.txt', 'crate2.txt', 'photo1.png', 'photo2.png', 'photo3.png']:
-    Path('shipment/' + name).write_text('cargo')
-for name in os.listdir('shipment'):
-    if name.endswith('.txt'):
-        shutil.move('shipment/' + name, 'shipment/text/' + name)
-    elif name.endswith('.png'):
-        shutil.move('shipment/' + name, 'shipment/images/' + name)
-print('text:', sorted(os.listdir('shipment/text')))
-print('images:', sorted(os.listdir('shipment/images')))"""
+EX1 = sol("ch11", "Sort the shipment")
 check("ex1 Sort the shipment", run(EX1),
     "text: ['crate1.txt', 'crate2.txt']\nimages: ['photo1.png', 'photo2.png', 'photo3.png']")
 # The app's Python filesystem persists between submissions, so the reference
@@ -353,49 +342,13 @@ check("ex1 rerun in the same directory (persistent-FS safety)",
     buf.getvalue().rstrip("\n"),
     "text: ['crate1.txt', 'crate2.txt']\nimages: ['photo1.png', 'photo2.png', 'photo3.png']")
 check("ex2 Clear the build litter",
-    run("""import os
-from pathlib import Path
-os.makedirs('workbench', exist_ok=True)
-for name in ['part1.py', 'part2.py', 'build1.tmp', 'build2.tmp', 'build3.tmp']:
-    Path('workbench/' + name).write_text('scrap')
-deleted = 0
-for name in sorted(os.listdir('workbench')):
-    if name.endswith('.tmp'):
-        os.remove('workbench/' + name)
-        deleted = deleted + 1
-print('deleted:', deleted)
-print('kept:', sorted(os.listdir('workbench')))"""),
+    run(sol("ch11", "Clear the build litter")),
     "deleted: 3\nkept: ['part1.py', 'part2.py']")
 check("ex3 The file census",
-    run("""import os
-from pathlib import Path
-os.makedirs('fieldwork/site_a', exist_ok=True)
-os.makedirs('fieldwork/site_b', exist_ok=True)
-for name in ['a1.txt', 'a2.txt']:
-    Path('fieldwork/site_a/' + name).write_text('sample')
-for name in ['b1.txt', 'b2.txt', 'b3.txt']:
-    Path('fieldwork/site_b/' + name).write_text('sample')
-total = 0
-for folder, subfolders, files in os.walk('fieldwork'):
-    subfolders.sort()
-    print(folder, len(files))
-    total = total + len(files)
-print('total:', total)"""),
+    run(sol("ch11", "The file census")),
     "fieldwork 0\nfieldwork/site_a 2\nfieldwork/site_b 3\ntotal: 5")
 check("ex4 Archive and restore",
-    run("""import os, shutil, zipfile
-from pathlib import Path
-os.makedirs('logs', exist_ok=True)
-Path('logs/boot.txt').write_text('ready')
-Path('logs/crash.txt').write_text('overflow')
-with zipfile.ZipFile('records.zip', 'w') as z:
-    for name in sorted(os.listdir('logs')):
-        z.write('logs/' + name, compress_type=zipfile.ZIP_DEFLATED)
-shutil.rmtree('logs')
-with zipfile.ZipFile('records.zip') as z:
-    z.extractall()
-    print(z.namelist())
-print(Path('logs/boot.txt').read_text())"""),
+    run(sol("ch11", "Archive and restore")),
     "['logs/boot.txt', 'logs/crash.txt']\nready")
 
 print()

@@ -18,7 +18,7 @@
 //
 // Run from the repo root:  node tests/rch6_verify.mjs
 import { readFileSync } from 'node:fs';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 /* ---------- load the chapter data file the way the browser does ---------- */
 const SRC = new URL('../book/r06.js', import.meta.url);
@@ -139,12 +139,7 @@ check('Q10 claim: a relative name resolves against it',
 /* ---------- 4 + 5. exercise reference solutions, run twice ---------- */
 // Written the way a learner would write them: <- for assignment, no for loops,
 // relative paths only, and every write replaces the file rather than appending.
-const SOLUTIONS = [
-  'file_names <- c("2026-02-11-counts.csv", "2026-01-09-counts.csv", "2026-01-30-counts.csv")\nordered_names <- sort(file_names)\nordered_names\nordered_names[1]',
-  'above <- function(values, limit) values[values > limit]\nabove(c(3, 12, 7, 20), 8)',
-  'writeLines(c("north,12", "south,31", "east,7"), "station-readings.txt")\ncat(readLines("station-readings.txt"), sep = "\\n")',
-  'stations <- data.frame(station = c("north", "south", "east"), count = c(12, 31, 7))\nwrite.csv(stations, "station-counts.csv", row.names = FALSE)\nread.csv("station-counts.csv")',
-];
+const SOLUTIONS = solutionList('r06', CH.exercises);
 
 for (let i = 0; i < SOLUTIONS.length; i++) {
   const ex = CH.exercises[i];

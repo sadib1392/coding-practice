@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeR, makeChecker } from './rverify.mjs';
+import { makeR, makeChecker, solutionList } from './rverify.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = path.join(here, '..', 'book', 'r25.js');
@@ -186,71 +186,7 @@ check('claim: the counted depots are east, north, south',
 check('claim: printing q emits no text', await R.run('q'), '');
 
 // ---------------------------------------- exercise reference solutions ----
-const SOLUTIONS = [
-// 1 — A share above a cutoff
-`pct_above <- function(x, cutoff = 10) {
-  round(100 * mean(x > cutoff), 1)
-}
-
-readings <- c(4, 12, 8, 15, 3, 21, 9)
-
-pct_above(readings)
-pct_above(readings, cutoff = 5)`,
-// 2 — Three bands, two early exits
-`band <- function(score, top = 90, mid = 70) {
-  if (score >= top) {
-    return("top")
-  }
-  if (score >= mid) {
-    return("mid")
-  }
-  "low"
-}
-
-band(94)
-band(71)
-band(40)
-band(71, mid = 75)`,
-// 3 — Grouping by whichever column
-`suppressMessages(library(dplyr))
-library(tibble)
-
-stalls <- tibble(
-  market = c("quay", "quay", "hill", "hill", "hill", "gate"),
-  trader = c("Ada", "Bo", "Ada", "Cyd", "Bo", "Cyd"),
-  crates = c(6, 4, 9, 5, 7, 3)
-)
-
-crate_totals <- function(df, group_var) {
-  df |>
-    group_by({{ group_var }}) |>
-    summarise(crates = sum(crates), .groups = "drop") |>
-    arrange({{ group_var }})
-}
-
-crate_totals(stalls, market)
-crate_totals(stalls, trader)`,
-// 4 — A histogram function you can inspect
-`library(ggplot2)
-library(tibble)
-
-hauls <- tibble(
-  boat = c("Ren", "Sol", "Vim", "Kip", "Ash", "Nim"),
-  kg = c(12, 18, 9, 24, 15, 21)
-)
-
-kg_hist <- function(df, var, binwidth = 5) {
-  ggplot(df, aes(x = {{ var }})) +
-    geom_histogram(binwidth = binwidth)
-}
-
-p <- kg_hist(hauls, kg)
-
-length(p$layers)
-class(p$layers[[1]]$geom)[1]
-p$layers[[1]]$stat_params$binwidth
-get_labs(p)$x`,
-];
+const SOLUTIONS = solutionList('r25', CH.exercises);
 
 for (let i = 0; i < CH.exercises.length; i++) {
   check('exercise ' + (i + 1) + ' — ' + CH.exercises[i].t,

@@ -7,6 +7,7 @@
 # deliberately NOT executed. What runs here is the deterministic stdlib core:
 # email.message.EmailMessage construction and JSON Lines parsing.
 import io, contextlib, builtins, sys
+from solutions import sol
 
 fails = 0
 def check(label, got, want):
@@ -125,7 +126,14 @@ for addr in recipients:
 
 print("=== section: Push notifications with ntfy (JSON Lines parsing) ===")
 POLL_PROGRAM = """import json
-poll_text = '{"id":"r7XkQ2ab","time":1786402100,"event":"message","topic":"pl-drill-log-9f3kq","message":"backup finished"}\\n{"id":"c4NwT8pq","time":1786402220,"event":"message","topic":"pl-drill-log-9f3kq","message":"3 files skipped","title":"backup report","priority":4}'
+# Strings side by side inside parentheses join into one.
+poll_text = (
+    '{"id":"r7XkQ2ab","time":1786402100,"event":"message",'
+    '"topic":"pl-drill-log-9f3kq","message":"backup finished"}\\n'
+    '{"id":"c4NwT8pq","time":1786402220,"event":"message",'
+    '"topic":"pl-drill-log-9f3kq","message":"3 files skipped",'
+    '"title":"backup report","priority":4}'
+)
 notes = []
 for line in poll_text.splitlines():
     notes.append(json.loads(line))
@@ -167,40 +175,17 @@ check("q10: splitlines-then-loads pattern works",
 
 print("=== graded exercises: reference solutions vs expected o ===")
 check("ex1 Headers, blank line, body",
-    run("""sender = 'maria@example.com'
-recipient = 'devon@example.com'
-subject = 'Lunch on Thursday'
-body = 'The cafe on 5th at noon.'
-print('From: ' + sender)
-print('To: ' + recipient)
-print('Subject: ' + subject)
-print()
-print(body)"""),
+    run(sol("ch20", "Headers, blank line, body")),
     "From: maria@example.com\nTo: devon@example.com\nSubject: Lunch on Thursday\n\nThe cafe on 5th at noon.")
 check("ex2 Pull out the headers",
-    run("""raw = 'From: keiko@example.com\\nTo: manager@example.com\\nSubject: Roof leak in unit 4B\\n\\nThe ceiling drips over the sink.'
-for line in raw.splitlines():
-    if line.startswith('From: '):
-        print(line[6:])
-    if line.startswith('Subject: '):
-        print(line[9:])"""),
+    run(sol("ch20", "Pull out the headers")),
     "keiko@example.com\nRoof leak in unit 4B")
 check("ex3 Address or not",
-    run("""candidates = ['mira@example.com', 'mira@@example.com', 'mira at example.com', 'ops@mail.example.org', 'sam@example']
-for addr in candidates:
-    domain = addr.partition('@')[2]
-    if addr.count('@') == 1 and ' ' not in addr and '.' in domain:
-        print(addr + ': ok')
-    else:
-        print(addr + ': bad')"""),
+    run(sol("ch20", "Address or not")),
     "mira@example.com: ok\nmira@@example.com: bad\nmira at example.com: bad\n"
     "ops@mail.example.org: ok\nsam@example: bad")
 check("ex4 Counting recipients",
-    run("""to_line = 'To: ana@example.com, bea@example.com, cole@example.com'
-addresses = to_line[4:].split(',')
-for addr in addresses:
-    print(addr.strip())
-print('Recipients: ' + str(len(addresses)))"""),
+    run(sol("ch20", "Counting recipients")),
     "ana@example.com\nbea@example.com\ncole@example.com\nRecipients: 3")
 
 print()

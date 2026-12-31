@@ -1,121 +1,68 @@
-# Verify every code snippet shown in book/ch01.js.
-# Shell-style examples: eval the expression, print its repr (what the REPL shows).
-# Script-style examples: exec and capture stdout.
-import io, contextlib
+# Every example shown in book/ch01.js, run and compared with the output the
+# chapter prints under it. The examples are read from the chapter file, so an
+# edit to one without the other fails here.
+import builtins, contextlib, io, json, os, re, sys
+from solutions import sol
 
-print("=== REPL-style (repr) ===")
-repl = [
-    "2 + 2",
-    "2 + 3 * 6",
-    "(2 + 3) * 6",
-    "23 / 7",
-    "23 // 7",
-    "23 % 7",
-    "2 ** 4",
-    "5 - 2.5",
-    "'Hello'",
-    "'Alice' + 'Bob'",
-    "'Alice' * 3",
-    "'spam' * 5",
-    "len('hello')",
-    "len('')",
-    "str(29)",
-    "int('42')",
-    "float('3.14')",
-    "int(7.7)",
-    "str(0) + str(2)",
-    "40 + 2",
-]
-for e in repl:
-    print(f"{e!r:28} -> {repr(eval(e))}")
+here = os.path.dirname(os.path.abspath(__file__))
+src = open(os.path.join(here, '..', 'book', 'ch01.js'), encoding='utf-8').read()
+STR = r'"(?:[^"\\]|\\.)*"'
+blocks = [json.loads(b) for b in re.findall(r'\["code",(%s)' % STR, src)]
+exercises = [(json.loads(t), json.loads(o)) for t, o in re.findall(r'\{ c:%s, t:(%s).*?\n\s*o:(%s)' % (STR, STR, STR), src, re.S)]
 
-print()
-print("=== REPL errors ===")
-for e in ["'Alice' + 42", "'x' * 'y'", "int('hello')"]:
+fails = 0
+def check(label, got, want):
+    global fails
+    ok = got == want
+    fails += not ok
+    print('ok  ' if ok else 'FAIL', label)
+    if not ok:
+        print('     got: ', repr(got))
+        print('     want:', repr(want))
+
+def printed(code, answers=()):
+    buf, left, real = io.StringIO(), iter(answers), builtins.input
+    builtins.input = lambda prompt='': next(left)
     try:
-        eval(e)
-        print(f"{e!r} -> NO ERROR (unexpected)")
-    except Exception as ex:
-        print(f"{e!r:18} -> {type(ex).__name__}: {ex}")
+        with contextlib.redirect_stdout(buf):
+            exec(code, {'__name__': '__main__'})
+    finally:
+        builtins.input = real
+    return buf.getvalue().rstrip('\n')
 
-print()
-print("=== variable sequence ===")
-buf = io.StringIO()
-with contextlib.redirect_stdout(buf):
-    spam = 40
-    print(spam + 2)
-    spam = 'Hello'
-    print(spam + ' world')
-print(buf.getvalue(), end='')
+# Shell examples: each >>> line, then what the shell answers.
+ns, shell = {}, [b for b in blocks if b.startswith('>>> ')]
+for b in shell:
+    for part in re.split(r'^>>> ', b, flags=re.M)[1:]:
+        line, _, want = part.partition('\n')
+        try:
+            try:
+                value = eval(line, ns)
+                got = '' if value is None else repr(value)
+            except SyntaxError:
+                exec(line, ns)
+                got = ''
+        except Exception as ex:
+            got = f'{type(ex).__name__}: {ex}'
+        check('>>> ' + line, got, want.rstrip('\n'))
 
-print()
-print("=== first-program listing (with input simulated) ===")
-# The book's first program uses input(); we show a transcript with canned input.
-import builtins
-answers = iter(['Al', '4'])
-buf = io.StringIO()
-real_input = builtins.input
-def fake_input(prompt=''):
-    v = next(answers)
-    print(prompt + v) if False else None
-    return v
-builtins.input = fake_input
+# The first program, and the sample run below it (the reader types Al and 4).
+scripts = [b for b in blocks if not b.startswith('>>> ')]
+check('one program and its sample run', len(scripts), 2)
+check('hello.py', printed(scripts[0], ['Al', '4']), scripts[1])
+
+check('four exercises', len(exercises), 4)
+for title, want in exercises:
+    check('exercise: ' + title, printed(sol('ch01', title)), want)
+
+# Values the ten questions and their answers rely on.
+for expr, want in [("'spam' + 'spamspam'", "'spamspamspam'"), ("'spam' * 3", "'spamspamspam'"), ("len('automate')", '8'),
+                   ("str(99)", "'99'"), ("int('99')", '99'), ('int(7.9)', '7'), ('float(7)', '7.0'),
+                   ("'I ate ' + str(99) + ' burritos'", "'I ate 99 burritos'")]:
+    check('question: ' + expr, repr(eval(expr)), want)
 try:
-    with contextlib.redirect_stdout(buf):
-        # This is the program shown in the reader (hello.py)
-        print('Hello, world!')
-        print('What is your name?')
-        my_name = input()
-        print('It is good to meet you, ' + my_name)
-        print('The length of your name is ' + str(len(my_name)))
-        print('What is your age?')
-        my_age = input()
-        print('You will be ' + str(int(my_age) + 1) + ' in a year')
-finally:
-    builtins.input = real_input
-print(buf.getvalue(), end='')
-
-print()
-print("=== graded exercises: reference solutions ===")
-def run(code):
-    buf = io.StringIO(); ns = {}
-    with contextlib.redirect_stdout(buf):
-        exec(code, ns)
-    return buf.getvalue()
-
-ex1 = """print(2 + 3 * 6)
-print((2 + 3) * 6)
-print(2 ** 8)"""
-ex2 = """print('Alice' + 'Bob')
-print('spam' * 3)
-print(len('automate'))"""
-ex3 = """name = 'Ada'
-age = 36
-print('My name is ' + name)
-print('Next year I will be ' + str(age + 1))"""
-ex4 = """minutes_per_day = 60 * 24
-print(minutes_per_day)
-print(minutes_per_day * 7)"""
-for i, ex in enumerate([ex1, ex2, ex3, ex4], 1):
-    print(f"--- ex{i} ---")
-    print(run(ex), end='')
-
-print()
-print("=== practice-question executable claims ===")
-q = [
-    ("'spam' + 'spamspam'", repr('spam' + 'spamspam')),
-    ("'spam' * 3", repr('spam' * 3)),
-    ("len('automate')", repr(len('automate'))),
-    ("str(99)", repr(str(99))),
-    ("int('99')", repr(int('99'))),
-    ("int(7.9)", repr(int(7.9))),
-    ("float(7)", repr(float(7))),
-    ("'I ate ' + str(99) + ' burritos'", repr('I ate ' + str(99) + ' burritos')),
-]
-for e, r in q:
-    print(f"{e:36} -> {r}")
-try:
-    eval("'I ate ' + 99 + ' burritos'")
-    print("concat int -> NO ERROR (unexpected)")
-except Exception as ex:
-    print(f"'I ate ' + 99 + ' burritos' -> {type(ex).__name__}")
+    "I ate " + 99
+    check('question: text + number', 'no error', 'TypeError')
+except TypeError:
+    check('question: text + number', 'TypeError', 'TypeError')
+sys.exit(1 if fails else 0)
