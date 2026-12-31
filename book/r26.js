@@ -201,7 +201,7 @@ exercises: [
      "The first two hand a bare function name straight to the map. The third takes an anonymous function whose body pastes range(x) together with collapse set to a hyphen."]},
 { c:"iteration", t:"Print, do not collect", book:"r26", sec:6,
   fb:"map() collects the NULL that cat() returns and prints it as extra lines. walk(), or iwalk() when you need each element's name, runs for the side effect and returns invisibly.",
-  b:"Attach purrr. Build a named list called crates with element ash holding 4 and 6, element birch holding 9, and element cedar holding 2, 3 and 5. Using a function that iterates for its side effect rather than its value, print one line per element holding the element's name, a space, and the total of its values.",
+  b:"Attach purrr. Build a named list called crates with element ash holding 4 and 6, element birch holding 9, and element cedar holding 2, 3 and 5. Using a function that iterates for its side effect rather than its value, and cat() for the printing, show one line per element holding the element's name, a space, and the total of its values.",
   o:"ash 10 \nbirch 9 \ncedar 10 ",
   h:["The job here is printing, so the value the function returns is of no interest and should not end up on screen.",
      "walk() runs a function over every element and returns the input invisibly, so nothing extra is printed. cat() writes its arguments separated by spaces and adds no line break of its own.",

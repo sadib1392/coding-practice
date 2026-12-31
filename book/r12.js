@@ -201,7 +201,7 @@ exercises: [
      "Subsetting with the raw comparison keeps an NA placeholder, so the fourth line would come out as 4 and contradict the second. Turn the condition into positions first, and use that same subset for the last line with sort() around it."]},
 { c:"data types", t:"Almost the same number", book:"r12", sec:1,
   fb:"Both comparisons look like they should agree, but == tests the stored binary value. near() asks whether two doubles are close enough, and print() needs its digits argument to show the gap.",
-  b:"Attach dplyr with suppressMessages(library(dplyr)) so the attach notice does not appear in your output. Store 0.1 + 0.2 in x. Print whether x is exactly equal to 0.3, then whether it is close enough to 0.3, then x itself shown to 18 significant digits.",
+  b:"Attach dplyr with suppressMessages(library(dplyr)) so the attach notice does not appear in your output. Store 0.1 + 0.2 in x. Print whether x is exactly equal to 0.3, then whether it is close enough to 0.3, then x itself with print() and its digits argument set to 18.",
   o:"[1] FALSE\n[1] TRUE\n[1] 0.300000000000000044",
   h:["Three lines, all about the same number. Two of them are comparisons that disagree.",
      "== compares what is stored; the dplyr function for close enough is near(), which takes the two numbers.",

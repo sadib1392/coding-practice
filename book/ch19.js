@@ -128,7 +128,7 @@ questions: [
 exercises: [
 { c:"variables & types", t:"Days until the deadline", book:"ch19", sec:3,
   fb:"Subtracting two datetimes gives a timedelta, not a number. Printing the whole timedelta adds a time part: read its .days attribute, and subtract the earlier date from the later one.",
-  b:"The grant you are writing opened on July 23, 2026 and is due December 25, 2026. Build both moments with datetime.datetime, subtract them, and print 'Days left:' followed by the number of days between the two dates.",
+  b:"The grant you are writing opened on July 23, 2026 and is due December 25, 2026. Build both moments with datetime.datetime, subtract them, and print 'Days left:', one space, and the number of days between the two dates.",
   o:"Days left: 155",
   h:["Subtracting one datetime from another gives a timedelta, and a timedelta knows its own length in days.",
      "Build datetime.datetime(2026, 7, 23) and datetime.datetime(2026, 12, 25); the subtraction's .days attribute is the number you need.",

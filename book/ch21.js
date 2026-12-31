@@ -131,7 +131,7 @@ questions: [
 exercises: [
 { c:"variables & types", t:"Fit to the frame", book:"ch21", sec:4,
   fb:"Division always gives a float, and a pixel count must be a whole number, so wrap the scaled height in int(). The size line also needs str() on each number before joining with +.",
-  b:"A photo is width = 1600 by height = 1000 pixels and must shrink so its width becomes 400 with its proportions kept. Compute scale = 400 / width, then new_height = int(scale * height). Print the scale, then the new height, then the new size on one line in the same form as 640 x 480: the two numbers joined with ' x ' using str() and +.",
+  b:"A photo is width = 1600 by height = 1000 pixels and must shrink so its width becomes 400 with its proportions kept. Compute scale = 400 / width, then new_height = int(scale * height). Print three lines: the scale, the new height, and the new size in the same form as 640 x 480: the two numbers joined with ' x ' using str() and +.",
   o:"0.25\n250\n400 x 250",
   h:["The scale factor is what the old width is multiplied by to land on 400: divide the target by the original.",
      "Division always returns a float, and a pixel count must be an integer: int() cuts the scaled height down to one.",

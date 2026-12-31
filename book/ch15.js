@@ -141,7 +141,7 @@ exercises: [
      "Start from record = {}; each pass assigns record[header[i]] = row[i]; then print the two lookups."]},
 { c:"dicts", t:"Audit the token pot", book:"ch15", sec:6,
   fb:"Skip the header, convert the token count with int(), and never subtract from 'POT'. A KeyError means a member was read before being added: use get() with a default of 0.",
-  b:"A babysitting co-op's ledger sheet is rows = [['FROM', 'TO', 'TOKENS'], ['POT', 'Ito', '8'], ['POT', 'Reyes', '8'], ['Ito', 'Reyes', '2'], ['Reyes', 'Ito', '5'], ['POT', 'Ito', '4']]. 'POT' mints tokens and is not a member. Build a dict of member balances (each transfer subtracts from the giver unless the giver is 'POT', and always adds to the receiver), then print each member's name and balance on its own line, in alphabetical order.",
+  b:"A babysitting co-op's ledger sheet is rows = [['FROM', 'TO', 'TOKENS'], ['POT', 'Ito', '8'], ['POT', 'Reyes', '8'], ['Ito', 'Reyes', '2'], ['Reyes', 'Ito', '5'], ['POT', 'Ito', '4']]. 'POT' mints tokens and is not a member. Build a dict of member balances (each transfer subtracts from the giver unless the giver is 'POT', and always adds to the receiver), then print each member on a line of their own, in alphabetical order: the name, one space, the balance.",
   o:"Ito 15\nReyes 5",
   h:["One dict, name to balance, updated once per data row.",
      "balances.get(name, 0) reads a balance that may not exist yet; subtract only when row[0] is not 'POT'.",

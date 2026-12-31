@@ -138,7 +138,7 @@ questions: [
 exercises: [
 { c:"data frames", t:"Types out and back", book:"r22", sec:2,
   fb:"Parquet keeps types only if the columns had them going in: as.Date() for the dates, factor() for glaze, and the L suffix for integer pots. sapply() with class reports each column.",
-  b:"Attach nanoparquet and dplyr (suppress dplyr's attach messages). Build a data frame named kilns with a Date column fired_on holding 2026-05-16, 2026-05-02 and 2026-05-09 in that order, a factor column glaze holding \"matte\", \"gloss\", \"matte\", and an integer column pots holding 19, 24, 31. Write it to \"kilns.parquet\", read it back into back, then print the class of each column of back and, below that, back arranged by fired_on.",
+  b:"Attach nanoparquet and dplyr (suppress dplyr's attach messages). Build a data frame named kilns with a Date column fired_on holding 2026-05-16, 2026-05-02 and 2026-05-09 in that order, a factor column glaze holding \"matte\", \"gloss\", \"matte\", and an integer column pots holding 19, 24, 31. Write it to \"kilns.parquet\", read it back into back, then print the class of each column of back as one named vector and, below that, back arranged by fired_on.",
   o:" fired_on     glaze      pots \n   \"Date\"  \"factor\" \"integer\" \n# A data frame: 3 × 3\n  fired_on   glaze  pots\n  <date>     <fct> <int>\n1 2026-05-02 gloss    24\n2 2026-05-09 matte    31\n3 2026-05-16 matte    19",
   h:["Dates are made with as.Date() over a character vector, a factor with factor(), and integers by writing the L suffix on the numbers.",
      "sapply() over a data frame applies a function to every column, so sapply(back, class) gives one class per column. The arranging is a dplyr verb.",

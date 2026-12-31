@@ -165,7 +165,7 @@ exercises: [
      "Build the four lines with c(), write them to \"plots.csv\", then call read_csv() on that name with show_col_types set, and let the result print."]},
 { c:"tibbles & pipes", t:"An identifier that must stay text", book:"r07", sec:3,
   fb:"The types have to be stated in the call with col_types, as cols() or the one-letter string. Leaving readr to guess also leaves the column specification message in your output.",
-  b:"Load readr and write codes.csv holding the header code,trees and then the rows 0071,48 then 0180,12 then 0425,31. Read it so that code is a character column and trees is a number, stating the types in the call rather than relying on the guess, and print the tibble.",
+  b:"Load readr and write codes.csv holding the header code,trees and then the rows 0071,48 then 0180,12 then 0425,31. Read it so that code is a character column and trees is a double, stating the types in the call rather than relying on the guess, and print the tibble.",
   o:"# A tibble: 3 × 2\n  code  trees\n  <chr> <dbl>\n1 0071     48\n2 0180     12\n3 0425     31",
   h:["Same writing step as before. The reading step needs one extra argument.",
      "col_types is that argument. It accepts a cols() specification naming columns individually, or a compact string with one letter per column.",

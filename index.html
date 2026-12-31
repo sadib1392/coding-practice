@@ -2412,15 +2412,22 @@ function rTopLevelEquals(code){
 // comparison) is never marked against you.
 function lint(lang,code,brief=""){
   const lines=code.split("\n"), f=[];
-  const longest=Math.max(...lines.map(l=>l.length));
+  // Lines that are long because of the data typed in are not a style problem,
+  // so text and runs of values count as one short item each.
+  const shape=(l)=>{ if(l.length<=95) return l;
+    let t=l.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g,"0").replace(/-?\b\d[\d.]*L?\b|\bNA\b|\b(?:True|False|None|TRUE|FALSE)\b/g,"0");
+    for(let was="";was!==t;){ was=t; t=t.replace(/0(?:\s*[,:]\s*0)+/g,"0").replace(/\b(?:c|list)\(0\)/g,"0").replace(/([(,]\s*)[A-Za-z_.][\w.]*\s*=\s*0(?=\s*[,)])/g,(_,p)=>p+"0"); }
+    return t; };
+  const longest=Math.max(0,...lines.filter(l=>shape(l).length>95).map(l=>l.length));
   if(longest>95) f.push({k:"readability",m:`A line runs ${longest} characters. Break it up.`});
   // Only assignments that start a line count, so a keyword argument such as
   // round(x, n=1) is not read as a name. The short names the books use
   // themselves (f for a file, wb for a workbook, df for a data frame, ss for a
-  // Google spreadsheet, im for a Pillow image) pass.
+  // Google spreadsheet, im for a Pillow image, m for a match, w for a writer) pass,
+  // and so does any name the brief or a hint uses.
   const names=[...code.matchAll(/^\s*([a-zA-Z_][\w.]*)\s*=[^=]/gm)].map(m=>m[1]);
-  const SHORT_OK=["i","j","k","n","x","y","f","e","fn","fh","wb","ws","df","mo","db","id","ok","ss","im","it"];
-  const terse=names.filter(n=>n.length<=2&&!SHORT_OK.includes(n)&&!new RegExp("\\b"+n+"\\s*=").test(brief));
+  const SHORT_OK=["i","j","k","n","x","y","f","e","fn","fh","wb","ws","df","mo","db","id","ok","ss","im","it","m","w"];
+  const terse=names.filter(n=>n.length<=2&&!SHORT_OK.includes(n)&&!new RegExp(n.length>1?"\\b"+n+"\\b":"\\b"+n+"\\s*=|[({\\[]"+n+"[)}\\]:.\\[]").test(brief));
   if(terse.length) f.push({k:"readability",m:`Names like "${terse[0]}" say nothing. Spell them out.`});
   if(lang==="python"){
     if(rangeLenOnlyIndexes(code)) f.push({k:"idiomatic",m:"This range(len(x)) loop only reads x[i]. Iterate the items directly, or use enumerate() if you need the number too."});
@@ -2444,7 +2451,7 @@ function lint(lang,code,brief=""){
   return f;
 }
 function gradeIt(lang,code,ex,t){
-  const f=lint(lang,code,t&&t.b||""), pick=k=>{const hit=f.find(x=>x.k===k);return hit&&hit.m;};
+  const f=lint(lang,code,t?[t.b||"",...(t.h||[])].join(" "):""), pick=k=>{const hit=f.find(x=>x.k===k);return hit&&hit.m;};
   let correctness=3, note="Not auto-verifiable. Check your output against Expected yourself.";
   if(ex&&ex.checks){
     const bad=ex.checks.filter(c=>!c[1]);
@@ -2955,7 +2962,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v91";
+const APP_VERSION="shell-v92";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
