@@ -64,18 +64,22 @@ for (const f of ['drill_solutions.js', 'book_solutions.js'])
 const every = [];
 for (const lang of ['python', 'javascript', 'r'])
   for (const x of w.eval('BANK')[lang] || []) every.push({ where: lang, x, sol: (sols.DRILL_SOLUTIONS || {})[lang + '|' + x.t] });
-for (const [id, ch] of Object.entries(w.BOOK.chapters))
+for (const [id, ch] of [...Object.entries(w.BOOK.chapters), ...Object.entries(w.BOOK_R.chapters)])
   for (const x of ch.exercises) every.push({ where: id, x, sol: (sols.BOOK_SOLUTIONS || {})[id + '|' + x.t] });
 
 // Words in the output that the code produces and the learner never types.
 const COMPUTED = new Set(['python|Initials', 'python|Text into numbers', 'javascript|Name the types',
   'r|Days between', 'r|Which column is colour', 'ch01|Join and repeat', 'ch08|Dotted menu',
-  'ch17|Reassemble the runs', 'ch19|The invitation line', 'ch22|Reflow the courier note']);
+  'ch17|Reassemble the runs', 'ch19|The invitation line', 'ch22|Reflow the courier note',
+  'r08|Catch it and read it', 'r11|A frame of annotations', 'r12|Band the plots',
+  'r17|Which weekdays the drops land on', 'r20|A column that is not numbers', 'r21|Verbs that become SQL']);
+// Class names the brief asks for without naming: the learner prints class().
+const CLASSES = /^(Geom|Stat|Position|Coord|Facet)[A-Z]/;
 // Type names and printing furniture that R, Python and tibble add.
-const PRINTED = /^(int|chr|dbl|lgl|date|tibble|num|true|false|none|null|na|groups|a|x|the|fct|character|numeric|logical|integer)$/i;
+const PRINTED = /^(int|chr|dbl|lgl|date|tibble|num|true|false|none|null|na|groups|a|x|the|fct|character|numeric|logical|integer|levels|warning)$/i;
 const unnamed = (x) => {
   const brief = x.b.toLowerCase();
-  return [...new Set(String(x.o).match(/[A-Za-z_][\w.]*/g) || [])].filter(t => !PRINTED.test(t) && !brief.includes(t.toLowerCase()));
+  return [...new Set(String(x.o).match(/[A-Za-z_][\w.]*/g) || [])].filter(t => !PRINTED.test(t) && !CLASSES.test(t) && !brief.includes(t.toLowerCase()));
 };
 // A word like "total" can sit in the brief without being given as the column's
 // name, so the header of a printed R table is held to more: each name must read
@@ -87,9 +91,9 @@ const unnamedHeads = (x) => {
     if (/^\s*[\[#\d]|"/.test(l)) return;
     if (/^\s*<\w+>/.test(next) || /^\d+\s/.test(next) || /^\s*\S+(\s+\S+)+\s*$/.test(next)) heads.push(...l.trim().split(/\s+/));
   });
-  return [...new Set(heads)].filter(n => /^[A-Za-z_.]/.test(n)).filter(n => {
+  return [...new Set(heads)].filter(n => /^[A-Za-z_.]/.test(n) && !/[:,]$/.test(n)).filter(n => {
     const e = n.replace(/[.*+?]/g, '\\$&');
-    return !new RegExp('(called|named|columns?|names?|labelled|titled|and|,|c\\()\\s*["`]?' + e + '\\b|\\b' + e + '\\b\\s*(\\(|=|<-|column)').test(x.b);
+    return !new RegExp('(called|named|columns?|names?|labelled|titled|and|with|to|element|header|holding|cells|,|c\\(|\\{)\\s*["`]?' + e + '\\b|\\b' + e + '\\b"?\\s*(\\(|=|<-|:|,|\\d|column|holding)').test(x.b);
   });
 };
 const bare = (s) => s.replace(/[\s;]/g, '');
