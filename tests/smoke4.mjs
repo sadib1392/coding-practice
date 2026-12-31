@@ -344,6 +344,11 @@ setTimeout(async () => {
     const notes = (lang, code) => w.eval(`lint(${JSON.stringify(lang)}, ${JSON.stringify(code)})`).map(x => x.m).join(' | ');
     check(!/say nothing/.test(notes('python', "f = open('a.txt')\nwb = 1\nprint(round(2.5, n=1))")), 'f, wb and keyword arguments are not called terse');
     check(!/say nothing/.test(notes('python', "ss = 1\nim = 2\nprint(ss + im)")) && /say nothing/.test(notes('python', "qq = 1\nprint(qq)")), 'ss and im, which the books use, pass; other short names still get the note');
+    const long = 'shifts = [' + Array(9).fill("('early', 12, 40.5)").join(', ') + ']\nprint(shifts)', wide = 'print(' + Array(9).fill('first_total + second_total').join(' * ') + ')';
+    check(!/A line runs/.test(notes('python', long)) && /A line runs/.test(notes('python', wide)), 'a long line of given data is not a style fault, a long expression is');
+    check(!/A line runs/.test(notes('r', 'df <- data.frame(name = c("Ana", "Ana", "Bo", "Bo"), quarter = c("q1", "q2", "q1", "q2"), sales = c(3, 8, 5, 2))')), 'a data frame typed on one line passes');
+    const named = w.eval(`gradeIt("python","r = 1\\nprint(r)",{ok:true,output:"1"},{b:"Make print(r) show 1.",o:"1",h:["","",""]}).scores.readability`);
+    check(named === 4, 'a short name the brief uses is not called terse: ' + named);
     check(/say nothing/.test(notes('python', "qq = 3\nprint(qq)")), 'a meaningless two-letter name is still flagged');
     check(/range\(len/.test(notes('python', "xs = [1, 2]\nfor i in range(len(xs)):\n    print(xs[i])")), 'range(len) used only for xs[i] is flagged');
     check(!/range\(len/.test(notes('python', "xs = [1, 2]\nfor i in range(len(xs)):\n    print(i, xs[i])")), 'range(len) that uses the number is not flagged');
