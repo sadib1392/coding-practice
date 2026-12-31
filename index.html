@@ -53,6 +53,8 @@
     font-family:var(--sans);
     padding:calc(26px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
     -webkit-text-size-adjust:100%;
+    /* A long address or name breaks rather than pushing the page wide. */
+    overflow-wrap:break-word;
   }
   #app{max-width:660px;margin:0 auto}
   h1{font-size:18px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;margin:0}
@@ -136,7 +138,6 @@
   textarea:focus-visible{outline-offset:0}
   .prob{margin-top:14px;padding-top:14px;border-top:1px solid var(--rule)}
   .qsaved{display:block;min-height:16px;margin-top:4px;text-align:right}
-  .note,.verdict,.why,.hint{overflow-wrap:break-word}
   .diffnote{margin-top:10px;color:var(--ink);font-size:15px;overflow-wrap:anywhere}
   .diffnote code{font-family:var(--mono);font-size:14px;background:var(--deep);border:1px solid var(--rule);
     border-radius:4px;padding:1px 5px;white-space:pre-wrap}
@@ -3014,7 +3015,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v101";
+const APP_VERSION="shell-v102";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);

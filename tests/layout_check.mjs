@@ -80,6 +80,20 @@ for (const width of [320, 375]) {
     const bad = await p.evaluate(audit);
     check(!bad.length, `${width} ${theme}: ${label}${bad.length ? '\n        ' + bad.slice(0, 6).join('\n        ') + (bad.length > 6 ? `\n        and ${bad.length - 6} more` : '') : ''}`);
   }
+  // The tightest fit there is: Large text on the narrowest phone, over every
+  // lesson, chapter and drill. One word that cannot break pushes a page wide.
+  if (width === 320) {
+    const wide = await p.evaluate(() => {
+      const out = [], look = (at) => { const w = document.documentElement.scrollWidth; if (w > 320) out.push(`${at} is ${w}px wide`); };
+      S.game.opts.text = 'l'; applyTextSize(); bookCh = null; exec = grade = null;
+      for (const l in LESSONS) for (const c in LESSONS[l]) { S.lang = l; view = 'practice'; openLessonFor(c); look(`lesson ${l} ${c}`); }
+      for (const l in BOOKS) for (const id of BOOKS[l].order) { S.lang = l; openBook(id); [...document.querySelectorAll('#app button')].filter((b) => /^Reveal/.test(b.textContent)).forEach((b) => b.click()); look(id); }
+      lesson = null; bookCh = null;
+      for (const l in BANK) for (const t of BANK[l]) { S.lang = l; view = 'practice'; task = clone(t); hintTier = 3; render(); look(`drill ${l} ${t.t}`); }
+      S.game.opts.text = 'm'; applyTextSize(); task = null; return out;
+    });
+    check(!wide.length, 'Large text at 320: every lesson, chapter and drill fits' + (wide.length ? '\n        ' + wide.join('\n        ') : ''));
+  }
   // Light on a phone set to dark mode has to look like Light anywhere else: the
   // override block in the stylesheet once turned red errors and green expected
   // output plain. Every colour on every screen is compared.
