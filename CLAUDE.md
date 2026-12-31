@@ -194,6 +194,7 @@ what is live. What the app does:
 | actions | `teach`, `newTask`, `submit`, `logSession`, `drainQueue` |
 | book actions | `openBook`, `markRead`, `startBookExercise`, `firstUnread`, `ensureBook` |
 | PWA | SW registration, `cacheRuntime` |
+| search | `searchBooks` (ranked, both books and every lesson), `snippet`, `drawSearch` |
 | highlighting | `hlSpans`, `hlElK`/`hlEl`, `applyHighlight`, `wireHighlighting` |
 | render | `render`, `renderStats`, `drawToasts`, `drawParty`, `confetti`, `renderBook`, `renderChapter`, `renderLesson`, `renderTask`, `renderRun`, `renderGrade`, `renderLedger` |
 
@@ -211,6 +212,26 @@ what is live. What the app does:
 
 The chapter path shows progression but **does not gate** chapters — the owner
 asked for that explicitly. The next unfinished chapter pulses instead.
+
+### A run in progress (rules that each came from a real bug)
+
+- `submitRun()` captures `held` (the exercise) and `lang` before its first
+  await. Search and the back gesture can change `S.lang` during a run, so
+  nothing after an await may read `S.lang` or `task` to decide who gets credit.
+- `runGoing()` is the guard for anything that replaces the open exercise. Call
+  it first in any new function that sets `task`.
+- `runPython` and `runR` each queue their runs (`pyChain`, `rChain`): one at a
+  time, in order. Never call `runPythonNow` or `runRTurn` directly.
+- WebR's `installPackages()` never throws, so `ensureRPkgs` asks R what it can
+  find and returns the missing ones. A graded run then queues the submission.
+  Pyodide's equivalent is `exec.missing`. A missing download is never a wrong
+  answer.
+- `drainQueue()` takes an entry out of `S.queue` before paying for it.
+- Python text without a final newline waits in Python's own buffer; `flush()`
+  in `pyRunner` pushes it out after every run. `sys.stdout.flush()` does not.
+- A `storage` listener takes up what another tab saved, keeping this tab's
+  draft. `freshen()` brings hearts, goal and streak up to date when the app is
+  reopened, without redrawing anything you could be typing in.
 
 ### State shape (`S`, single localStorage key)
 
