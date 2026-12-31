@@ -146,7 +146,7 @@ exercises: [
   o:"Minutes\nAll present.\nMeeting closed.",
   h:["Loop over the list; print some paragraphs and skip others.",
      "An empty paragraph is the empty string. p != '' is True exactly for the ones worth printing.",
-     "for p in paras: with an if p != '': guarding the print call."]},
+     "Loop over the paragraphs. The body is a single if with the test from tier 2, and the print sits inside it, indented once more."]},
 { c:"lists", t:"Word counts by page", book:"ch17", sec:1,
   fb:"Each extracted page is one string, so loop over the pages and split each on whitespace. A total that is too small or too large usually means it was reset inside the loop or summed characters.",
   b:"Extracted page texts from a three-page PDF: pages = ['Harbour Rowing Club minutes', 'Item one covers the boat shed roof', 'The regatta lands in late June']. Print each page's word count on its own line, then the total for the whole document.",

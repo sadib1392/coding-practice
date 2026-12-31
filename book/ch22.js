@@ -127,7 +127,7 @@ exercises: [
   o:"INVOICE-2021-007",
   h:["Run the replaces across the whole string and the label breaks too: INVOICE has a capital O of its own.",
      "Slicing protects the label: code[:8] is 'INVOICE-' and code[8:] is the part that should be digits. Run the replaces on the second piece only.",
-     "fixed = code[8:].replace('O', '0').replace('l', '1'): print the label slice with fixed glued on behind it."]},
+     "Chain two replaces on the second slice, one for each misread letter, and store the result. Print the label slice with that result joined on behind it."]},
 { c:"strings", t:"Check the header line", book:"ch22", sec:6,
   fb:"replace('  ', ' ') only halves each run of spaces, so wide gaps survive and the comparison fails. Split on whitespace with no argument and join the pieces with single spaces.",
   b:"A form header came back with uneven gaps. Given raw = 'PACKING      LIST      PAGE  1' and expected = 'PACKING LIST PAGE 1', collapse every run of spaces in raw to a single space, then print 'header ok' when the cleaned line equals expected and 'header wrong' when it does not.",
@@ -141,6 +141,6 @@ exercises: [
   o:"Delivery note\nItems checked twice\nSigned on arrival",
   h:["The junk lines are one or two characters; the real ones are much longer. Length is the whole test.",
      "raw.split('\\n') gives the list of lines; a for loop visits each one, and an if decides which lines reach print().",
-     "for line in raw.split('\\n'):: the body is a single if comparing len(line) to 3 before printing."]}
+     "Loop over the pieces of raw. The body is a single if that compares the length of the line with 3, and the print sits inside it."]}
 ]
 };

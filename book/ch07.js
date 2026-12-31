@@ -129,7 +129,7 @@ exercises: [
   o:"{'heron': 3, 'gull': 2, 'tern': 1}",
   h:["Start from an empty dictionary and fill it as you loop: this is the counting pattern from the reading.",
      "You cannot add 1 to a count that does not exist yet. setdefault(bird, 0) plants the zero exactly once per bird.",
-     "tally = {}; then for each bird: setdefault it to 0, then tally[bird] = tally[bird] + 1. Print tally once, after the loop ends."]},
+     "Make an empty dictionary. For each bird: setdefault it to 0, then replace its count with one more than it was. Print the dictionary once, after the loop ends."]},
 { c:"dicts", t:"Lockers at both sites", book:"ch07", sec:6,
   fb:"Each value in the outer dictionary is itself a dictionary. Totals that are wrong or reset usually mean the running totals were created inside the loop instead of before it.",
   b:"Given lockers = {'gym': {'small': 6, 'large': 2}, 'pool': {'small': 3, 'large': 5}}, add up the lockers across both sites and print two lines: 'small lockers: ' plus the total, then 'large lockers: ' plus the total.",

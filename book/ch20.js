@@ -128,7 +128,7 @@ exercises: [
   o:"From: maria@example.com\nTo: devon@example.com\nSubject: Lunch on Thursday\n\nThe cafe on 5th at noon.",
   h:["Five prints, five lines: three labelled header lines, one empty line, then the body. print() with nothing between the parentheses prints the empty line.",
      "Each header line is a label glued to a variable: 'From: ' + sender, or an f-string. The empty line is the boundary that separates headers from body in a real message.",
-     "print('From: ' + sender) and print('To: ' + recipient) are the first two lines; Subject follows the same shape, then print() alone, then the body."]},
+     "Three prints of the shape <label with its colon and space> + <variable>, in the order the brief gives, then print() alone, then the body."]},
 { c:"strings", t:"Pull out the headers", book:"ch20", sec:1,
   fb:"Headers are one per line, a label, a colon, and a value. Split the message into lines, match each label with startswith(), and slice off the label and its following space, not just the colon.",
   b:"Given raw = 'From: keiko@example.com\\nTo: manager@example.com\\nSubject: Roof leak in unit 4B\\n\\nThe ceiling drips over the sink.', print only the value of the From header, then only the value of the Subject header, each on its own line.",

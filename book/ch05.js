@@ -125,7 +125,7 @@ exercises: [
   o:"width accepted\nrejected: width out of range",
   h:["Two jobs: the function raises at the moment it sees a bad value; the caller decides what the failure means.",
      "raise ValueError('width out of range') fires inside the if; except ValueError as e catches it, and str(e) recovers the message.",
-     "In the function: if cm < 1 or cm > 300: raise ValueError(...); otherwise print. The second call sits under try:, and the except line prints 'rejected: ' + str(e)."]},
+     "In the function: one if that joins the two bad cases with or and raises; after it, print the accepted line. The second call sits under try:, and the except branch prints the label joined to the text of the error."]},
 { c:"error handling", t:"Tolerant converter", book:"ch05", sec:0,
   fb:"A crash on 'forty' means int(text) sits outside a try block. The conversion attempt goes in try, and the except ValueError branch returns the fallback.",
   b:"Define to_int(text) that returns int(text), but returns 0 when the conversion raises ValueError. With a = '42' and b = 'forty', print to_int(a) + to_int(b).",

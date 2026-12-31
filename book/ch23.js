@@ -138,7 +138,7 @@ exercises: [
   o:"Final position: 660 400",
   h:["Each move is relative: it adds to where the cursor already is. The new x is the old x plus the first number of the pair.",
      "for dx, dy in moves: unpacks each pair as the loop reaches it. Update x with dx and y with dy in the body.",
-     "The body is x = x + dx and y = y + dy; after the loop ends, print('Final position:', x, y)."]},
+     "The body has two lines: each coordinate becomes itself plus its half of the pair. After the loop ends, one print with the label and the two coordinates, separated by commas."]},
 { c:"lists", t:"Clicks in the window", book:"ch23", sec:6,
   fb:"The window's right and bottom edges are outside it, so the test is half-open: less-than-or-equal on the left and top, strict less-than on the right and bottom. Both axes must pass together.",
   b:"A window occupies x from 200 up to but not including 600, and y from 150 up to but not including 450: left 200, top 150, width 400, height 300. clicks = [(250, 200), (600, 300), (199, 149), (599, 449), (400, 500)] records five clicks. Count the clicks that land inside the window and print 'Inside:' followed by the count.",

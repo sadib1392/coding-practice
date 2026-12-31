@@ -95,7 +95,7 @@ exercises: [
   o:"20\n30\n256",
   h:["Three print() calls, one expression inside each.",
      "Precedence: * binds before +, parentheses override, ** is exponentiation.",
-     "print(2 + 3 * 6), then the parenthesised version, then print(2 ** 8)"]},
+     "Type each expression inside its own print() exactly as the brief writes it, brackets included. No quotes, or Python prints the text instead of the result."]},
 { c:"strings", t:"Join and repeat", book:"ch01", sec:2,
   fb:"If you saw a TypeError or a wrong join, remember: + joins two strings with nothing added between them, * repeats a string an integer number of times, and len() counts characters.",
   b:"Print 'Alice' joined to 'Bob' on one line, then 'spam' repeated 3 times, then the number of characters in 'automate'. Three lines of output.",

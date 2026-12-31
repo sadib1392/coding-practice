@@ -153,6 +153,6 @@ exercises: [
   o:"Rope: $40\nChalk: $9\nTape: $4\nHarness: $55",
   h:["Only some rows change: act only when the row's item has an entry in fixes.",
      "row[0] in fixes asks whether a correction exists; fixes[row[0]] is the corrected price; assigning to row[1] changes the list in place.",
-     "For each row in rows: if row[0] in fixes, set row[1] = fixes[row[0]]. Then, fixed or not, print row[0] + ': $' + str(row[1])."]}
+     "For each row: if its item has a correction, put the corrected price in the second place of the row. Then, fixed or not, print the item and the price. The price is a number, so turn it into text before you join it."]}
 ]
 };

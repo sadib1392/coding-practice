@@ -140,7 +140,7 @@ exercises: [
   o:"720",
   h:["Same pattern as totalling numbers with +, but with one twist at the start.",
      "A running product must start at 1: start it at 0 and every multiplication leaves it at 0. Multiply the total by each loop value.",
-     "total = 1 before the loop; total = total * i inside for i in range(1, 7); one print after the loop."]},
+     "Set total before the loop, loop i over a range that stops one past 6, and inside the loop replace total with itself times i. One print after the loop, not indented."]},
 { c:"loops", t:"Odd ones only", book:"ch03", sec:3,
   fb:"If even numbers slipped through, the test on i % 2 is backwards or the continue fires on the wrong passes. The remainder decides which passes print.",
   b:"Using a loop over the numbers 1 to 10, print only the odd ones, each on its own line.",
