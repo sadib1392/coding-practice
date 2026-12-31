@@ -103,6 +103,10 @@ setTimeout(async () => {
       ['1\n2', '1\n2\n3', /first 2 lines are right, then the output stops 1 short/], ['2\n1', '1\n2', /lines? is right, but they come/],
       ["{'a': 1}", "{a: 1}", /quotes, brackets/], ["['ana', 'bo']", "['bo', 'ana']", /in a different order/],
       ['3.0', '3', /written differently/], ['3.14159', '3.14', /rounded/], ['total 9', 'total 10', /off by one: 9 where 10/],
+      ['numeric \n1 ', '[1] "numeric"\n[1] 1', /cat\(\) shows them bare/, 'r'], ['[1] 42\nbad x', '[1] 42\n[1] "bad x"', /cat\(\) shows them bare/, 'r'], ['[1] "a b"', 'a b', /print\(\) puts \[1\]/, 'r'],
+      ['  city n\n1 Oslo 2\n2 Rome 3', '# A tibble: 2 × 2\n  city      n\n  <chr> <int>\n1 Oslo      2\n2 Rome      3', /expected one is a tibble/, 'r'],
+      ['# A tibble: 2 × 2\n  city      n\n  <chr> <int>\n1 Oslo      2\n2 Rome      3', '  city n\n1 Oslo 2\n2 Rome 3', /plain data frame/, 'r'],
+      ['numeric \n2 ', '[1] "numeric"\n[1] 1', /^(?!.*(cat|tibble))/, 'r'],
       ['7', '42', /^$/], ['cat', 'dog', /^$/], ['-5', '5', /^$/], ['35', '3.5', /^$/],
     ]) check(re.test(why(got, want, lang)), `diffReason ${JSON.stringify(got)} vs ${JSON.stringify(want)}: ${why(got, want, lang) || 'no reason claimed'}`);
     const same = w.eval('sameOutput'), banner = "\nAttaching package: \u2018dplyr\u2019\n\nThe following objects are masked from \u2018package:stats\u2019:\n\n    filter, lag\n\nThe following object is masked from \u2018package:base\u2019:\n\n    union\n\n";
