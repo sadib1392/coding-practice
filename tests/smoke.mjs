@@ -106,6 +106,7 @@ setTimeout(async () => {
       ['numeric \n1 ', '[1] "numeric"\n[1] 1', /cat\(\) shows them bare/, 'r'], ['[1] 42\nbad x', '[1] 42\n[1] "bad x"', /cat\(\) shows them bare/, 'r'], ['[1] "a b"', 'a b', /print\(\) puts \[1\]/, 'r'],
       ['  city n\n1 Oslo 2\n2 Rome 3', '# A tibble: 2 × 2\n  city      n\n  <chr> <int>\n1 Oslo      2\n2 Rome      3', /expected one is a tibble/, 'r'],
       ['# A tibble: 2 × 2\n  city      n\n  <chr> <int>\n1 Oslo      2\n2 Rome      3', '  city n\n1 Oslo 2\n2 Rome 3', /plain data frame/, 'r'],
+      ['3\n2\nLiftoff', '3\n2\n1\nLiftoff', /^One line is missing: 1\./, 'python'], ['3\nGo\n2\nGo\n1\nGo', '3\n2\n1\nGo', /with 2 extra among them/, 'python'], ['3\n9\n1', '3\n2\n1\nGo', /^(?!.*missing)/, 'python'],
       ['numeric \n2 ', '[1] "numeric"\n[1] 1', /^(?!.*(cat|tibble))/, 'r'],
       ['${total:.2f}', '$20.74', /f before its opening quote/], ['None', '98.6', /without return/], ['None\n[1, 2]', '[1, 2]\n[2, 1]', /without return/],
       ['<generator object evens at 0x1>', '[0, 2]', /takes them out/], ['<bound method T.total of <__main__.T object at 0x1>>', '3', /Round brackets after/], ['<__main__.R object at 0x1>', 'Rect 3x4', /__str__/],
@@ -131,6 +132,10 @@ setTimeout(async () => {
     const gSp2 = w.eval('gradeIt')('python', 'print(1)', { ok: true, output: 'Intro  \n  Setup\n' }, { o: 'Intro\n  Setup' });
     check(gSp2.scores.correctness === 5, 'trailing spaces and a final newline still pass');
     check(!!d.querySelector('.diffnote code'), 'MISMATCH card shows the first-difference note');
+
+    // the grade card repeats no general advice once the cause is named
+    const said = (out) => { w._o = out; return w.eval(`(()=>{ const t=task,e=exec,g=grade,b=document.createElement("div"); task={c:"lists",t:"x",o:"Ada"}; exec={ok:true,output:_o,code:"x"}; grade=gradeIt("python","x",exec,task); renderGrade(b); [task,exec,grade]=[t,e,g]; return b.textContent; })()`); };
+    check(!/line by line/.test(said('ada')) && /line by line/.test(said('Bob')), 'the advice to compare line by line shows only when no cause was found');
 
     // 7b. a Python crash names the learner's failing line (innermost <exec> frame)
     const tb = '  File "<exec>", line 5, in <module>\n  File "<exec>", line 2, in f\nNameError: x';

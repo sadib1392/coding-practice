@@ -3014,7 +3014,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v100";
+const APP_VERSION="shell-v101";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3987,6 +3987,13 @@ function diffReason(got,want,lang){
   const at=a.length>b.length?a.findIndex((_,i)=>b.every((l,j)=>a[i+j]===l)):-1;
   if(at>=0){ const n=a.length-b.length; return `The expected line${b.length>1?"s are":" is"} there, with ${n} extra. Look for a print that should not run, or runs too often.`; }
   if(a.length<b.length&&a.every((l,i)=>l===b[i])) return `The first ${a.length>1?a.length+" lines are":"line is"} right, then the output stops ${b.length-a.length} short.`;
+  // The right lines in the right order, with some left out or slipped in.
+  const within=(s,t)=>{ let k=0; for(const l of t) if(k<s.length&&s[k]===l) k++; return k===s.length; }, gap=Math.abs(a.length-b.length);
+  if(a.length<b.length&&a.length>=2&&gap<=a.length&&within(a,b)){
+    const i=b.findIndex((l,k)=>l!==a[k]);
+    return gap===1?(b[i].trim()?`One line is missing: ${b[i].trim()}. The rest is right.`:"A blank line is missing. The rest is right."):`${gap} lines are missing. The rest is right.`;
+  }
+  if(a.length>b.length&&b.length>=2&&within(b,a)) return `Every expected line is there and in order, with ${gap} extra among them. Look for a print that should not run, or runs too often.`;
   const sorted=x=>x.slice().sort().join("\n"), bare=t=>t.replace(/['"`[\](){},:;\s]/g,"");
   if(b.length>1&&sorted(a)===sorted(b)) return "Every line is right, but they come in a different order.";
   if(bare(g)===bare(w)) return "The words and numbers are right. What surrounds them is not: check the spaces, quotes, brackets, commas and colons.";
@@ -4095,7 +4102,8 @@ function renderGrade(app){
     (quiet.length===3?"Style":quiet.length===1?quiet[0][0].toUpperCase()+quiet[0].slice(1):quiet[0][0].toUpperCase()+quiet[0].slice(1)+" and "+quiet[1])+": nothing to flag."));
   // On an exact pass the line above has said it already.
   if(grade.viewed) c.append(el("p",{class:"verdict"},"You ran this after seeing the worked solution, so it earns no XP and does not count. Start the exercise again another day to earn it."));
-  else if(grade.verdict!==PASS_VERDICT) c.append(el("p",{class:"verdict"},grade.verdict));
+  // A miss whose cause the card above names needs no second advice to compare.
+  else if(grade.verdict!==PASS_VERDICT&&!(exec&&exec.ok&&grade.scores.correctness===2&&task&&task.o!=null&&diffReason(exec.output,task.o,S.lang))) c.append(el("p",{class:"verdict"},grade.verdict));
   if(typedAnswer(task,exec,grade)) c.append(el("p",{class:"note",style:"margin-top:12px",id:"typed"},"Your code prints the finished answer instead of working it out, so it would be wrong for any other input. It counts, and it is worth a second try that builds the answer from the values in the brief."));
   // A worked solution, offered only after two real failed runs. Passing after
   // seeing it pays no XP and clears neither the concept nor the exercise.
