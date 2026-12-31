@@ -111,6 +111,7 @@ setTimeout(async () => {
     ]) check(re.test(why(got, want, lang)), `diffReason ${JSON.stringify(got)} vs ${JSON.stringify(want)}: ${why(got, want, lang) || 'no reason claimed'}`);
     const same = w.eval('sameOutput'), banner = "\nAttaching package: \u2018dplyr\u2019\n\nThe following objects are masked from \u2018package:stats\u2019:\n\n    filter, lag\n\nThe following object is masked from \u2018package:base\u2019:\n\n    union\n\n";
     check(same(banner + '  x y\n1 1 2', '  x y\n1 1 2'), 'R attach notice is not compared');
+    check(same(banner + '    x y\n1 1 2', '    x y\n1 1 2') && !same(banner + '1 1 2', '    x y\n1 1 2'), 'a table header printed after the notice is still compared');
     check(!same(banner + '  x y\n1 1 3', '  x y\n1 1 2') && !same('    filter, lag\n5', '5'), 'a wrong answer after the notice still fails');
     check(fd('a\nb\nc', 'a\nB\nc') === 'First difference is line 2. You printed b where the expected line is B', 'firstDiff names a changed line');
     check((fd('a', 'a\nb') || '').startsWith('Line 2 is missing'), 'firstDiff names a missing line');

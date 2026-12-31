@@ -1538,11 +1538,15 @@ const norm=(s)=>String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()).
 // indented names). That is not the learner's output, so it is not compared.
 function noBanner(a){
   if(!a.some(l=>/^(Attaching|Loading required) package: /.test(l))) return a;
-  const out=[]; let inside=false;
-  for(const l of a){
-    if(/^(Attaching|Loading required) package: |^The following objects? (is|are) masked /.test(l)){ inside=true; while(out.length&&!out[out.length-1]) out.pop(); continue; }
-    if(inside&&(!l||/^ {4}\S/.test(l))) continue;
-    inside=false; out.push(l);
+  const out=[]; let i=0;
+  while(i<a.length){
+    const list=/^The following objects? (is|are) masked /.test(a[i]);
+    if(!list&&!/^(Attaching|Loading required) package: /.test(a[i])){ out.push(a[i++]); continue; }
+    while(out.length&&!out[out.length-1]) out.pop();
+    i++; while(i<a.length&&!a[i]) i++;
+    // The names end at the next blank line. Past it, an indented line is the
+    // header of a printed table, which is the learner's.
+    if(list){ while(i<a.length&&/^ {4}\S/.test(a[i])) i++; while(i<a.length&&!a[i]) i++; }
   }
   return out;
 }
@@ -2745,13 +2749,20 @@ async function drainQueue(asked){
       // Gone already means another tab graded it.
       const at=S.queue.findIndex(x=>x===q||JSON.stringify(x)===JSON.stringify(q)); if(at<0) continue;
       S.queue.splice(at,1);
-      const g=gradeIt(q.lang,q.code,ex,{o:q.expected});
+      const k=[q.lang,q.book||"",q.title].join("|"), box=$("#code");
+      // Still on screen with the same code: grade it as a live run would be.
+      const here=!!task&&task._lang===q.lang&&taskKey(task)===k&&!(box&&box.value.trim()&&box.value!==q.code);
+      const g=gradeIt(q.lang,q.code,ex,here?task:{o:q.expected});
       const solid=S.solid[q.lang]||[], shaky=S.shaky[q.lang]||[];
       const pass=g.mastered;
       graded++; if(pass) passed++;
       S.sessions.unshift({date:q.date,lang:q.lang,mins:Math.max(1,Math.round(q.secs/60)),topic:q.concept,score:g.scores.correctness,verdict:"(queued) "+g.verdict});
       S.solid[q.lang]=pass?[...new Set([...solid,q.concept])]:solid;
       S.shaky[q.lang]=pass?shaky.filter(c=>c!==q.concept):[...new Set([...shaky,q.concept])];
+      // The last passing code, kept as a live pass keeps it. Without it the
+      // drill counts as never passed and is offered again first.
+      if(pass){ if(!S.solutions) S.solutions={}; S.solutions[k]=q.code; }
+      if(here){ ex.code=q.code; exec=ex; grade=g; passedCode=pass?{k,code:q.code}:null; failedCode=pass?null:{k,code:q.code}; }
       if(q.book&&pass){
         ensureBook();
         const arr=S.book.ex[q.book]||[];
@@ -2976,7 +2987,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v95";
+const APP_VERSION="shell-v96";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3965,12 +3976,13 @@ function workedSolution(t){
   return (window.DRILL_SOLUTIONS||{})[lang+"|"+t.t]||(window.BOOK_SOLUTIONS||{})[lang+"|"+t.t]||null;
 }
 // True when a pass spells out the whole expected output in the code and the
-// worked solution does not. Short outputs turn up by chance, so they are let be.
+// worked solution does not. Short outputs turn up by chance, so they are let be, and
+// so are lines that write to a file, which must hold the data they write.
 function typedAnswer(t,ex,g){
   if(!t||t.o==null||!ex||!ex.ok||g.scores.correctness<5) return false;
   const bare=(x)=>String(x).replace(/\\n|[\s\\"'`+,;()]/g,"").replace(/print|console\.log|cat/g,"").toLowerCase();
   const want=bare(t.o), sol=workedSolution(t);
-  return want.length>=6&&!!sol&&bare(ex.code||"").includes(want)&&!bare(sol).includes(want);
+  return want.length>=6&&!!sol&&bare((ex.code||"").replace(/^.*\bwrite(row|rows)?\(.*$/gm,"")).includes(want)&&!bare(sol).includes(want);
 }
 function renderGrade(app){
   const c=el("div",{class:"card thick",id:"gradecard"});
