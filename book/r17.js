@@ -101,7 +101,7 @@ sections: [
   ["p","Subtracting one date from another gives a difftime, which is a number with a unit attached. For two dates the unit is always days. For two date-times R picks the unit from how far apart they are, so the same subtraction can give minutes one time and days the next, which makes a difftime awkward to compute with."],
   ["code","gap <- ymd(\"2026-04-19\") - ymd(\"2026-03-06\")\n\ngap\nclass(gap)\nas.numeric(gap)"],
   ["code","Time difference of 44 days\n[1] \"difftime\"\n[1] 44"],
-  ["p","lubridate replaces it with three classes that each answer a different question. A duration is an exact number of seconds. It always prints the seconds first, then a human-scale approximation in brackets."],
+  ["p","lubridate replaces it with three classes that each answer a different question. A duration is an exact number of seconds. It always prints the seconds first, then, from a minute upward, a human-scale approximation in brackets."],
   ["code","as.duration(gap)\nddays(1)\ndyears(1)"],
   ["code","[1] \"3801600s (~6.29 weeks)\"\n[1] \"86400s (~1 days)\"\n[1] \"31557600s (~1 years)\""],
   ["p","Every duration constructor starts with d. ddays(1) is exactly 86400 seconds by definition, and dyears(1) is 31557600 seconds, which is 365.25 days: an average year, not any particular one. Adding a duration adds that many seconds."],

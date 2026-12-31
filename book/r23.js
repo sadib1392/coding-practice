@@ -105,7 +105,7 @@ sections: [
   ["p","There is a third case: a list-column whose elements are already data frames. unnest() handles that one, adding both the rows and the columns at once."],
   ["code",'frames <- tibble(\n  round = c("first", "second"),\n  table = list(\n    tibble(box = c("B1", "B2"), found = c(TRUE, FALSE)),\n    tibble(box = "B3", found = TRUE)\n  )\n)\n\nframes |> unnest(table)'],
   ["code","# A tibble: 3 × 3\n  round  box   found\n  <chr>  <chr> <lgl>\n1 first  B1    TRUE \n2 first  B2    FALSE\n3 second B3    TRUE "],
-  ["note","hoist() is the one to reach for when the nested structure is large and you want three things out of it. Unnesting a wide record to get at two fields gives you thirty columns to select from, and every one of them is a name you now have to know. The path syntax is the cost: list(\"clutch\", \"eggs\") means go into clutch, then take eggs, and getting the nesting of that list wrong is the usual reason hoist() returns a column of NULL."]
+  ["note","hoist() is the one to reach for when the nested structure is large and you want three things out of it. Unnesting a wide record to get at two fields gives you thirty columns to select from, and every one of them is a name you now have to know. The path syntax is the cost: list(\"clutch\", \"eggs\") means go into clutch, then take eggs, and getting the nesting of that list wrong is the usual reason hoist() returns a column of NA."]
 ]},
 { t: "Rectangling parsed JSON",
   body: [

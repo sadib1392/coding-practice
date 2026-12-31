@@ -14,8 +14,8 @@ sections: [
 { t: "Two tables and a shared column",
   body: [
   ["p","Real data almost never arrives as one table. It arrives as several, each describing one kind of thing, connected by columns that hold the same values. A table of customers and a table of purchases. A table of stations and a table of readings. Splitting the data this way avoids repeating the same description on every row, and it means a correction has to be made in exactly one place."],
-  ["p","The price of that split is that most questions need more than one table at a time. A join is the operation that puts them back together for the length of a single question. dplyr has six, and they divide cleanly into two groups: the four that add columns, and the two that only remove rows."],
-  ["p","dplyr is where all six live, so it has to be attached first. The attach notice below is normal and is covered in chapter 3."],
+  ["p","The price of that split is that most questions need more than one table at a time. A join is the operation that puts them back together for the length of a single question. dplyr has six that match rows on a key, and they divide cleanly into two groups: the four that add columns, and the two that only remove rows."],
+  ["p","dplyr is where they all live, so it has to be attached first. The attach notice below is normal and is covered in chapter 3."],
   ["code",'library(dplyr)'],
   ["code","\nAttaching package: ‘dplyr’\n\nThe following objects are masked from ‘package:stats’:\n\n    filter, lag\n\nThe following objects are masked from ‘package:base’:\n\n    intersect, setdiff, setequal, union"],
   ["p","Every example in this chapter uses one pair of tables from a covered market. The first describes the stalls: an identifying number, a name, and the aisle the stall sits in. One row per stall, and nothing about what anyone bought."],
