@@ -25,6 +25,10 @@ const cases = [
   ['assert 1 == 2', 'condition false'], ['from math import zz', 'nothing by that name'], ['import zzz', 'not available here'],
   ["import sqlite3\nsqlite3.connect(':memory:').execute('selct')", 'SQLite'], ["import re\nre.compile('(')", 'regular expression'],
   ['[1][5]', 'past the end'], ["{}['a']", 'key'], ['1 / 0', 'divided by zero'], ["'a'.push(2)", 'no method'],
+  ["{1, 2}[0]", 'first or last item'], ["len[1]", 'Round brackets call it'], ["a, b = 5", 'Several names on the left'],
+  ['next([1])', 'iter() makes one'], ["' '.join(None)", 'list of strings'], ["open('q3.txt', 'w').write(5)", 'takes text only'],
+  ["f'{3.5:.2f,}'", 'after the colon'], ["f'{\"a\":.2f}'", 'after the colon'], ["class D: pass\nD('Rex')", 'no __init__'],
+  ['x = true', 'capital letter'], ["'a' * '2'", 'do not mix'], ['def f(a=1, b): pass', 'after the ones without'],
   ['def f():\n  print(n)\n  n = 1\nn = 0\nf()', 'makes it local'], ['input()', 'no keyboard'],
 ];
 const runner = `

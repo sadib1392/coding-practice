@@ -67,6 +67,7 @@ async function runJs(code) {
     if (typeof v === 'function') return `[Function: ${v.name || '(anonymous)'}]`;
     if (v instanceof Error) return `${v.name}: ${v.message}`;
     if (v instanceof Map) return `Map(${v.size}) {${[...v].map(([k, x]) => fmt(k) + ' => ' + fmt(x)).join(', ')}}`;
+    if (v instanceof Promise) return 'Promise {}';
     if (v instanceof Set) return `Set(${v.size}) {${[...v].map(fmt).join(', ')}}`;
     try { const j = JSON.stringify(v); return j === undefined ? String(v) : j; } catch (e) { return String(v); }
   };

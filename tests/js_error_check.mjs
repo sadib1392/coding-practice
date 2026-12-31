@@ -24,10 +24,10 @@ const notes = [
   ['let x; x.toUpperCase()', 'undefined or null'], ['null.x', 'undefined or null'], ['const {a} = undefined', 'undefined or null'],
   ['(5).foo()', 'not a function'], ['[1].map(2)', 'not a function'], ['for (const x of 5) {}', 'not a list'],
   ['const s = "abc', 'could not read'], ['if (true) {', 'never closed'], ['let a = 1; let a = 2', 'declared twice'],
-  ['JSON.parse("{a")', 'valid JSON'], ['function f() { f() } f()', 'calling itself'], ['new Array(-1)', 'outside what'],
+  ['JSON.parse("{a")', 'valid JSON'], ['[].reduce((a, b) => a + b)', 'starting value'], ['const f = () => { await 5; }', 'marked async'], ['function f() { f() } f()', 'calling itself'], ['new Array(-1)', 'outside what'],
 ];
 for (const [code, want] of notes) {
-  const r = await p.evaluate(async (c) => { const x = await runJS(c); return [x.error, (explainError('javascript', x) || [])[1]]; }, code);
+  const r = await p.evaluate(async (c) => { const x = await runJS(c); return [x.error, (explainError('javascript', x, c) || [])[1]]; }, code);
   check((r[1] || '').includes(want), `${code}  "${want}"` + ((r[1] || '').includes(want) ? '' : `, got: ${r}`));
 }
 const loop = await p.evaluate(() => runJS('console.log("before"); while (true) {}'));

@@ -1809,6 +1809,7 @@ async function jsRunCore(code){
     if(typeof v==="function") return `[Function: ${v.name||"(anonymous)"}]`;
     if(v instanceof Error) return `${v.name}: ${v.message}`;
     if(v instanceof Map) return `Map(${v.size}) {${[...v].map(([k,x])=>fmt(k)+" => "+fmt(x)).join(", ")}}`;
+    if(v instanceof Promise) return "Promise {}";
     if(v instanceof Set) return `Set(${v.size}) {${[...v].map(fmt).join(", ")}}`;
     try{ const j=JSON.stringify(v); return j===undefined?String(v):j; }catch(e){ return String(v); }
   };
@@ -1893,7 +1894,7 @@ async function bootRNow(){
       const w=await limit((async()=>{
         const mod=await import(base+"webr.mjs");
         const w=new mod.WebR({interactive:false,baseUrl:base});
-        await w.init(); return w;
+        await w.init(); await w.evalRVoid("options(practice.base=search())"); return w;
       })(),online()?180000:60000);
       webR=w; return webR;
     }catch(e){}
@@ -1964,6 +1965,21 @@ function runR(code,pkgs,graded){
   rChain=p.catch(()=>{});
   return p;
 }
+// A graded run starts as R starts: no variables, and only the packages it
+// attaches itself. What the Try it boxes made is set aside, then put back, so
+// code that leans on an earlier run cannot pass, nor be tripped up by one.
+const R_CLEAR=`e <- globalenv(); rm(list = ls(e, all.names = TRUE), envir = e)
+  for (p in setdiff(search(), getOption("practice.base"))) try(detach(p, character.only = TRUE), silent = TRUE)`;
+const R_ASIDE=`local({
+  options(practice.aside = list(vars = as.list(globalenv(), all.names = TRUE), pkgs = setdiff(search(), getOption("practice.base"))))
+  ${R_CLEAR}
+})`;
+const R_BACK=`local({
+  a <- getOption("practice.aside")
+  ${R_CLEAR}
+  for (p in rev(grep("^package:", a$pkgs, value = TRUE))) try(suppressWarnings(suppressPackageStartupMessages(library(sub("^package:", "", p), character.only = TRUE))), silent = TRUE)
+  list2env(a$vars, envir = e); options(practice.aside = NULL)
+})`;
 async function runRTurn(code,pkgs,graded){
   const w=await bootR();
   if(pkgs&&pkgs.length){
@@ -1974,7 +1990,8 @@ async function runRTurn(code,pkgs,graded){
   // take most of 30 seconds on a slow phone. That is not the learner's loop.
   const loads=[...String(code).matchAll(/\b(?:library|require)\(\s*["']?([\w.]+)/g)].map(m=>m[1]).concat(pkgs||[]);
   const limit=runR.limit||(loads.some(p=>!rLoaded.has(p))?3:1)*R_LIMIT_MS;
-  let shelter=null, timer=null, stopped=false;
+  let shelter=null, timer=null, stopped=false, aside=false;
+  if(graded) try{ await w.evalRVoid(R_ASIDE); aside=true; }catch(e){}
   try{
     const late=new Promise((_,no)=>{ timer=setTimeout(()=>{ stopped=true; no(new Error("stopped")); },limit); }), t0=Date.now();
     const res=await Promise.race([runRNow(w,code,(s)=>{ shelter=s; }),late]);
@@ -1993,7 +2010,9 @@ async function runRTurn(code,pkgs,graded){
     // run starts a new one.
     shelter=null; if(webR===w) resetR();
     return {ok:false,stopped:true,output:"",error:`Stopped after ${Math.round(limit/1000)} seconds. Check that your loop can end: something in its condition has to change on every pass. R restarts on your next run.`};
-  }finally{ clearTimeout(timer); if(shelter){ try{shelter.purge();}catch(e){} } }
+  }finally{ clearTimeout(timer);
+    if(aside&&webR===w){ try{ await w.evalRVoid(R_BACK); }catch(e){} }
+    if(shelter){ try{shelter.purge();}catch(e){} } }
 }
 async function runRNow(w,code,keep){
     const shelter=await new w.Shelter(); keep(shelter);
@@ -2380,7 +2399,7 @@ function runnerEl(lang,opts){
         const inOut=!res.ok&&res.error&&(res.output||"").includes(res.error), err=res.ok||inOut?"":res.error;
         if(inOut&&res.detail) res.output=res.output.replace(res.error,()=>"Error: "+res.detail);
         // Not the note about input(): here there is a box for its lines.
-        const why=res.ok||res.runtime||res.stopped||/EOFError|Errno 29/.test(res.error||"")?null:explainError(lang,res);
+        const why=res.ok||res.runtime||res.stopped||/EOFError|Errno 29/.test(res.error||"")?null:explainError(lang,res,code);
         put(res.ok?"Output":res.runtime?"Could not load a package":"Output · error",
           [res.output,err].filter(Boolean).join("\n")||"(nothing printed)",why&&why.join(": "));
       }
@@ -2995,7 +3014,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v98";
+const APP_VERSION="shell-v99";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3727,7 +3746,7 @@ function renderRun(app){
       c.append(el("p",{class:"note diffnote"},`Line ${at.n} of your code raised it: `,el("code",{},at.src)));
       c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>selectLine(at.n)},`Show line ${at.n} in the editor`));
     }
-    const why=exec.stopped?null:explainError(S.lang,exec);
+    const why=exec.stopped?null:explainError(S.lang,exec,exec.code);
     if(why){
       c.append(el("p",{class:"note",style:"margin-top:10px"},el("b",{},why[0]+": "),why[1]));
       if(S.lang==="python"&&chapterById("ch05")) c.append(el("button",{class:"ghost",style:"margin-top:8px",onclick:()=>openBookAndBack("ch05",1,"Back to your exercise",()=>$("#taskcard"))},"How to read a traceback"));
@@ -3776,13 +3795,23 @@ const ERROR_NOTES={
 const ERROR_NOTES_PY=[
   [/^(?:TypeError|AttributeError): .*NoneType/,"The code uses None where it needs a value. None is what a function without return gives back, and so do methods that change a list in place, such as sort() and append()."],
   [/object is not callable/,"Parentheses follow something that is not a function. Often a variable has taken the name of a built-in, such as list or str, or an operator is missing before the bracket."],
+  [/'set' object is not subscriptable/,"A set has no first or last item, so it takes no position in square brackets. sorted() or list() makes a list from it."],
+  [/'(?:function|method|builtin_function_or_method)' object is not subscriptable/,"Square brackets follow a function. Round brackets call it."],
   [/is not subscriptable/,"Square brackets follow a value that has no positions or keys, such as a number."],
   [/object is not iterable/,"The code loops over, or unpacks, a single value. A number needs range() before a for loop can use it."],
-  [/can only concatenate|unsupported operand/,"The two sides of an operator are types that do not mix. Convert one with str(), int() or float() first."],
+  [/cannot unpack non-iterable/,"Several names on the left of = need several values on the right, and there was one. A function hands back two values with return a, b."],
+  [/object is not an iterator/,"next() works on an iterator or a generator. iter() makes one from a list; a generator expression has round brackets, not square."],
+  [/can only join an iterable/,"join() takes a list of strings, and got something else."],
+  [/write\(\) argument must be str/,"write() takes text only. Turn a number into text with str() first."],
+  [/[Ff]ormat specifier|Unknown format code/,"The part after the colon inside the braces is not a format Python knows, or does not suit the value. A code such as .2f is for numbers, and a comma goes before the point."],
+  [/\w+\(\) takes no arguments/,"The call passes a value to something that takes none. For a class, that means it has no __init__ of its own and inherits none."],
+  [/name 'true' is|name 'false' is|name 'none' is|name 'null' is/,"True, False and None start with a capital letter."],
+  [/can only concatenate|unsupported operand|can't multiply sequence/,"The two sides of an operator are types that do not mix. Convert one with str(), int() or float() first."],
   [/required positional argument|positional arguments? but/,"The call passes a different number of arguments than the function takes. Compare it with the def line. A method's def also needs self first."],
   [/does not support item assignment/,"Strings and tuples cannot be changed in place. Build a new one, or use a list."],
   [/unhashable type/,"Dictionary keys and set members have to be values that never change: a string, a number or a tuple, not a list or a dict."],
   [/^SyntaxError: .*(?:was never closed|unterminated)/,"Something opened on that line is never closed: a bracket or a quote."],
+  [/parameter without a default follows/,"In a def line, the parameters with a default value come after the ones without."],
   [/expected ':'/,"A line that starts a block, such as if, for, while or def, ends with a colon."],
   [/Maybe you meant '=='/,"One = stores a value; two compare. A condition needs two."],
   [/' outside (?:function|loop)/,"The line sits outside the block it belongs to. return goes inside a function, break and continue inside a loop. Check the indent."],
@@ -3798,21 +3827,35 @@ const ERROR_NOTES_PY=[
 // Every pattern is run against the real engines by the verify scripts.
 const ERROR_NOTES_R=[
   [/unexpected end of input|INCOMPLETE_STRING/,"Unfinished code","R reached the end of the code while something was still open. Look for a bracket or a quote that is never closed, or a last line that ends in an operator such as |> or +."],
+  [/<text>:\d+:\d+: unexpected '='/,"Unexpected =","R did not expect = at that spot. One = names an argument or stores a value; two compare."],
+  [/<text>:\d+:\d+: unexpected '\|>'/,"Pipe on a new line","R had already finished the line above. The pipe |> ends a line; it cannot start one."],
+  [/pipe operator requires a function call/,"Pipe","The right side of |> has to be a call, with its round brackets, even when nothing goes in them."],
+  [/unrecognized escape/,"Backslash","Inside an R string a backslash is typed twice. The pattern for a digit is \\d, so the string is \"\\\\d\"."],
   [/<text>:\d+:\d+: unexpected/,"Syntax","R could not read the line as code. Look just before the spot it names: a comma, an operator or a bracket is usually missing or doubled there."],
   [/could not find function/,"Unknown function","R knows no function by that name. Check the spelling and the capitals, or load the package it comes from with library()."],
   [/there is no package called/,"Unknown package","That package is not installed here. Check the spelling and the capitals; a few packages cannot run in this app."],
   [/object '.*' not found/,"Unknown name","R met a name it has never seen. Usually a typo, a variable used before the line that creates it, text missing its quotes, or a column that is not in the data."],
-  [/undefined columns selected|columns that don't exist/,"Unknown column","The data has no column by that name. names() lists the ones it has; capitals count."],
+  [/undefined columns selected|columns that don't exist/,"Unknown column","The data has no column by that name. names() lists the ones it has; capitals count. In base R a missing comma does this too: inside [ ] the rows go before the comma and the columns after it."],
+  [/detected a named input/,"= in a condition","One = names an argument. A comparison needs ==."],
+  [/object of type '(?:closure|builtin|special)' is not subsettable/,"Brackets on a function","Square brackets or $ follow the name of a function. Round brackets call one. It also happens when the name was meant to be your own data, such as df, and the line that creates it has not run."],
+  [/Cannot use `\+` with a single argument/,"+ on a new line","The plot was already finished on the line above. The + ends a line; it cannot start one."],
+  [/invalid 'type' \((?:closure|builtin|special)\)/,"Not a column","The function got another function instead of numbers. The name is not a column or variable of yours, so R used its own function of that name."],
+  [/invalid 'type' \(/,"Not numbers","The function needs numbers and got something else, usually text. as.numeric() converts text that holds numbers."],
+  [/'from' must be a finite number/,"Not a number or a date","seq() starts from a number or a real date. Text that looks like a date is still text until as.Date() converts it."],
   [/non-numeric argument/,"Not a number","Arithmetic got something that is not a number. Text in quotes stays text even when it looks like one."],
   [/subscript out of bounds/,"No such position","The code asked for a position or a name that is not there. Positions start at 1, so the last one is length()."],
   [/missing value where TRUE\/FALSE needed/,"NA in a condition","The condition came out as NA, and if() needs TRUE or FALSE. Comparing anything with NA gives NA; is.na() is the test for it."],
   [/the condition has length > 1/,"Too many answers","if() takes one TRUE or FALSE and got several. Comparing a whole vector gives one answer per element."],
-  [/is missing, with no default/,"Missing argument","The call left out an argument the function cannot do without. Check the argument's name and that you passed a value."],
+  [/must be unique|bad names/i,"Two columns, one name","The result would hold two columns with the same name. Give the new column a name the table does not have yet."],
+  [/is missing, with no default|Must specify at least one of/,"Missing argument","The call left out an argument the function cannot do without. Check the argument's name and that you passed a value."],
   [/unused argument/,"Extra argument","The call passed something the function does not take. Check the argument's name, or count the arguments."],
   [/\$ operator is invalid for atomic vectors/,"$ on a vector","$ works on data frames and lists. A plain vector takes square brackets."],
+  [/replacement has \d+ rows?, data has/,"Lengths do not match","The new column does not have one value per row of the table. Zero values usually means that a column it is built from is misspelled."],
   [/differing number of rows|compatible sizes|must be size/,"Lengths do not match","Columns in one table need the same number of rows, or a single value to repeat."],
 ];
 const ERROR_NOTES_JS=[
+  [/reduce of empty array/i,null,"reduce() ran on an empty array with nothing to start from. Its second argument is the starting value."],
+  [/^SyntaxError: .*\bawait\b/,null,"await works at the top level or inside a function marked async, and nowhere else."],
   [/before initialization/,null,"The code uses a const or let name above the line that declares it. Declarations have to come first."],
   [/^ReferenceError/,null,"JavaScript met a name it has never seen. Usually a typo, a variable used outside the braces it was declared in, or text missing its quotes."],
   [/Assignment to constant|readonly property/,null,"The code gives a const a new value. A name that changes needs let."],
@@ -3826,8 +3869,11 @@ const ERROR_NOTES_JS=[
   [/^RangeError/,null,"A number is outside what the function accepts."],
 ];
 // {lang, the run} -> [name, one sentence], or null when there is nothing to add.
-function explainError(lang,ex){
-  const err=String(ex.error||"").trim();
+function explainError(lang,ex,code){
+  let err=String(ex.error||"").trim();
+  // Safari names the word after a misplaced await, not the await itself.
+  const tok=lang==="javascript"&&err.match(/^SyntaxError: Unexpected \w+ '([^']+)'/);
+  if(tok&&String(code||"").split(/\bawait\s+/).slice(1).some(s=>s.startsWith(tok[1]))) err+=" after await";
   if(lang==="r"){ const n=ERROR_NOTES_R.find(([re])=>re.test(ex.detail||err)); return n?[n[1],n[2]]:null; }
   // "json.decoder.JSONDecodeError: ..." and a bare "StopIteration" count too.
   const last=err.split("\n").pop()||"", m=last.match(/^((?:\w+\.)*(\w+))(?::|$)/);
@@ -3874,6 +3920,35 @@ function scrollMode(){
   try{ return window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"; }
   catch(e){ return "smooth"; }
 }
+// Marks that say what happened whatever the exercise was: a function printed
+// instead of called, a template printed as typed. Each is claimed only when
+// the expected output does not hold the same mark.
+function outputSign(a,b,g,w,lang){
+  const has=(re)=>re.test(g)&&!re.test(w);
+  if(has(/\/n/)&&norm(g.replace(/\/n/g,"\n"))===norm(w)) return "A line break in a string is \\n, with a backslash. /n is printed as it stands.";
+  if(lang==="python"){
+    if(has(/\{[A-Za-z_][^{}'",]*\}/)) return "The braces are printed as typed. They are filled in only when the string has an f before its opening quote.";
+    if(has(/<(?:bound method|function|built-in)/)) return "The function itself was printed, not its result. Round brackets after the name call it.";
+    if(has(/<generator object/)) return "The generator itself was printed, not its values. list() or a loop takes them out.";
+    if(has(/<[\w.]+ object at 0x/)) return "Python prints an object like this when its class does not say how to show it. That is the job of __str__.";
+  }
+  if(lang==="javascript"){
+    if(has(/\$\{/)) return "The placeholders are printed as typed. ${ } is filled in only between backticks, not between quotes.";
+    if(has(/\[object Object\]/)) return "An object was joined to text or added to a number, and turned into [object Object]. Take the property you need from it first.";
+    if(has(/\bPromise \{/)) return "A promise was logged, not the value it will hold. await waits for that value.";
+    if(has(/\bNaN\b/)) return "NaN is what arithmetic gives when one side is not a number. Often that side is undefined.";
+  }
+  if(lang==="r"){
+    if(has(/^\[\[1\]\]/m)) return "The result is a list, which R prints with [[1]] above each element. The expected output is not a list.";
+    if(has(/^(?:numeric|character|integer|logical)\(0\)$/m)) return "An empty vector was printed. Nothing matched the condition, or the position asked for does not exist. R counts positions from 1.";
+    if(has(/^NULL$/m)&&a.length===b.length) return "NULL means there was nothing there: a name that is not in the list or table, or a function that gave nothing back.";
+    if(has(/^\[1\](?:.* )?NA(?: |$)/m)) return "NA came out where a value is expected. A calculation or comparison that meets a missing value gives NA, and so does mean() of something that is not numbers.";
+  }
+  // The same count of lines, so these stand where a value should be.
+  if(lang==="python"&&a.length===b.length&&has(/^None$/m)) return "None was printed where a value is expected. It is what a function without return gives back, and so do methods that change a list in place.";
+  if(lang==="javascript"&&a.length===b.length&&has(/\bundefined\b/)) return "undefined came out where a value is expected: a misspelled or missing property, an argument that was not passed, or a function with braces and no return.";
+  return null;
+}
 // R shows one value several ways. When the values match and only the way of
 // showing them does not, say which: cat() against print(), or a tibble
 // against a data frame. Null when the values themselves differ.
@@ -3901,6 +3976,7 @@ function diffReason(got,want,lang){
   if(norm(g)===norm(w)) return a.length!==b.length?`The text is right, but the line breaks are not: ${a.length} line${a.length>1?"s":""} where ${b.length} ${b.length>1?"are":"is"} expected.`
     :"The text is right, but the spacing is not.";
   if(lang==="r"){ const how=rPrintedHow(g,w); if(how) return how; }
+  const sign=outputSign(a,b,g,w,lang); if(sign) return sign;
   const empty=lang==="python"?"None":lang==="javascript"?"undefined":"NULL";
   if(!b.includes(empty)&&a.includes(empty)&&a.filter(l=>l!==empty).join("\n")===w)
     return `The extra ${empty} comes from printing the result of something that returns nothing.`;
@@ -3909,14 +3985,14 @@ function diffReason(got,want,lang){
   if(a.length<b.length&&a.every((l,i)=>l===b[i])) return `The first ${a.length>1?a.length+" lines are":"line is"} right, then the output stops ${b.length-a.length} short.`;
   const sorted=x=>x.slice().sort().join("\n"), bare=t=>t.replace(/['"`[\](){},:;\s]/g,"");
   if(b.length>1&&sorted(a)===sorted(b)) return "Every line is right, but they come in a different order.";
-  if(bare(g)===bare(w)) return "The words and numbers are right. What surrounds them is not: check the quotes, brackets, commas and colons.";
+  if(bare(g)===bare(w)) return "The words and numbers are right. What surrounds them is not: check the spaces, quotes, brackets, commas and colons.";
   const toks=t=>t.match(/-?\d+(?:\.\d+)?|[^\s'"`[\](){},:;]+/g)||[], x=toks(g), y=toks(w);
   if(y.length>1&&sorted(x)===sorted(y)) return "Every value is there, but in a different order.";
   const off=x.length===y.length?x.map((t,i)=>[t,y[i]]).filter(([p,q])=>p!==q):[], nums=off.map(([p,q])=>[parseFloat(p),parseFloat(q)]);
   if(off.length&&off.every(([p,q])=>/^-?[\d.]+$/.test(p)&&/^-?[\d.]+$/.test(q))){
-    if(nums.every(([p,q])=>p===q)) return "The value is right but written differently, such as 3.0 for 3. Check the type, or the number of decimals.";
+    if(nums.every(([p,q])=>p===q)) return "The value is right but written differently, such as 3.0 for 3 or 2 for 02. Check the type, the number of decimals, and any zeros in front.";
     if(nums.every(([p,q])=>Math.abs(p-q)<=Math.abs(q)*.005&&(p%1||q%1))) return "The numbers agree up to the last decimals. Check how the result is rounded.";
-    if(off.length===1&&nums.every(([p,q])=>Math.abs(p-q)===1&&!(p%1)&&!(q%1))) return `One number is off by one: ${off[0][0]} where ${off[0][1]} is expected. Check where a range, a slice or a count starts and ends.`;
+    if(off.length===1&&nums.every(([p,q])=>Math.abs(p-q)===1&&!(p%1)&&!(q%1))) return `One number is off by one: ${off[0][0]} where ${off[0][1]} is expected. If it comes from a range, a slice or a count, check where that starts and ends.`;
   }
   return null;
 }

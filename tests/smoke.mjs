@@ -99,7 +99,7 @@ setTimeout(async () => {
     for (const [got, want, re, lang] of [
       ['', '3', /Nothing was printed.*print\(\)/], ['', '3', /console\.log/, 'javascript'], ['', '[1] 3', /<- is silent/, 'r'],
       ['hello', 'Hello', /capital/], ['a b', 'a  b', /spacing is not/], ['1 2 3', '1\n2\n3', /line breaks are not: 1 line where 3 are/],
-      ['5\nNone', '5', /extra None/], ['undefined', '5', /^$/, 'javascript'], ['debug\n1\n2', '1\n2', /with 1 extra/],
+      ['5\nNone', '5', /extra None/], ['undefined', '5', /undefined came out/, 'javascript'], ['debug\n1\n2', '1\n2', /with 1 extra/],
       ['1\n2', '1\n2\n3', /first 2 lines are right, then the output stops 1 short/], ['2\n1', '1\n2', /lines? is right, but they come/],
       ["{'a': 1}", "{a: 1}", /quotes, brackets/], ["['ana', 'bo']", "['bo', 'ana']", /in a different order/],
       ['3.0', '3', /written differently/], ['3.14159', '3.14', /rounded/], ['total 9', 'total 10', /off by one: 9 where 10/],
@@ -107,6 +107,13 @@ setTimeout(async () => {
       ['  city n\n1 Oslo 2\n2 Rome 3', '# A tibble: 2 × 2\n  city      n\n  <chr> <int>\n1 Oslo      2\n2 Rome      3', /expected one is a tibble/, 'r'],
       ['# A tibble: 2 × 2\n  city      n\n  <chr> <int>\n1 Oslo      2\n2 Rome      3', '  city n\n1 Oslo 2\n2 Rome 3', /plain data frame/, 'r'],
       ['numeric \n2 ', '[1] "numeric"\n[1] 1', /^(?!.*(cat|tibble))/, 'r'],
+      ['${total:.2f}', '$20.74', /f before its opening quote/], ['None', '98.6', /without return/], ['None\n[1, 2]', '[1, 2]\n[2, 1]', /without return/],
+      ['<generator object evens at 0x1>', '[0, 2]', /takes them out/], ['<bound method T.total of <__main__.T object at 0x1>>', '3', /Round brackets after/], ['<__main__.R object at 0x1>', 'Rect 3x4', /__str__/],
+      ['Total: {total}', 'Total: 5', /f before/], ["{'a': 1}", "{'a': 2}", /^(?!.*braces)/], ["{'a', 'b'}", "['a', 'b']", /^(?!.*braces)/],
+      ['${first} ${last}', 'Ada Lovelace', /backticks/, 'javascript'], ['undefined 14', 'dark 14', /undefined came out/, 'javascript'], ['NaN', '7', /NaN is what/, 'javascript'],
+      ['[object Object]30', '50', /object Object/, 'javascript'], ['Promise {}', '["a","b"]', /promise was logged/, 'javascript'], ['a/n2 b', 'a\n2 b', /with a backslash/, 'javascript'],
+      ['[[1]]\n[1] 1\n', '[1] 1 4', /result is a list/, 'r'], ['numeric(0)\n[1] 3', '[1] 1\n[1] 3', /empty vector/, 'r'], ['[1] NA\n[1] 5', '[1] 2\n[1] 5', /missing value/, 'r'],
+      ['[1] NA\n[1] 5', '[1] NA\n[1] 7', /^(?!.*missing value)/, 'r'], ['NULL\n[1] 1', '[1] "a"\n[1] 1', /nothing there/, 'r'],
       ['7', '42', /^$/], ['cat', 'dog', /^$/], ['-5', '5', /^$/], ['35', '3.5', /^$/],
     ]) check(re.test(why(got, want, lang)), `diffReason ${JSON.stringify(got)} vs ${JSON.stringify(want)}: ${why(got, want, lang) || 'no reason claimed'}`);
     const same = w.eval('sameOutput'), banner = "\nAttaching package: \u2018dplyr\u2019\n\nThe following objects are masked from \u2018package:stats\u2019:\n\n    filter, lag\n\nThe following object is masked from \u2018package:base\u2019:\n\n    union\n\n";

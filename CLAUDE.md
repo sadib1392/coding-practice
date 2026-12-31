@@ -330,8 +330,10 @@ Verified facts, not assumptions:
   learner's own output.
 - dplyr there is 1.2.1, whose regroup message differs from the familiar 1.1.x
   wording. `getwd()` is `/home/web_user`; relative-path file I/O works; the
-  global env and filesystem persist between runs, so blocks needing a clean
+  global env and filesystem persist between Try it runs, so blocks needing a clean
   slate start with `rm(list = ls())` and file writes are idempotent.
+  **Graded runs start clean**: `runRTurn` sets aside variables and attached
+  packages (`R_ASIDE`), runs, then puts them back (`R_BACK`). Files stay.
 - **Errors print as `Error: <message>`** — WebR drops the `Error in <call> :`
   prefix desktop R shows, and rlang's multi-line bullets do not survive
   `captureConditions:false`. To teach the full message, catch it and print
