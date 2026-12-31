@@ -105,6 +105,9 @@ setTimeout(async () => {
       ['3.0', '3', /written differently/], ['3.14159', '3.14', /rounded/], ['total 9', 'total 10', /off by one: 9 where 10/],
       ['7', '42', /^$/], ['cat', 'dog', /^$/], ['-5', '5', /^$/], ['35', '3.5', /^$/],
     ]) check(re.test(why(got, want, lang)), `diffReason ${JSON.stringify(got)} vs ${JSON.stringify(want)}: ${why(got, want, lang) || 'no reason claimed'}`);
+    const same = w.eval('sameOutput'), banner = "\nAttaching package: \u2018dplyr\u2019\n\nThe following objects are masked from \u2018package:stats\u2019:\n\n    filter, lag\n\nThe following object is masked from \u2018package:base\u2019:\n\n    union\n\n";
+    check(same(banner + '  x y\n1 1 2', '  x y\n1 1 2'), 'R attach notice is not compared');
+    check(!same(banner + '  x y\n1 1 3', '  x y\n1 1 2') && !same('    filter, lag\n5', '5'), 'a wrong answer after the notice still fails');
     check(fd('a\nb\nc', 'a\nB\nc') === 'First difference is line 2. You printed b where the expected line is B', 'firstDiff names a changed line');
     check((fd('a', 'a\nb') || '').startsWith('Line 2 is missing'), 'firstDiff names a missing line');
     check((fd('a\nb', 'a') || '').startsWith('Line 2 is extra'), 'firstDiff names an extra line');

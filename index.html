@@ -535,7 +535,7 @@ r:[
  {c:"tibbles & pipes",t:"Pull a column",b:"Load tibble with suppressPackageStartupMessages(library(tibble)). Build a tibble with item (\"tea\", \"jam\") and price (3, 5). Print the class of df[[\"price\"]], then print the number of columns in df[\"price\"]. Two lines.",o:"[1] \"numeric\"\n[1] 1",pkgs:["tibble"],h:["One of these is the column's values, and the other is still a table.","On a tibble, [ ] always gives back a tibble, even with one column.","class() of the double-bracket version, then ncol() of the single-bracket version"]},
  {c:"dplyr verbs",t:"Label the scores",b:"Load dplyr with suppressPackageStartupMessages(library(dplyr)). Build a data frame with name (Ana, Bo, Cy) and score (88, 52, 71). Add a column result that is \"pass\" for 60 or more and \"fail\" otherwise, keep only name and result, and print it.",o:"  name result\n1  Ana   pass\n2   Bo   fail\n3   Cy   pass",pkgs:["dplyr"],h:["The new column depends on a test, one row at a time.","if_else(test, yes, no) works on a whole column inside mutate().","df |> mutate(result = if_else(<test>, <yes>, <no>)) |> select(<the two columns>)"]},
  {c:"grouping & summaries",t:"Best in each team",b:"Load dplyr with suppressPackageStartupMessages(library(dplyr)). Build a data frame with team (red, red, blue, blue), name (Ana, Bo, Cy, Dee) and pts (4, 9, 7, 2). Keep only the top scorer of each team, sort by team, and print the result as a plain data frame with as.data.frame().",o:"  team name pts\n1 blue   Cy   7\n2  red   Bo   9",pkgs:["dplyr"],h:["You want whole rows back, not a summary value.","slice_max(column, n = 1) keeps the row with the largest value, once per group.","Group by team, keep the largest pts in each group, ungroup, sort by team, then convert and print"]},
- {c:"tidy data",t:"Split the date",b:"Load tidyr with suppressPackageStartupMessages(library(tidyr)). Build a data frame with month (\"2024-01\", \"2024-02\") and sales (5, 8). Split month into two columns named year and month at the dash, then print the result.",o:"# A tibble: 2 × 3\n  year  month sales\n  <chr> <chr> <dbl>\n1 2024  01        5\n2 2024  02        8",pkgs:["tidyr"],h:["One column is holding two facts.","separate_wider_delim() cuts a text column wherever it finds the delimiter.","separate_wider_delim(df, <column>, delim = <the character>, names = c(<two names>))"]},
+ {c:"tidy data",t:"Split the date",b:"Load tidyr with suppressPackageStartupMessages(library(tidyr)). Build a data frame with month (\"2024-01\", \"2024-02\") and sales (5, 8). Use separate_wider_delim() to split month at the dash into two columns named year and month, then print the result.",o:"# A tibble: 2 × 3\n  year  month sales\n  <chr> <chr> <dbl>\n1 2024  01        5\n2 2024  02        8",pkgs:["tidyr"],h:["One column is holding two facts.","separate_wider_delim() cuts a text column wherever it finds the delimiter.","separate_wider_delim(df, <column>, delim = <the character>, names = c(<two names>))"]},
  {c:"joins",t:"Who is missing",b:"Load dplyr with suppressPackageStartupMessages(library(dplyr)). One data frame has id (1, 2, 3) and name (Ana, Bo, Cy). Another, called paid, has id (1, 3). Print the people who are in the first and not in the second.",o:"  id name\n1  2   Bo",pkgs:["dplyr"],h:["You want the rows with no match, and nothing added to them.","anti_join() keeps rows of the first table that have no partner in the second.","anti_join(<people>, <paid>, by = <the shared column>)"]},
  {c:"ggplot2 basics",t:"Which column is colour",b:"Load ggplot2 with suppressPackageStartupMessages(library(ggplot2)). Build a data frame with w (1, 2), h (3, 5) and kind (\"a\", \"b\"). Make a scatter plot p of h against w, coloured by kind. Do not draw it: print the sorted names of p$mapping, then the class of the first layer's geom with class(p$layers[[1]]$geom)[1].",o:"[1] \"colour\" \"x\"      \"y\"\n[1] \"GeomPoint\"",pkgs:["ggplot2"],h:["A colour that depends on the data is a mapping, like x and y.","Anything taken from a column goes inside aes(). ggplot2 stores the name with the British spelling.","p is ggplot() with three mappings in aes(), plus the points layer. Then print sort(names(...)) and the class"]},
  {c:"strings & regex",t:"Pull out the numbers",b:"Load stringr with suppressPackageStartupMessages(library(stringr)). Given v <- c(\"room 12\", \"room 7\", \"lobby\"), print the first run of digits in each as text, with NA where there is none. Then print how many have one.",o:"[1] \"12\" \"7\"  NA\n[1] 2",pkgs:["stringr"],h:["You want part of each string, not a yes or no.","str_extract() gives the first match of a pattern, and \\\\d+ is one or more digits.","Store the extracted values, print them, then print the count of those that are not missing"]},
@@ -1520,7 +1520,19 @@ const norm=(s)=>String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()).
 // Grading compares line by line: leading spaces and line breaks count,
 // trailing spaces and blank lines at either end do not. norm() is the
 // looser form, used only to tell "right text, wrong spacing" apart.
-const lines4grade=(s)=>{ const a=String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd()); while(a.length&&!a[0]) a.shift(); while(a.length&&!a[a.length-1]) a.pop(); return a.join("\n"); };
+// R's library() announces what a package hides ("Attaching package: ...", then
+// indented names). That is not the learner's output, so it is not compared.
+function noBanner(a){
+  if(!a.some(l=>/^(Attaching|Loading required) package: /.test(l))) return a;
+  const out=[]; let inside=false;
+  for(const l of a){
+    if(/^(Attaching|Loading required) package: |^The following objects? (is|are) masked /.test(l)){ inside=true; while(out.length&&!out[out.length-1]) out.pop(); continue; }
+    if(inside&&(!l||/^ {4}\S/.test(l))) continue;
+    inside=false; out.push(l);
+  }
+  return out;
+}
+const lines4grade=(s)=>{ const a=noBanner(String(s??"").replace(/\r/g,"").split("\n").map(l=>l.trimEnd())); while(a.length&&!a[0]) a.shift(); while(a.length&&!a[a.length-1]) a.pop(); return a.join("\n"); };
 const sameOutput=(a,b)=>lines4grade(a)===lines4grade(b);
 const online=()=>navigator.onLine;
 
@@ -2943,7 +2955,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v88";
+const APP_VERSION="shell-v89";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
