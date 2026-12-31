@@ -457,6 +457,10 @@ setTimeout(async () => {
     d.querySelector('#code').value = 'console.log(' + JSON.stringify(o) + ')'; await w.eval('submit()'); await wait(900);
     const g = () => d.querySelector('#gradecard').textContent;
     check(/Output matches exactly/.test(g()) && !/4\/5|Correct output, verified/.test(g()), 'a clean pass is said once, with no unexplained 4/5');
+    const typed = w.eval(`(()=>{ const bad=[]; const go=(t,lang)=>{ S.lang=lang; const ex=c=>({ok:true,output:t.o,code:c}), g={scores:{correctness:5}}, sol=workedSolution(t); if(t.o==null||!sol) return;
+      if(typedAnswer(t,ex(sol),g)) bad.push("solution "+t.t); if(t.o.replace(/\\W/g,"").length>=8&&!sol.replace(/\\W/g,"").toLowerCase().includes(t.o.replace(/\\W/g,"").toLowerCase())&&!typedAnswer(t,ex("print("+JSON.stringify(t.o)+")"),g)) bad.push("missed "+t.t); };
+      const was=S.lang; for(const l of ["python","javascript"]) BANK[l].forEach(t=>go({...t,_lang:l},l)); S.lang=was; return bad.join("; "); })()`);
+    check(typed === '', 'a typed-out answer is pointed out, and a worked one never is ' + typed);
     const xp1 = w.eval('S.game.xp');
     check(!d.querySelector('#solbox') && /Compare with a worked/.test(solBtn().textContent), 'a pass offers a comparison and does not open it');
     solBtn().click();

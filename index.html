@@ -2943,7 +2943,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v83";
+const APP_VERSION="shell-v84";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3914,6 +3914,14 @@ function workedSolution(t){
   if(t.book) return (window.BOOK_SOLUTIONS||{})[t.book+"|"+t.t]||null;
   return (window.DRILL_SOLUTIONS||{})[lang+"|"+t.t]||(window.BOOK_SOLUTIONS||{})[lang+"|"+t.t]||null;
 }
+// True when a pass spells out the whole expected output in the code and the
+// worked solution does not. Short outputs turn up by chance, so they are let be.
+function typedAnswer(t,ex,g){
+  if(!t||t.o==null||!ex||!ex.ok||g.scores.correctness<5) return false;
+  const bare=(x)=>String(x).replace(/\\n|[\s\\"'`+,;()]/g,"").replace(/print|console\.log|cat/g,"").toLowerCase();
+  const want=bare(t.o), sol=workedSolution(t);
+  return want.length>=6&&!!sol&&bare(ex.code||"").includes(want)&&!bare(sol).includes(want);
+}
 function renderGrade(app){
   const c=el("div",{class:"card thick",id:"gradecard"});
   c.append(el("div",{class:"row"},el("span",{class:"lab"},"Graded"),
@@ -3936,6 +3944,7 @@ function renderGrade(app){
   // On an exact pass the line above has said it already.
   if(grade.viewed) c.append(el("p",{class:"verdict"},"You ran this after seeing the worked solution, so it earns no XP and does not count. Start the exercise again another day to earn it."));
   else if(grade.verdict!==PASS_VERDICT) c.append(el("p",{class:"verdict"},grade.verdict));
+  if(typedAnswer(task,exec,grade)) c.append(el("p",{class:"note",style:"margin-top:12px",id:"typed"},"Your code prints the finished answer instead of working it out, so it would be wrong for any other input. It counts, and it is worth a second try that builds the answer from the values in the brief."));
   // A worked solution, offered only after two real failed runs. Passing after
   // seeing it pays no XP and clears neither the concept nor the exercise.
   const sol=task&&workedSolution(task), passed=grade.mastered&&grade.scores.correctness>=4;
