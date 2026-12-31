@@ -435,9 +435,9 @@ and Mermaid are pinned (0.6.0, 11.17.2): install `webr@0.6.0` to match.
 
 **Checks in a real browser** (playwright-core plus Chrome, through
 `tests/browser.mjs`): `layout_check` (sideways scrolling, 44px targets, text
-size and contrast), `tap_check` (2,500 random taps from a seed; run it after
-changing navigation or a redraw), `js_error_check`, `pyodide_check` (worker, 5 s stop, prompt
-mode), `mmd_grade_check`, `book_run_check` (every book example, lesson answer
+size and contrast), `tap_check` (3,000 random taps, as a new
+learner and with a long history; run it after changing navigation or a
+redraw), `js_error_check`, `pyodide_check` (worker, 5 s stop, prompt mode), `mmd_grade_check`, `book_run_check` (every book example, lesson answer
 and solution in the app's own runner), `ch_pyodide_check` (the chapter verify
 scripts inside Pyodide) and `offline_check` (saves R, Python and Mermaid, cuts
 the network, runs all three). `BROWSER=webkit` runs any of them on Safari's engine, the
