@@ -839,6 +839,27 @@ setTimeout(async () => {
     await w.eval('drainQueue()');
     check(w.eval('S.queue.length') === 1 && !(w.eval('S.shaky.r') || []).includes('joins'), 'a package fault leaves a queued R answer queued');
 
+    // A queued answer whose exercise is still open shows its result there, and
+    // a queued pass keeps its code, so the drill is not offered as new again.
+    w.eval(`S.lang="python"; view="practice"; S.solutions={}; task={...clone(BANK.python[0]),_lang:"python"}; exec=grade=null; busy=null; render();
+      saveDraft("print(1)");
+      S.queue=[{date:today(),lang:"python",concept:task.c,title:task.t,code:"print(1)",expected:task.o,secs:60,book:null}];
+      runPython=async()=>({ok:true,output:"1"});`);
+    await w.eval('drainQueue(true)');
+    check(/MISMATCH/i.test((d.querySelector('#runcard') || {}).textContent || '') && !w.eval('Object.keys(S.solutions).length'), 'a queued miss shows its result card when the exercise is open');
+    w.eval(`saveDraft("right"); S.queue=[{date:today(),lang:"python",concept:task.c,title:task.t,code:"right",expected:task.o,secs:60,book:null}]; runPython=async()=>({ok:true,output:task.o});`);
+    await w.eval('drainQueue(true)');
+    check(w.eval('S.solutions[taskKey(task)]') === 'right' && w.eval('passedCode.code') === 'right', 'a queued pass keeps its code as the last pass');
+    w.eval(`saveDraft("something newer"); exec=grade=null; S.queue=[{date:today(),lang:"python",concept:task.c,title:task.t,code:"old",expected:task.o,secs:60,book:null}]; runPython=async()=>({ok:true,output:"2"});`);
+    await w.eval('drainQueue(true)');
+    check(w.eval('exec===null'), 'code changed since it was queued keeps its own screen');
+    w.eval('S.queue=[]; S.game.hearts=5; saveDraft("print(5)"); render(); runPython=async()=>{ throw new Error("offline"); };');
+    await w.eval('submit()'); await w.eval('submit()');
+    const card = d.querySelector('#gradecard').textContent;
+    check(w.eval('S.queue.length') === 1, 'the same code tapped twice offline is queued once: ' + w.eval('S.queue.length'));
+    check(/In the queue/.test(card) && !/\/5|No runtime/.test(card), 'a queued answer shows no mark and does not claim Python has no runtime');
+    w.eval('S.queue=[]');
+
     // Another tab saves: this one takes it up, keeps its own code, and saves on top.
     w.eval('S.draft={k:"mine",code:"half done"}'); const o2 = w.eval('JSON.stringify(S)'), other = JSON.parse(o2);
     other.game.xp = 777; other.draft = null; other.sessions.unshift({ date: '2026-01-01', lang: 'r', mins: 1, topic: 'joins', score: 5, verdict: 'v' });

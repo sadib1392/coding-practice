@@ -2470,7 +2470,8 @@ function lint(lang,code,brief=""){
 }
 function gradeIt(lang,code,ex,t){
   const f=lint(lang,code,t?[t.b||"",...(t.h||[])].join(" "):""), pick=k=>{const hit=f.find(x=>x.k===k);return hit&&hit.m;};
-  let correctness=3, note="Not auto-verifiable. Check your output against Expected yourself.";
+  const waits=!ex&&["pyodide","webr"].includes((LANGS[lang]||{}).runs);
+  let correctness=3, note=waits?"Not run yet, so not graded yet.":"Not auto-verifiable. Check your output against Expected yourself.";
   if(ex&&ex.checks){
     const bad=ex.checks.filter(c=>!c[1]);
     if(!ex.ok){ correctness=1; note="Mermaid's parser rejects it, so nothing would draw."; }
@@ -2497,6 +2498,7 @@ function gradeIt(lang,code,ex,t){
       : correctness===5?PASS_VERDICT
       : correctness===1?(ex&&ex.stopped?"It never finished. Find the loop that cannot end.":"It does not run. Fix the error before worrying about style.")
       : correctness===2?"Output did not match. Compare it with the expected output, line by line."
+      : waits?"Your answer is in the queue. It runs and gets its real grade once "+(lang==="r"?"R":"Python")+" can load."
       : "Graded on static checks only. No runtime is available for this language.",
     mastered: correctness>=4,
   };
@@ -2616,7 +2618,7 @@ async function submitRun(){
       if(exec.missing){ exec=null; throw new Error("part of it is not downloaded yet"); }
     }
     catch(e){
-      S.queue.push({date:today(),lang,concept:held.c,title:held.t,code,expected:held.o,secs,book:held.book||null}); persist();
+      enqueue({date:today(),lang,concept:held.c,title:held.t,code,expected:held.o,secs,book:held.book||null});
       banner=`Python could not run (${e.message}). Your submission is queued. It is graded for real as soon as you are back online, or tap "Grade queued". Static checks below still apply.`;
     }
   }
@@ -2625,7 +2627,7 @@ async function submitRun(){
     onRInstall=(ps)=>{ busy=pkgPhrase(ps); render(); };
     try{ exec=await runR(code,held.pkgs,true); busy="Running your code…"; }
     catch(e){
-      S.queue.push({date:today(),lang,concept:held.c,title:held.t,code,expected:held.o,secs,book:held.book||null,pkgs:held.pkgs||null}); persist();
+      enqueue({date:today(),lang,concept:held.c,title:held.t,code,expected:held.o,secs,book:held.book||null,pkgs:held.pkgs||null});
       banner=`R could not run (${e.message}). Your submission is queued. It is graded for real as soon as you are back online, or tap "Grade queued". Static checks below still apply.`;
     }
     onRInstall=null;
@@ -2734,10 +2736,16 @@ function logSession(g){
 }
 // asked: you pressed the button, so the outcome scrolls into view. At start-up
 // and on reconnecting it runs by itself and leaves your place alone.
+// The same code for the same exercise waits once, however often Run is tapped,
+// so it is graded and paid once.
+function enqueue(q){
+  if(!S.queue.some(x=>x.lang===q.lang&&x.title===q.title&&(x.book||null)===q.book&&x.code===q.code)) S.queue.push(q);
+  persist();
+}
 async function drainQueue(asked){
   if(busy||!S.queue.length) return;
   busy="Grading queued submissions…"; render();
-  let graded=0, passed=0;
+  let graded=0, passed=0, shown=false;
   for(const q of [...S.queue]){
     const kind=(LANGS[q.lang]||{}).runs;
     if(kind!=="pyodide"&&kind!=="webr") continue;
@@ -2762,7 +2770,7 @@ async function drainQueue(asked){
       // The last passing code, kept as a live pass keeps it. Without it the
       // drill counts as never passed and is offered again first.
       if(pass){ if(!S.solutions) S.solutions={}; S.solutions[k]=q.code; }
-      if(here){ ex.code=q.code; exec=ex; grade=g; passedCode=pass?{k,code:q.code}:null; failedCode=pass?null:{k,code:q.code}; }
+      if(here){ shown=true; ex.code=q.code; exec=ex; grade=g; passedCode=pass?{k,code:q.code}:null; failedCode=pass?null:{k,code:q.code}; }
       if(q.book&&pass){
         ensureBook();
         const arr=S.book.ex[q.book]||[];
@@ -2782,7 +2790,7 @@ async function drainQueue(asked){
   }
   const still=S.queue;
   if(graded) toast("info",`${graded} queued answer${graded>1?"s":""} graded: ${passed} passed`);
-  busy=null; banner=still.length?`${still.length} still pending: the runtime is still unreachable.`:"Queue cleared. Results are in the ledger.";
+  busy=null; banner=still.length?`${still.length} still pending: the runtime is still unreachable.`:"Queue cleared. "+(shown?"The result is below and in the ledger.":"Results are in the ledger.");
   render(); if(asked) revealNotice();
 }
 /* ============ book actions ============ */
@@ -2987,7 +2995,7 @@ function askPersist(){
 /* ============ PWA: install + offline runtime ============ */
 // The version of this page. Always equal to SHELL in sw.js (sw_check fails
 // if they differ), so the page can tell when a newer one has been installed.
-const APP_VERSION="shell-v96";
+const APP_VERSION="shell-v97";
 const verNo=(v)=>+(String(v||"").match(/\d+/)||[0])[0];
 let swReg=null, cachedFiles=0, cachedPy=0, cachedR=0, cachedRPkgs=[], cachedMmd=false, newVersion=false;
 const mmdKept=(urls)=>(urls||[]).includes(MERMAID_URL);
@@ -3986,12 +3994,14 @@ function typedAnswer(t,ex,g){
 }
 function renderGrade(app){
   const c=el("div",{class:"card thick",id:"gradecard"});
-  c.append(el("div",{class:"row"},el("span",{class:"lab"},"Graded"),
-    el("span",{class:"meta"},exec?(exec.checks?"BY PARSER":"BY EXECUTION"):"STATIC ONLY")));
+  // Queued for a runtime: there is no mark to show until it has run.
+  const waits=!exec&&["pyodide","webr"].includes((LANGS[S.lang]||{}).runs);
+  c.append(el("div",{class:"row"},el("span",{class:"lab"},waits?"In the queue":"Graded"),
+    el("span",{class:"meta"},exec?(exec.checks?"BY PARSER":"BY EXECUTION"):waits?"NOT RUN YET":"STATIC ONLY")));
   // Style is worth reading once the code runs: before that, "efficiency 5/5"
   // is noise. Marks with nothing to say share one line.
   const styles=exec&&!exec.ok?[]:["readability","idiomatic","efficiency"], quiet=styles.filter(k=>grade.scores[k]>=4);
-  ["correctness",...styles.filter(k=>!quiet.includes(k))].forEach(k=>{
+  [...(waits?[]:["correctness"]),...styles.filter(k=>!quiet.includes(k))].forEach(k=>{
     const v=grade.scores[k], cls=v>=4?"teal":v>=3?"gold":"sig";
     const pips=el("div",{class:"pips"});
     for(let n=1;n<=5;n++){const i=el("i");if(n<=v)i.style.background=`var(--${v>=4?"teal":v>=3?"gold":"sig"})`;pips.append(i);}
