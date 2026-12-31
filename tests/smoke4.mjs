@@ -195,6 +195,20 @@ setTimeout(async () => {
   darkDevice();
   w3.eval('applyTheme()');
   check(!root.hasAttribute('data-theme'), 'a dark-preferring device does NOT darken the app on the light setting');
+  // The head script sets the saved theme before the chapters load. Run alone,
+  // so applyTheme() cannot be what did it, and it must never write.
+  {
+    const head = html.match(/<\/style>\s*<script>([\s\S]*?)<\/script>\s*<\/head>/)[1];
+    const boot = (saved, prefersDark) => {
+      const attrs = {}, dev = () => ({ matches: prefersDark });
+      new Function('localStorage', 'document', 'window', 'matchMedia', head)({ getItem: () => saved }, { documentElement: { setAttribute: (k, v) => { attrs[k] = v; } } }, { matchMedia: dev }, dev);
+      return attrs['data-theme'] || 'light';
+    };
+    const got = [boot('{"theme":"dark"}', false), boot('{"theme":"system"}', true), boot('{"theme":"system"}', false), boot('{"theme":"light"}', true), boot(null, true), boot('not json', true)].join(' ');
+    check(got === 'dark dark light light light light', 'the saved theme is set before the first paint, light otherwise: ' + got);
+    check(!/setItem|removeItem/.test(head), 'the head script reads storage and never writes it');
+    check(html.includes('id="booting"') && !d3.getElementById('booting'), 'the loading line is in the page and the first render replaces it');
+  }
   w3.eval('S.theme="system"; applyTheme();');
   check(root.getAttribute('data-theme') === 'dark', 'the system setting does follow a dark device');
   w3.matchMedia = q => ({ matches: false, media: q, addEventListener(){}, removeEventListener(){}, addListener(){}, removeListener(){} });

@@ -186,7 +186,7 @@ what is live. What the app does:
 | `LESSONS` | lessons (`i`, `s`, `w`, `read`, `practice`) |
 | book consts | `BOOKS` (python + r), `curBook()`, `bookChapters()`, `chapterById()` |
 | storage | `S`, `persist()`, key `practicelog.offline.v1` |
-| theme | `applyTheme()`, `resolvedTheme()`, `setTheme()`, `watchSystemTheme()` |
+| theme | `applyTheme()`, `resolvedTheme()`, `setTheme()`, `watchSystemTheme()`; a small script in `<head>` sets the saved theme before the first paint (reads storage, never writes) |
 | game | `XP`, `levelInfo`, hearts, quests, `BADGES`, `awardXP`, `sfx`, `toast` |
 | helpers | `el()`, `norm()`, `clone()` (JSON-based) |
 | execution | `runPython`, `runJS`, `bootPython`, `bootR`, `runR`, `ensureRPkgs` |
