@@ -425,7 +425,8 @@ would apply. Until verified, keep writing original text.
 
 **One command runs everything:** `node tests/run_all.mjs` (add `--fast` to
 skip the WebR and real-browser suites). It finds Python 3.12 and prints one pass/fail table.
-`tests/hint_check.mjs` fails if a tier-3 hint prints its exercise's answer;
+`tests/hint_check.mjs` fails if a tier-3 hint prints its exercise's answer or
+quotes most of the solution, or if a brief leaves out a name the output needs;
 `tests/sw_check.mjs` fails if a book file is missing from one of the three
 lists, or shell files changed since origin/main without a SHELL bump. WebR
 and Mermaid are pinned (0.6.0, 11.17.2): install `webr@0.6.0` to match.
