@@ -68,7 +68,7 @@ sections: [
   ["code","# A tibble: 2 × 2\n  label       grams\n  <chr>       <dbl>\n1 clove whole    60\n2 cumin seed    200"],
   ["code","jars |>\n  mutate(letter_o = str_count(label, \"o\")) |>\n  arrange(label)"],
   ["code","# A tibble: 4 × 3\n  label         grams letter_o\n  <chr>         <dbl>    <int>\n1 cardamom pods   120        2\n2 cinnamon bark    85        1\n3 clove whole      60        2\n4 cumin seed      200        0"],
-  ["p","suppressMessages() around library(dplyr) hides the attach banner listing the base functions dplyr masks. The banner is worth reading once and is noise in a graded exercise, where the only output should be the one you meant to print."],
+  ["p","suppressMessages() around library(dplyr) hides the attach banner listing the base functions dplyr masks. The banner is worth reading once. After that it only pushes your own output down the screen. The grader skips it either way."],
   ["note","The default that costs the most time is str_replace() stopping after the first match. Test any cleanup on a value you know contains the pattern twice. If both functions give the same answer on your test data, the test data is the problem."]
 ]},
 { t: "Escaping: two layers of backslash",

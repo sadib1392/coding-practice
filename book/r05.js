@@ -15,7 +15,7 @@ sections: [
   body: [
   ["p","The same information can be written down in more than one shape, and most of those shapes will fight you. Tidy data is one particular shape, and the tidyverse is built on the assumption that your data is in it. Recognising the shape, and converting into it, is what this chapter is for."],
   ["code",'library(tidyr)\nlibrary(dplyr)'],
-  ["note","Attaching dplyr prints a notice the first time in a session, listing the functions it hides from stats and base. That notice is normal, but it would land in the output the grader compares, so the exercises at the end of this chapter wrap their library() calls in suppressPackageStartupMessages() to keep it out."],
+  ["note","Attaching dplyr prints a notice the first time in a session, listing the functions it hides from stats and base. That notice is normal, and the grader ignores it. Wrapping a library() call in suppressPackageStartupMessages() keeps it off the screen, which is easier to read when you run the same code many times."],
   ["p","Here is a season of yields from three vegetable plots, written the way a person would write it on paper: one row per plot, one column per season."],
   ["code",'harvest <- tibble(\n  plot   = c("north", "south", "east"),\n  spring = c(12, 9, 15),\n  summer = c(31, 24, 28),\n  autumn = c(18, 21, 11)\n)\n\nharvest'],
   ["code","# A tibble: 3 × 4\n  plot  spring summer autumn\n  <chr>  <dbl>  <dbl>  <dbl>\n1 north     12     31     18\n2 south      9     24     21\n3 east      15     28     11"],

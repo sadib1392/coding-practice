@@ -17,7 +17,7 @@ sections: [
   ["p","Two packages do the work here. readxl reads .xlsx and .xls files into tibbles, and it has no outside dependencies: no Excel, no Java, no system libraries. writexl goes the other way, turning a data frame into an .xlsx file. Both are deliberately small: they move values, and they leave the decoration alone."],
   ["p","Everything in the first six sections of this chapter runs in this app for real. The outputs below were captured from actual runs, files and all, in the browser's in-memory filesystem. Section 7 is the exception, and it says so where it starts."],
   ["code","library(readxl)\nlibrary(writexl)\nlibrary(tibble)\nsuppressMessages(library(dplyr))"],
-  ["note","Attaching dplyr prints a banner about masked functions. It is information, not a problem, but it lands in the transcript this app grades, so every block here wraps that one call in suppressMessages(). The other three packages attach silently."]
+  ["note","Attaching dplyr prints a banner about masked functions. It is information, not a problem, and the grader ignores it. Every block here wraps that one call in suppressMessages() so the output starts with the result. The other three packages attach silently."]
 ]},
 { t: "Making a workbook, then reading it back",
   body: [
@@ -178,7 +178,7 @@ exercises: [
      "Pass list(Kilns = tibble(...), Glazes = tibble(...)) as the first argument to write_xlsx() and the filename as the second. Then call excel_sheets() on the file, and finally read_excel() on it with sheet set to the name of the second tab."]},
 { c:"tibbles & pipes", t:"A column that is not numbers", book:"r20", sec:4,
   fb:"na alone turns closed into NA but leaves the column as text. col_types needs one entry per column with numeric second, and the total needs na.rm or it comes back NA.",
-  b:"Attach tibble, writexl, readxl, and dplyr with suppressMessages. Write \"market.xlsx\" from a tibble with a character column stall holding \"S1\", \"S2\", \"S3\", \"S4\" and a character column takings holding \"240\", \"closed\", \"185\", \"closed\". Read it back into takings so that the word closed becomes NA and the takings column is numeric, print that tibble arranged by stall, then on the next line print the total takings ignoring the missing values. readxl reports each text cell it converts to a number; those two warning lines are part of the expected output.",
+  b:"Attach tibble, writexl, readxl, and dplyr with suppressMessages. Write \"market.xlsx\" from a tibble with a character column stall holding \"S1\", \"S2\", \"S3\", \"S4\" and a character column takings holding \"240\", \"closed\", \"185\", \"closed\". Read it back into takings, declaring the word closed as a missing value and the takings column as numeric, print that tibble arranged by stall, then on the next line print the total takings ignoring the missing values. readxl reports each text cell it converts to a number; those two warning lines are part of the expected output.",
   o:"Warning: Coercing text to numeric in B2 / R2C2: '240'\nWarning: Coercing text to numeric in B4 / R4C2: '185'\n# A tibble: 4 × 2\n  stall takings\n  <chr>   <dbl>\n1 S1        240\n2 S2         NA\n3 S3        185\n4 S4         NA\n[1] 425",
   h:["Two arguments to read_excel() are doing the work: one names the string that means missing, the other states what the column really is.",
      "na takes the marker string. col_types takes one entry per column, so two entries here, and the second is \"numeric\". Summing a column with NA in it needs na.rm.",
